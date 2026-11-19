@@ -1,0 +1,12 @@
+@model CategoryForm
+@{ ViewData["Title"] = Model.Id == 0 ? "Thêm thể loại" : "Sửa thể loại"; }
+<h1>@ViewData["Title"]</h1>
+<p class="text-muted">Để trống thể loại cha để tạo cấp 1. Chỉ thể loại cấp 1 được làm cha.</p>
+<form method="post" asp-action="Edit" asp-route-id="@(Model.Id == 0 ? null : (int?)Model.Id)" class="col-lg-6">
+    <div asp-validation-summary="All" class="text-danger" role="alert"></div>
+    <input asp-for="Id" type="hidden" /><input asp-for="Version" type="hidden" />
+    <div class="mb-3"><label asp-for="Name" class="form-label"></label><input asp-for="Name" class="form-control" maxlength="100" required /><span asp-validation-for="Name" class="text-danger"></span></div>
+    <div class="mb-3"><label asp-for="ParentId" class="form-label"></label><select asp-for="ParentId" asp-items="ViewBag.Parents" class="form-select"><option value="">Không có — cấp 1</option></select></div>
+    <button type="submit" class="btn btn-primary">Lưu thể loại</button>
+    <a asp-action="Index" class="btn btn-outline-secondary">Hủy</a>
+</form>
