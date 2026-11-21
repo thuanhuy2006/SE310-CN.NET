@@ -17,14 +17,25 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
     else options.UseSqlServer(connection);
 });
 
-builder.Services.AddDefaultIdentity<ApplicationUser>(options =>   // MỚI: ApplicationUser
+builder.Services.AddDefaultIdentity<ApplicationUser>(options =>
     {
-        options.SignIn.RequireConfirmedAccount = true;   // Bước 3 sẽ chỉnh
+        options.SignIn.RequireConfirmedAccount = false;               // BUY-01: đăng ký xong dùng được ngay
+        options.User.RequireUniqueEmail = true;
         options.Password.RequiredLength = 8;
-        options.Lockout.MaxFailedAccessAttempts = 5;
+        options.Lockout.MaxFailedAccessAttempts = 5;                  // NFR-06: sai 5 lần thì khóa
+        options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
+        options.Lockout.AllowedForNewUsers = true;
     })
     .AddRoles<IdentityRole>()
+    .AddErrorDescriber<VietnameseIdentityErrorDescriber>()            // thông báo lỗi tiếng Việt
     .AddEntityFrameworkStores<ApplicationDbContext>();
+
+builder.Services.ConfigureApplicationCookie(options =>
+{
+    options.LoginPath = "/Identity/Account/Login";
+    options.AccessDeniedPath = "/Identity/Account/AccessDenied";
+    options.Cookie.HttpOnly = true;                                   // JavaScript không đọc được cookie đăng nhập
+});
 
 // MỚI: tự kiểm tra anti-forgery token cho mọi POST (NFR-06)
 builder.Services.AddControllersWithViews(options =>
