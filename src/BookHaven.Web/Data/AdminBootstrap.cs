@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Identity;
+using BookHaven.Web.Models.Accounts;
 
 namespace BookHaven.Web.Data;
 
@@ -13,7 +14,7 @@ public static class AdminBootstrap
         if (string.IsNullOrWhiteSpace(password)) return;
         var email = configuration["BootstrapAdmin:Email"];
         if (string.IsNullOrWhiteSpace(email)) throw new InvalidOperationException("Thiếu BootstrapAdmin:Email.");
-        var users = services.GetRequiredService<UserManager<IdentityUser>>();
+        var users = services.GetRequiredService<UserManager<ApplicationUser>>();
         var user = await users.FindByEmailAsync(email);
         // Never promote an existing self-registered account through bootstrap configuration.
         if (user is not null)
@@ -22,7 +23,7 @@ public static class AdminBootstrap
                 throw new InvalidOperationException("Email bootstrap đã được tài khoản khác sử dụng.");
             return;
         }
-        user = new IdentityUser { UserName = email, Email = email, EmailConfirmed = true };
+        user = new ApplicationUser { UserName = email, Email = email, EmailConfirmed = true };
         Check(await users.CreateAsync(user, password));
         Check(await users.AddToRoleAsync(user, "Admin"));
     }
