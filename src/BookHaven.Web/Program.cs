@@ -1,4 +1,6 @@
 using BookHaven.Web.Data;
+using BookHaven.Web.Services.Finance;
+using BookHaven.Web.Services.Shipping;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -23,6 +25,10 @@ builder.Services.AddDefaultIdentity<IdentityUser>(options =>
     .AddEntityFrameworkStores<ApplicationDbContext>();
 builder.Services.AddControllersWithViews();
 builder.Services.AddScoped<CategoryStore>();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.Configure<ShippingOptions>(builder.Configuration.GetSection(ShippingOptions.Section));
+builder.Services.AddScoped<IShippingService, FakeShippingService>();
+builder.Services.AddScoped<SellerWalletService>();
 var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
