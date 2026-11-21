@@ -1,5 +1,8 @@
 using BookHaven.Web.Data;
+using BookHaven.Web.Infrastructure;          // MỚI
+using BookHaven.Web.Models.Accounts;         // MỚI
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;              // MỚI
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -13,21 +16,33 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
     if (sqlite) options.UseSqlite(connection);
     else options.UseSqlServer(connection);
 });
-builder.Services.AddDefaultIdentity<IdentityUser>(options =>
+
+builder.Services.AddDefaultIdentity<ApplicationUser>(options =>   // MỚI: ApplicationUser
     {
-        options.SignIn.RequireConfirmedAccount = true;
+        options.SignIn.RequireConfirmedAccount = true;   // Bước 3 sẽ chỉnh
         options.Password.RequiredLength = 8;
         options.Lockout.MaxFailedAccessAttempts = 5;
     })
     .AddRoles<IdentityRole>()
     .AddEntityFrameworkStores<ApplicationDbContext>();
-builder.Services.AddControllersWithViews();
-builder.Services.AddScoped<CategoryStore>();
+
+// MỚI: tự kiểm tra anti-forgery token cho mọi POST (NFR-06)
+builder.Services.AddControllersWithViews(options =>
+    options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));
+builder.Services.AddRazorPages();
+
+// ===== Đăng ký service theo module — mỗi người 1 dòng =====
+builder.Services.AddScoped<CategoryStore>();                       // Thắng (ADM-03)
+builder.Services.AddAccountsModule(builder.Configuration);         // Hiệp   — MỚI
+// builder.Services.AddCatalogModule(builder.Configuration);       // Thắng
+// builder.Services.AddStorefrontModule(builder.Configuration);    // Tài
+// builder.Services.AddOrderingModule(builder.Configuration);      // Quý
+// builder.Services.AddFulfillmentModule(builder.Configuration);   // Thuận
+
 var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-    // ponytail: SQLite chỉ phục vụ demo cục bộ; dùng migration SQL Server khi ghép module.
     if (sqlite) await db.Database.EnsureCreatedAsync();
     await AdminBootstrap.InitializeAsync(scope.ServiceProvider, app.Configuration);
 }
@@ -37,6 +52,7 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 app.UseHttpsRedirection();
+app.UseStaticFiles();      // MỚI: phục vụ ảnh upload lúc chạy (wwwroot/uploads); MapStaticAssets chỉ phục vụ file có sẵn lúc build
 app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();
