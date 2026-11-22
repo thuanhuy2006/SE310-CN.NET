@@ -1,4 +1,5 @@
 using BookHaven.Web.Data;
+using BookHaven.Web.Services.Ordering;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -23,6 +24,7 @@ builder.Services.AddDefaultIdentity<IdentityUser>(options =>
     .AddEntityFrameworkStores<ApplicationDbContext>();
 builder.Services.AddControllersWithViews();
 builder.Services.AddScoped<CategoryStore>();
+builder.Services.AddOrdering(builder.Configuration, builder.Environment);
 var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
@@ -30,6 +32,7 @@ using (var scope = app.Services.CreateScope())
     // ponytail: SQLite chỉ phục vụ demo cục bộ; dùng migration SQL Server khi ghép module.
     if (sqlite) await db.Database.EnsureCreatedAsync();
     await AdminBootstrap.InitializeAsync(scope.ServiceProvider, app.Configuration);
+    if (sqlite) await OrderingDemoSeed.InitializeAsync(scope.ServiceProvider, app.Configuration);
 }
 if (!app.Environment.IsDevelopment())
 {

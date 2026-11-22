@@ -1,0 +1,52 @@
+@model BuyerOrdersViewModel
+@{ ViewData["Title"] = "Đơn mua"; }
+<h1>Đơn mua</h1>
+@if (TempData["Success"] is string success) { <div class="alert alert-success" role="status">@success</div> }
+@if (TempData["Error"] is string error) { <div class="alert alert-danger" role="alert">@error</div> }
+<nav aria-label="Lọc theo trạng thái" class="mb-3">
+    <ul class="nav nav-pills flex-nowrap overflow-auto">
+        <li class="nav-item"><a class="nav-link @(Model.Status is null ? "active" : "")" asp-action="Index">Tất cả</a></li>
+        @foreach (var s in Enum.GetValues<OrderStatus>())
+        {
+            <li class="nav-item"><a class="nav-link text-nowrap @(Model.Status == s ? "active" : "")" asp-action="Index" asp-route-status="@s">@OrderStateMachine.Label(s)</a></li>
+        }
+    </ul>
+</nav>
+@if (Model.Groups.Count == 0) { <p>Chưa có đơn hàng nào@(Model.Status is null ? "" : " ở trạng thái này").</p> }
+@foreach (var group in Model.Groups)
+{
+    var lastPayment = group.Payments.OrderBy(p => p.Id).LastOrDefault();
+    <section class="card mb-3 @(group.Id == Model.HighlightGroupId ? "border-primary" : "")" aria-label="Đơn tổng @group.Code">
+        <div class="card-header d-flex flex-wrap gap-2 justify-content-between">
+            <span>Đơn tổng <strong>@group.Code</strong> · @OrderFormat.Time(group.CreatedAt) · @OrderFormat.Method(group.PaymentMethod)</span>
+            <span class="fw-semibold">@OrderFormat.Vnd(group.GrandTotal)</span>
+        </div>
+        @if (lastPayment?.Status == PaymentStatus.Failed)
+        {
+            <div class="card-body border-bottom bg-warning-subtle small">Thanh toán VNPay không thành công nên đơn đã hủy và sách đã được trả về kho. Bạn có thể đặt lại từ giỏ hàng.</div>
+        }
+        <ul class="list-group list-group-flush">
+            @foreach (var order in group.Orders.OrderBy(o => o.Id))
+            {
+                <li class="list-group-item">
+                    <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center">
+                        <div>
+                            <a asp-action="Details" asp-route-id="@order.Id" class="fw-semibold">@order.Code</a>
+                            <span class="text-muted">· @Model.SellerNames.GetValueOrDefault(order.SellerId, "Người bán")@(order.IsEbookOnly ? " · Ebook" : "")</span>
+                            <div class="small text-muted">@string.Join(", ", order.Items.Select(i => $"{i.Title} × {i.Quantity}"))</div>
+                        </div>
+                        <div class="text-end">
+                            <span class="badge @OrderStateMachine.BadgeClass(order.Status)">@OrderStateMachine.Label(order.Status)</span>
+                            @if (order.RefundStatus != RefundStatus.None) { <span class="badge text-bg-light">@OrderFormat.Refund(order.RefundStatus)</span> }
+                            <div class="fw-semibold">@OrderFormat.Vnd(order.Total)</div>
+                        </div>
+                    </div>
+                </li>
+            }
+        </ul>
+    </section>
+}
+<nav aria-label="Phân trang" class="d-flex gap-2">
+    @if (Model.Page > 1) { <a class="btn btn-outline-secondary" asp-action="Index" asp-route-status="@Model.Status" asp-route-page="@(Model.Page - 1)">Trang trước</a> }
+    @if (Model.HasNextPage) { <a class="btn btn-outline-secondary" asp-action="Index" asp-route-status="@Model.Status" asp-route-page="@(Model.Page + 1)">Trang sau</a> }
+</nav>

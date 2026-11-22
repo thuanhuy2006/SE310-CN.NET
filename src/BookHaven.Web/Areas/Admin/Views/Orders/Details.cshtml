@@ -1,0 +1,93 @@
+@model AdminOrderDetailsViewModel
+@{
+    var order = Model.Order;
+    var group = order.Group;
+    ViewData["Title"] = $"Đơn {order.Code}";
+}
+<nav aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a asp-action="Index">Đơn hàng toàn sàn</a></li><li class="breadcrumb-item active" aria-current="page">@order.Code</li></ol></nav>
+<div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3">
+    <h1 class="mb-0">Đơn @order.Code</h1>
+    <span class="badge fs-6 @OrderStateMachine.BadgeClass(order.Status)">@OrderStateMachine.Label(order.Status)</span>
+</div>
+@if (TempData["Success"] is string success) { <div class="alert alert-success" role="status">@success</div> }
+@if (TempData["Error"] is string error) { <div class="alert alert-danger" role="alert">@error</div> }
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="table-responsive card mb-3"><table class="table mb-0 align-middle">
+            <caption class="px-3">Sản phẩm (giá và % hoa hồng là snapshot lúc đặt)</caption>
+            <thead><tr><th scope="col">Sản phẩm</th><th scope="col" class="text-end">Đơn giá</th><th scope="col" class="text-end">SL</th><th scope="col" class="text-end">Thành tiền</th><th scope="col" class="text-end">Hoa hồng</th></tr></thead>
+            <tbody>
+            @foreach (var item in order.Items)
+            {
+                <tr><td>@item.Title<div class="small text-muted">@item.SkuName · @OrderFormat.Format(item.Format)</div></td>
+                    <td class="text-end">@OrderFormat.Vnd(item.UnitPrice)</td><td class="text-end">@item.Quantity</td>
+                    <td class="text-end">@OrderFormat.Vnd(item.LineTotal)</td><td class="text-end">@OrderFormat.Vnd(item.CommissionAmount) (@OrderFormat.Percent(item.CommissionRate))</td></tr>
+            }
+            </tbody>
+        </table></div>
+        <div class="card mb-3"><div class="card-body">
+            <h2 class="h6">Phân bổ tiền</h2>
+            <dl class="row mb-0">
+                <dt class="col-7 fw-normal">Tiền hàng</dt><dd class="col-5 text-end">@OrderFormat.Vnd(order.ItemsTotal)</dd>
+                <dt class="col-7 fw-normal">Phí vận chuyển</dt><dd class="col-5 text-end">@OrderFormat.Vnd(order.ShippingFee)</dd>
+                <dt class="col-7">Người mua trả</dt><dd class="col-5 text-end fw-semibold">@OrderFormat.Vnd(order.Total)</dd>
+                <dt class="col-7 fw-normal">Hoa hồng sàn</dt><dd class="col-5 text-end">− @OrderFormat.Vnd(order.CommissionAmount)</dd>
+                <dt class="col-7 fw-normal">Phí thanh toán (@OrderFormat.Percent(order.PaymentFeeRate) × tổng đơn)</dt><dd class="col-5 text-end">− @OrderFormat.Vnd(order.PaymentFeeAmount)</dd>
+                <dt class="col-7">Thu nhập người bán</dt><dd class="col-5 text-end fw-semibold">@OrderFormat.Vnd(order.SellerIncome)</dd>
+                @if (order.RefundStatus != RefundStatus.None)
+                {
+                    <dt class="col-7 text-danger">@OrderFormat.Refund(order.RefundStatus)</dt><dd class="col-5 text-end text-danger">@OrderFormat.Vnd(order.RefundAmount)</dd>
+                }
+            </dl>
+        </div></div>
+        <div class="card"><div class="card-header">Lịch sử trạng thái</div>
+            <div class="table-responsive"><table class="table mb-0">
+                <thead><tr><th scope="col">Thời gian</th><th scope="col">Chuyển</th><th scope="col">Thực hiện</th><th scope="col">Ghi chú</th></tr></thead>
+                <tbody>
+                @foreach (var e in order.Events)
+                {
+                    <tr><td>@OrderFormat.Time(e.At)</td>
+                        <td>@(e.FromStatus is OrderStatus from ? OrderStateMachine.Label(from) + " → " : "")@OrderStateMachine.Label(e.ToStatus)</td>
+                        <td>@OrderFormat.Actor(e.Actor)</td><td>@e.Note</td></tr>
+                }
+                </tbody>
+            </table></div>
+        </div>
+    </div>
+    <aside class="col-lg-4">
+        <div class="card mb-3"><div class="card-body">
+            <h2 class="h6">Thông tin</h2>
+            <dl class="mb-0">
+                <dt>Người mua</dt><dd>@Model.BuyerEmail</dd>
+                <dt>Người bán</dt><dd>@Model.SellerEmail</dd>
+                <dt>Giao đến</dt><dd>@group.RecipientName · @group.Phone<br />@group.Address</dd>
+                <dt>Đơn tổng</dt><dd>@group.Code · @OrderFormat.Time(group.CreatedAt)</dd>
+                <dt>Thanh toán</dt><dd>@OrderFormat.Method(group.PaymentMethod)
+                    @foreach (var p in Model.Payments) { <div class="small">@p.TxnRef: @OrderFormat.Payment(p.Status) · @OrderFormat.Vnd(p.Amount)@(p.TransactionNo is null ? "" : $" · GD {p.TransactionNo}")</div> }</dd>
+                @if (Model.Siblings.Count > 0)
+                {
+                    <dt>Đơn con cùng đơn tổng</dt>
+                    <dd>@foreach (var s in Model.Siblings) { <div><a asp-action="Details" asp-route-id="@s.Id">@s.Code</a> · @OrderStateMachine.Label(s.Status)</div> }</dd>
+                }
+            </dl>
+        </div></div>
+        @if (Model.Actions.Count > 0)
+        {
+            <div class="card"><div class="card-body">
+                <h2 class="h6">Thao tác quản trị</h2>
+                @foreach (var to in Model.Actions)
+                {
+                    var needsNote = to == OrderStatus.Cancelled;
+                    var label = OrderStateMachine.ActionLabel(order.Status, to);
+                    <form asp-action="Transition" asp-route-id="@order.Id" method="post" class="mb-2">
+                        <input type="hidden" name="version" value="@order.Version" />
+                        <input type="hidden" name="to" value="@to" />
+                        <label class="form-label small" for="note-@to">@(needsNote ? "Lý do hủy (bắt buộc)" : "Ghi chú (không bắt buộc)")</label>
+                        <input id="note-@to" name="note" class="form-control form-control-sm mb-1" maxlength="500" required="@needsNote" />
+                        <button class="btn btn-sm w-100 @(to == OrderStatus.Cancelled ? "btn-danger" : "btn-outline-primary")" type="submit">@label</button>
+                    </form>
+                }
+            </div></div>
+        }
+    </aside>
+</div>

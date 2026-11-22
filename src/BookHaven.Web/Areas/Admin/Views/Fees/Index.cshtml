@@ -1,0 +1,64 @@
+@model FeesViewModel
+@using System.Globalization
+@{
+    ViewData["Title"] = "Cấu hình phí";
+    var categoryNames = Model.Categories.ToDictionary(c => c.Id, c => c.Name);
+}
+<h1>Cấu hình phí</h1>
+<p class="text-muted">Thu nhập người bán = Giá trị hàng − Phí hoa hồng − Phí thanh toán. Mức phí được lưu vào từng đơn lúc đặt; thay đổi ở đây chỉ áp dụng cho đơn đặt sau khi lưu.</p>
+@if (TempData["Success"] is string success) { <div class="alert alert-success" role="status">@success</div> }
+
+<form method="post" asp-action="Index" class="col-lg-8 mb-4">
+    <div asp-validation-summary="All" class="text-danger" role="alert"></div>
+    <fieldset class="card mb-3"><div class="card-body">
+        <legend class="h5">Phí chung</legend>
+        <div class="row g-3">
+            <div class="col-sm-6"><label asp-for="Form.DefaultCommissionPercent" class="form-label"></label><input name="Form.DefaultCommissionPercent" id="Form_DefaultCommissionPercent" value="@Model.Form.DefaultCommissionPercent.ToString(CultureInfo.InvariantCulture)" type="number" step="0.01" min="0" max="50" class="form-control" required /></div>
+            <div class="col-sm-6"><label asp-for="Form.PaymentFeePercent" class="form-label"></label><input name="Form.PaymentFeePercent" id="Form_PaymentFeePercent" value="@Model.Form.PaymentFeePercent.ToString(CultureInfo.InvariantCulture)" type="number" step="0.01" min="0" max="10" class="form-control" required /><div class="form-text">Tính trên giá trị đơn, áp cho cả VNPay và COD.</div></div>
+        </div>
+    </div></fieldset>
+    <fieldset class="card mb-3"><div class="card-body">
+        <legend class="h5">Hoa hồng theo thể loại</legend>
+        <p class="small text-muted">Để trống: thể loại con dùng mức của thể loại cha; thể loại cấp 1 dùng mức mặc định.</p>
+        @if (Model.Categories.Count == 0) { <p>Chưa có thể loại.</p> }
+        else
+        {
+            <div class="table-responsive"><table class="table align-middle mb-0">
+                <thead><tr><th scope="col">Thể loại</th><th scope="col" style="width:10rem">Hoa hồng (%)</th></tr></thead>
+                <tbody>
+                @foreach (var c in Model.Categories)
+                {
+                    var value = Model.Form.CategoryPercents.GetValueOrDefault(c.Id);
+                    <tr>
+                        <th scope="row" class="@(c.ParentId is null ? "" : "ps-4 fw-normal")"><label for="cat-@c.Id">@c.Name</label></th>
+                        <td><input id="cat-@c.Id" name="Form.CategoryPercents[@c.Id]" value="@value?.ToString(CultureInfo.InvariantCulture)" type="number" step="0.01" min="0" max="50" class="form-control form-control-sm" placeholder="Kế thừa" /></td>
+                    </tr>
+                }
+                </tbody>
+            </table></div>
+        }
+    </div></fieldset>
+    <button type="submit" class="btn btn-primary">Lưu cấu hình phí</button>
+</form>
+
+<section aria-labelledby="history-title">
+    <h2 class="h5" id="history-title">Lịch sử thay đổi</h2>
+    @if (Model.History.Count == 0) { <p>Chưa lưu lần nào; đang dùng mặc định: hoa hồng @OrderFormat.Percent(FeeService.DefaultCommission), phí thanh toán @OrderFormat.Percent(FeeService.DefaultPaymentFee).</p> }
+    else
+    {
+        <div class="table-responsive"><table class="table align-middle">
+            <thead><tr><th scope="col">Áp dụng từ</th><th scope="col">Hoa hồng mặc định</th><th scope="col">Phí thanh toán</th><th scope="col">Hoa hồng riêng theo thể loại</th></tr></thead>
+            <tbody>
+            @foreach (var (v, i) in Model.History.Select((v, i) => (v, i)))
+            {
+                <tr>
+                    <td>@OrderFormat.Time(v.EffectiveFrom) @if (i == 0) { <span class="badge text-bg-success">Đang áp dụng</span> }</td>
+                    <td>@OrderFormat.Percent(v.DefaultCommissionPercent)</td>
+                    <td>@OrderFormat.Percent(v.PaymentFeePercent)</td>
+                    <td class="small">@(v.CategoryRates.Count == 0 ? "—" : string.Join(", ", v.CategoryRates.Select(r => $"{categoryNames.GetValueOrDefault(r.CategoryId, "#" + r.CategoryId)} {OrderFormat.Percent(r.Percent)}")))</td>
+                </tr>
+            }
+            </tbody>
+        </table></div>
+    }
+</section>

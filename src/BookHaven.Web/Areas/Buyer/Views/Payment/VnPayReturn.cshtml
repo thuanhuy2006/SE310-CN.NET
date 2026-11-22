@@ -1,0 +1,12 @@
+@model PaymentResultViewModel
+@{ ViewData["Title"] = Model.Success ? "Thanh toán thành công" : "Kết quả thanh toán"; }
+<div class="col-lg-7">
+    <h1>@ViewData["Title"]</h1>
+    <div class="alert @(Model.Success ? "alert-success" : "alert-warning")" role="status">@Model.Message</div>
+    @if (Model.GroupCode is not null) { <p>Mã đơn tổng: <strong>@Model.GroupCode</strong></p> }
+    @if (Model.GroupId is int id)
+    {
+        <a class="btn btn-primary" asp-controller="Orders" asp-action="Index" asp-route-group="@id">Xem đơn mua</a>
+    }
+    <a class="btn btn-outline-secondary" asp-controller="Catalog" asp-action="Index">Tiếp tục mua sắm</a>
+</div>

@@ -4,7 +4,7 @@ using BookHaven.Web.Models;
 
 namespace BookHaven.Web.Data;
 
-public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options) : IdentityDbContext(options)
+public partial class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options) : IdentityDbContext(options)
 {
     public DbSet<Category> Categories => Set<Category>();
 
@@ -17,5 +17,6 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
         category.HasIndex(x => x.NormalizedName).IsUnique().HasFilter("[ParentId] IS NULL");
         category.Property(x => x.Version).IsConcurrencyToken();
         category.ToTable(t => t.HasCheckConstraint("CK_Category_NotSelf", "[ParentId] IS NULL OR [ParentId] <> [Id]"));
+        ConfigureOrdering(builder); // Quý: giỏ hàng, đơn hàng, thanh toán, phí (ApplicationDbContext.Ordering.cs)
     }
 }

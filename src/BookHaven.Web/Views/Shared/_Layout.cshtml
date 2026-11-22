@@ -26,6 +26,19 @@
                         <li class="nav-item">
                             <a class="nav-link text-dark" asp-area="Admin" asp-controller="Categories" asp-action="Index">Thể loại sách</a>
                         </li>
+                        <li class="nav-item">
+                            <a class="nav-link text-dark" asp-area="Buyer" asp-controller="Catalog" asp-action="Index">Sách</a>
+                        </li>
+                        @if (User.Identity?.IsAuthenticated == true)
+                        {
+                            <li class="nav-item"><a class="nav-link text-dark" asp-area="Buyer" asp-controller="Cart" asp-action="Index">Giỏ hàng</a></li>
+                            <li class="nav-item"><a class="nav-link text-dark" asp-area="Buyer" asp-controller="Orders" asp-action="Index">Đơn mua</a></li>
+                        }
+                        @if (User.IsInRole("Admin"))
+                        {
+                            <li class="nav-item"><a class="nav-link text-dark" asp-area="Admin" asp-controller="Orders" asp-action="Index">Đơn toàn sàn</a></li>
+                            <li class="nav-item"><a class="nav-link text-dark" asp-area="Admin" asp-controller="Fees" asp-action="Index">Cấu hình phí</a></li>
+                        }
                     </ul>
                     <partial name="_LoginPartial" />
                 </div>

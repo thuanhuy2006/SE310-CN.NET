@@ -1,0 +1,35 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace BookHaven.Web.Models.Catalog;
+
+// TẠM THỜI — bản giả của Product/SKU (SEL-02, Thắng sở hữu) để module giỏ hàng/đơn hàng chạy độc lập.
+// Khi SEL-02 merge: xóa file này, giữ các cột module đơn hàng đang dùng:
+//   Product: Id, Title, CategoryId, SellerId, IsPublished
+//   Sku: Id, ProductId, Name, Format, Price (long, VND), Stock (null = không giới hạn, dùng cho ebook), RowVersion
+// Tồn kho được trừ bằng UPDATE có điều kiện "Stock >= qty" (xem CheckoutService), nên vẫn an toàn khi đổi sang rowversion SQL Server.
+public class Product
+{
+    public int Id { get; set; }
+    [Required, StringLength(200)]
+    public string Title { get; set; } = "";
+    public int CategoryId { get; set; }
+    [Required]
+    public string SellerId { get; set; } = "";
+    public bool IsPublished { get; set; }
+    public List<Sku> Skus { get; set; } = [];
+}
+
+public enum BookFormat { Physical, Ebook }
+
+public class Sku
+{
+    public int Id { get; set; }
+    public int ProductId { get; set; }
+    public Product Product { get; set; } = null!;
+    [Required, StringLength(100)]
+    public string Name { get; set; } = "";
+    public BookFormat Format { get; set; }
+    public long Price { get; set; }
+    public int? Stock { get; set; }
+    public byte[]? RowVersion { get; set; }
+}
