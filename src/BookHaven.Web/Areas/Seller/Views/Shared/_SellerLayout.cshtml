@@ -21,7 +21,8 @@
         <aside class="col-md-3 col-lg-2 bg-light border-end py-3">
             <ul class="nav nav-pills flex-column gap-1">
                 <li class="nav-item"><a class="nav-link @(controller == "Home" ? "active" : "")" asp-area="Seller" asp-controller="Home" asp-action="Index">Tổng quan</a></li>
-                @* Hiệp: Hồ sơ shop · Thắng: Sách, Ebook · Thuận: Đơn hàng, Đổi trả, Ví *@
+                <li class="nav-item"><a class="nav-link @(controller == "Orders" ? "active" : "")" asp-area="Seller" asp-controller="Orders" asp-action="Index">Đơn hàng</a></li>
+                @* Hiệp: Hồ sơ shop · Thắng: Sách, Ebook · Thuận: Đổi trả, Ví *@
             </ul>
         </aside>
         <main class="col-md-9 col-lg-10 py-4">

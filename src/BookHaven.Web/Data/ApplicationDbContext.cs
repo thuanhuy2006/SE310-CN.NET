@@ -21,5 +21,6 @@ public partial class ApplicationDbContext(DbContextOptions<ApplicationDbContext>
         category.ToTable(t => t.HasCheckConstraint("CK_Category_NotSelf", "[ParentId] IS NULL OR [ParentId] <> [Id]"));
         builder.ApplyConfigurationsFromAssembly(typeof(ApplicationDbContext).Assembly);
         ConfigureOrdering(builder); // Quý: giỏ hàng, đơn hàng, thanh toán, phí (ApplicationDbContext.Ordering.cs)
+        ConfigureFinance(builder);  // Thuận: vận chuyển, đổi trả, ví, chi trả (ApplicationDbContext.Finance.cs)
     }
 }

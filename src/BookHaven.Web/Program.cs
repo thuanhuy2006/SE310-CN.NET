@@ -1,6 +1,7 @@
 using BookHaven.Web.Data;
 using BookHaven.Web.Infrastructure;          // MỚI
 using BookHaven.Web.Models.Accounts;         // MỚI
+using BookHaven.Web.Services.Finance;
 using BookHaven.Web.Services.Ordering;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;              // MỚI
@@ -49,7 +50,7 @@ builder.Services.AddAccountsModule(builder.Configuration);         // Hiệp   �
 // builder.Services.AddCatalogModule(builder.Configuration);       // Thắng
 // builder.Services.AddStorefrontModule(builder.Configuration);    // Tài
 builder.Services.AddOrderingModule(builder.Configuration);          // Quý
-// builder.Services.AddFulfillmentModule(builder.Configuration);   // Thuận
+builder.Services.AddFulfillmentModule(builder.Configuration);       // Thuận
 
 var app = builder.Build();
 using (var scope = app.Services.CreateScope())
