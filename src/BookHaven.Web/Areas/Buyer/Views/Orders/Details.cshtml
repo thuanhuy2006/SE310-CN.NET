@@ -1,0 +1,78 @@
+@model BuyerOrderDetailsViewModel
+@inject Microsoft.Extensions.Options.IOptions<OrderingOptions> Ordering
+@{
+    var order = Model.Order;
+    ViewData["Title"] = $"Đơn {order.Code}";
+}
+<nav aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a asp-action="Index">Đơn mua</a></li><li class="breadcrumb-item active" aria-current="page">@order.Code</li></ol></nav>
+<div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3">
+    <h1 class="mb-0">Đơn @order.Code</h1>
+    <span class="badge fs-6 @OrderStateMachine.BadgeClass(order.Status)">@OrderStateMachine.Label(order.Status)</span>
+</div>
+@if (TempData["Success"] is string success) { <div class="alert alert-success" role="status">@success</div> }
+@if (TempData["Error"] is string error) { <div class="alert alert-danger" role="alert">@error</div> }
+@if (order.RefundStatus != RefundStatus.None)
+{
+    <div class="alert alert-info">@OrderFormat.Refund(order.RefundStatus): @OrderFormat.Vnd(order.RefundAmount) sẽ được hoàn về phương thức thanh toán ban đầu.</div>
+}
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="card mb-3">
+            <div class="card-header">Shop: @Model.SellerName</div>
+            <div class="table-responsive"><table class="table mb-0 align-middle">
+                <thead><tr><th scope="col">Sản phẩm</th><th scope="col" class="text-end">Đơn giá</th><th scope="col" class="text-end">SL</th><th scope="col" class="text-end">Thành tiền</th></tr></thead>
+                <tbody>
+                @foreach (var item in order.Items)
+                {
+                    <tr><td>@item.Title<div class="small text-muted">@item.SkuName · @OrderFormat.Format(item.Format)</div></td>
+                        <td class="text-end">@OrderFormat.Vnd(item.UnitPrice)</td><td class="text-end">@item.Quantity</td><td class="text-end">@OrderFormat.Vnd(item.LineTotal)</td></tr>
+                }
+                </tbody>
+                <tfoot>
+                    <tr><td colspan="3" class="text-end">Tiền hàng</td><td class="text-end">@OrderFormat.Vnd(order.ItemsTotal)</td></tr>
+                    <tr><td colspan="3" class="text-end">Phí vận chuyển</td><td class="text-end">@OrderFormat.Vnd(order.ShippingFee)</td></tr>
+                    <tr><th colspan="3" class="text-end">Tổng</th><th class="text-end">@OrderFormat.Vnd(order.Total)</th></tr>
+                </tfoot>
+            </table></div>
+        </div>
+        <div class="card">
+            <div class="card-header">Lịch sử đơn hàng</div>
+            <ol class="list-group list-group-flush list-group-numbered">
+                @foreach (var e in order.Events)
+                {
+                    <li class="list-group-item"><strong>@OrderStateMachine.Label(e.ToStatus)</strong> · @OrderFormat.Time(e.At) · @OrderFormat.Actor(e.Actor)@(e.Note is null ? "" : $" — {e.Note}")</li>
+                }
+            </ol>
+        </div>
+    </div>
+    <aside class="col-lg-4">
+        <div class="card mb-3"><div class="card-body">
+            <h2 class="h6">Giao đến</h2>
+            <p class="mb-0">@order.Group.RecipientName · @order.Group.Phone<br />@order.Group.Address</p>
+            @if (order.Group.Note is not null) { <p class="small text-muted mb-0 mt-1">Ghi chú: @order.Group.Note</p> }
+        </div></div>
+        <div class="card mb-3"><div class="card-body">
+            <h2 class="h6">Thanh toán</h2>
+            <p class="mb-1">@OrderFormat.Method(order.Group.PaymentMethod)</p>
+            @foreach (var p in Model.Payments) { <div class="small">@p.TxnRef: @OrderFormat.Payment(p.Status) · @OrderFormat.Vnd(p.Amount)</div> }
+            <p class="small text-muted mb-0 mt-1">Thuộc đơn tổng @order.Group.Code</p>
+        </div></div>
+        <div class="d-grid gap-2">
+            @if (order.Status == OrderStatus.Delivered && order.DeliveredAt is DateTime delivered)
+            {
+                <p class="small text-muted">Bạn có thể yêu cầu đổi trả đến @OrderFormat.Time(delivered + Ordering.Value.ReturnWindow); sau đó đơn tự chuyển "Hoàn tất".</p>
+            }
+            @if (OrderStateMachine.BuyerCanCancel(order.Status))
+            {
+                <details class="card"><summary class="btn btn-outline-danger">Hủy đơn</summary>
+                    <form asp-action="Cancel" asp-route-id="@order.Id" method="post" class="card-body">
+                        <input type="hidden" name="version" value="@order.Version" />
+                        <label for="reason" class="form-label">Lý do (không bắt buộc)</label>
+                        <input id="reason" name="reason" class="form-control mb-2" maxlength="500" />
+                        <button class="btn btn-danger w-100" type="submit">Xác nhận hủy đơn @order.Code</button>
+                    </form>
+                </details>
+            }
+        </div>
+    </aside>
+</div>

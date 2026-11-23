@@ -1,0 +1,58 @@
+@model CheckoutViewModel
+@{
+    ViewData["Title"] = "Thanh toán";
+    var cart = Model.Quote.Cart;
+}
+<h1>Thanh toán</h1>
+<form method="post" asp-action="Index">
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+    <div class="row g-4">
+        <div class="col-lg-7">
+            <fieldset class="card mb-3"><div class="card-body">
+                <legend class="h5">Địa chỉ nhận hàng</legend>
+                <div class="mb-3"><label asp-for="Form.RecipientName" class="form-label"></label><input asp-for="Form.RecipientName" class="form-control" maxlength="100" autocomplete="name" /><span asp-validation-for="Form.RecipientName" class="text-danger"></span></div>
+                <div class="mb-3"><label asp-for="Form.Phone" class="form-label"></label><input asp-for="Form.Phone" class="form-control" inputmode="tel" autocomplete="tel" /><span asp-validation-for="Form.Phone" class="text-danger"></span></div>
+                <div class="mb-3"><label asp-for="Form.Address" class="form-label"></label><textarea asp-for="Form.Address" class="form-control" rows="2" maxlength="300" autocomplete="street-address"></textarea><span asp-validation-for="Form.Address" class="text-danger"></span></div>
+                <div class="mb-0"><label asp-for="Form.Note" class="form-label"></label><input asp-for="Form.Note" class="form-control" maxlength="500" /></div>
+            </div></fieldset>
+            <fieldset class="card"><div class="card-body">
+                <legend class="h5">Phương thức thanh toán</legend>
+                <div class="form-check">
+                    <input class="form-check-input" type="radio" asp-for="Form.PaymentMethod" value="@PaymentMethod.Cod" id="pm-cod" disabled="@cart.HasEbook" />
+                    <label class="form-check-label" for="pm-cod">Thanh toán khi nhận hàng (COD)</label>
+                    @if (cart.HasEbook) { <div class="form-text">Không áp dụng vì giỏ có ebook.</div> }
+                </div>
+                <div class="form-check">
+                    <input class="form-check-input" type="radio" asp-for="Form.PaymentMethod" value="@PaymentMethod.VnPay" id="pm-vnpay" />
+                    <label class="form-check-label" for="pm-vnpay">VNPay (thẻ ATM, QR, thẻ quốc tế)</label>
+                    <div class="form-text">Thanh toán thất bại hoặc quá 15 phút chưa thanh toán thì đơn tự hủy.</div>
+                </div>
+            </div></fieldset>
+        </div>
+        <aside class="col-lg-5">
+            <div class="card"><div class="card-body">
+                <h2 class="h5">Sẽ tạo @Model.Quote.Orders.Count đơn con</h2>
+                <p class="small text-muted">Mỗi shop một đơn; ebook tách thành đơn riêng, không tính phí vận chuyển.</p>
+                @foreach (var planned in Model.Quote.Orders)
+                {
+                    <div class="border-bottom py-2">
+                        <div class="fw-semibold">@planned.SellerName <span class="badge @(planned.IsEbook ? "text-bg-primary" : "text-bg-light")">@(planned.IsEbook ? "Ebook" : "Sách giấy")</span></div>
+                        @foreach (var line in planned.Lines)
+                        {
+                            <div class="d-flex justify-content-between small"><span>@line.Title (@line.SkuName) × @line.Quantity</span><span>@OrderFormat.Vnd(line.LineTotal)</span></div>
+                        }
+                        <div class="d-flex justify-content-between small text-muted"><span>Phí vận chuyển</span><span>@OrderFormat.Vnd(planned.ShippingFee)</span></div>
+                    </div>
+                }
+                <dl class="row mt-3 mb-3">
+                    <dt class="col-7 fw-normal">Tiền hàng</dt><dd class="col-5 text-end">@OrderFormat.Vnd(Model.Quote.ItemsTotal)</dd>
+                    <dt class="col-7 fw-normal">Phí vận chuyển</dt><dd class="col-5 text-end">@OrderFormat.Vnd(Model.Quote.ShippingTotal)</dd>
+                    <dt class="col-7">Tổng thanh toán</dt><dd class="col-5 text-end fw-bold">@OrderFormat.Vnd(Model.Quote.GrandTotal)</dd>
+                </dl>
+                <button type="submit" class="btn btn-primary w-100" disabled="@(!cart.AllBuyable)">Đặt hàng</button>
+                <a asp-controller="Cart" asp-action="Index" class="btn btn-link w-100">Quay lại giỏ hàng</a>
+            </div></div>
+        </aside>
+    </div>
+</form>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

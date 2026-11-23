@@ -23,9 +23,16 @@
                         <li class="nav-item">
                             <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Index">Trang chủ</a>
                         </li>
-                        @* Chỗ để Tài gắn ô tìm kiếm, Quý gắn icon giỏ hàng *@
+                        @* Chỗ để Tài gắn ô tìm kiếm *@
+                        @* Quý: trang "Sách" tạm thời — bỏ khi có trang chủ/trang sản phẩm (BUY-02, BUY-05) *@
+                        <li class="nav-item">
+                            <a class="nav-link text-dark" asp-area="Buyer" asp-controller="Catalog" asp-action="Index">Sách</a>
+                        </li>
                         @if (User.IsInRole(Roles.Buyer))
                         {
+                            <li class="nav-item">
+                                <a class="nav-link text-dark" asp-area="Buyer" asp-controller="Cart" asp-action="Index">Giỏ hàng</a>
+                            </li>
                             <li class="nav-item">
                                 <a class="nav-link text-dark" asp-area="Buyer" asp-controller="Home" asp-action="Index">Tài khoản của tôi</a>
                             </li>

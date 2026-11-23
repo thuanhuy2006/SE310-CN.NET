@@ -1,0 +1,74 @@
+@model CartView
+@{ ViewData["Title"] = "Giỏ hàng"; }
+<h1>Giỏ hàng</h1>
+@if (TempData["Success"] is string success) { <div class="alert alert-success" role="status">@success</div> }
+@if (TempData["Error"] is string error) { <div class="alert alert-danger" role="alert">@error</div> }
+@if (Model.Shops.Count == 0)
+{
+    <p>Giỏ hàng đang trống.</p>
+    <a class="btn btn-primary" asp-controller="Catalog" asp-action="Index">Tiếp tục mua sắm</a>
+}
+else
+{
+    <form id="selection-form" asp-action="Select" method="post"></form>
+    <div class="row g-4">
+        <div class="col-lg-8">
+            <p class="small text-muted">Đánh dấu các món muốn thanh toán lần này; món không chọn vẫn ở lại giỏ.</p>
+            @foreach (var shop in Model.Shops)
+            {
+                <section class="card mb-3" aria-label="Sản phẩm của @shop.SellerName">
+                    <div class="card-header fw-semibold">Shop: @shop.SellerName</div>
+                    <ul class="list-group list-group-flush">
+                        @foreach (var line in shop.Lines)
+                        {
+                            <li class="list-group-item">
+                                <div class="d-flex flex-wrap gap-2 justify-content-between align-items-start">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" form="selection-form" name="selected" value="@line.CartItemId" id="sel-@line.CartItemId"
+                                               checked="@line.IsSelected" onchange="this.form.requestSubmit()" />
+                                        <label class="form-check-label fw-semibold" for="sel-@line.CartItemId">@line.Title</label>
+                                        <div class="small text-muted">@line.SkuName · @OrderFormat.Format(line.Format) · @OrderFormat.Vnd(line.UnitPrice)</div>
+                                        @if (!line.Available) { <div class="small text-danger">Sản phẩm đã ngừng bán.</div> }
+                                        else if (!line.CanBuy) { <div class="small text-danger">Chỉ còn @line.Stock cuốn. Giảm số lượng để đặt hàng.</div> }
+                                    </div>
+                                    <div class="d-flex flex-wrap gap-2 align-items-center">
+                                        @if (line.Format == BookFormat.Physical)
+                                        {
+                                            <form asp-action="Update" asp-route-id="@line.CartItemId" method="post" class="d-flex gap-1">
+                                                <label class="visually-hidden" for="q-@line.CartItemId">Số lượng @line.Title</label>
+                                                <input id="q-@line.CartItemId" name="quantity" type="number" min="1" max="99" value="@line.Quantity" class="form-control form-control-sm" style="width:4.5rem" />
+                                                <button class="btn btn-sm btn-outline-secondary" type="submit">Cập nhật</button>
+                                            </form>
+                                        }
+                                        else { <span class="small">SL: 1</span> }
+                                        <span class="fw-semibold" style="min-width:7rem;text-align:right">@OrderFormat.Vnd(line.LineTotal)</span>
+                                        <form asp-action="Remove" asp-route-id="@line.CartItemId" method="post">
+                                            <button class="btn btn-sm btn-outline-danger" type="submit" aria-label="Xóa @line.Title khỏi giỏ">Xóa</button>
+                                        </form>
+                                    </div>
+                                </div>
+                            </li>
+                        }
+                    </ul>
+                </section>
+            }
+        </div>
+        <aside class="col-lg-4">
+            <div class="card"><div class="card-body">
+                <h2 class="h5">Tóm tắt</h2>
+                <dl class="row mb-2">
+                    <dt class="col-7 fw-normal">Đã chọn @Model.SelectedCount/@Model.Count sản phẩm</dt><dd class="col-5 text-end">@OrderFormat.Vnd(Model.ItemsTotal)</dd>
+                </dl>
+                <noscript><button class="btn btn-sm btn-outline-secondary mb-2" type="submit" form="selection-form">Áp dụng lựa chọn</button></noscript>
+                <p class="small text-muted">Phí vận chuyển tính ở bước thanh toán. Mỗi shop một đơn; ebook tách thành đơn riêng.</p>
+                @if (Model.HasEbook) { <p class="small text-primary">Có ebook trong các món đã chọn: chỉ thanh toán online qua VNPay.</p> }
+                @if (Model.AllBuyable) { <a class="btn btn-primary w-100" asp-controller="Checkout" asp-action="Index">Thanh toán</a> }
+                else
+                {
+                    <button class="btn btn-primary w-100" disabled>Thanh toán</button>
+                    <p class="small text-danger mt-2">@(Model.Selected.Any() ? "Sửa các dòng báo lỗi trước khi thanh toán." : "Chọn ít nhất một sản phẩm để thanh toán.")</p>
+                }
+            </div></div>
+        </aside>
+    </div>
+}

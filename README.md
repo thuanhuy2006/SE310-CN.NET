@@ -41,3 +41,15 @@ Kiểm tra CRUD, tên rỗng/dài/trùng, cha không tồn tại, cấp 3, tự 
 - Tiếp theo: SEL-02 sách/SKU. Phí hoa hồng thuộc phần Quý.
 
 Đã đạt: build không warning/error, 15 kiểm tra nghiệp vụ với SQLite, 16 kiểm tra HTTP (đăng nhập, CRUD, cây 2 cấp, CSRF, encode XSS). Migration SQL Server và script idempotent sinh thành công; chưa chạy trên SQL Server thực tế. UI/demo trước được giữ trong workspace bên ngoài repo.
+
+## Giỏ hàng, checkout, thanh toán, đơn hàng (Quý)
+
+BUY-07, BUY-08, BUY-10, ADM-04, ADM-06 trên nhánh `feature/BUY-08-checkout`. Tài liệu: [SRS](docs/orders/SRS-don-hang.md), [test case](docs/orders/test-case-dat-hang.md).
+
+- Demo: `.\start.ps1` tự seed 2 shop, 6 sách (có ebook) và người mua `buyer@bookhaven.local` dùng chung mật khẩu Admin nhập lúc khởi động. Database demo cũ tạo trước nhánh này thiếu bảng mới: đổi tên/xóa `bookhaven-demo.db` nếu không cần giữ dữ liệu.
+- Menu: **Sách** (trang tạm) → **Giỏ hàng** (chọn món) → Thanh toán (COD hoặc VNPay) → **Đơn mua**. Admin: **Đơn toàn sàn**, **Cấu hình phí**.
+- Mốc thời gian BR-02/03/06 cấu hình ở section `Ordering` (Development đặt thời hạn đổi trả 5 phút để demo).
+- VNPay: chưa cấu hình `VnPay:TmnCode`/`VnPay:HashSecret` thì Development dùng trang giả lập; cấu hình sandbox bằng user-secrets. IPN: `GET /Buyer/Payment/VnPayIpn`.
+- Kiểm tra: `dotnet run --project tests/BookHaven.Orders.Checks` (344 kiểm tra theo requirement v1.1: 8 trạng thái mục 7, tách đơn, tồn kho đồng thời, phí, VNPay idempotent).
+- Migration `AddOrdering` đã chạy thử trên SQL Server LocalDB.
+- Bản giả cần thay khi ghép: `Models/Catalog/CatalogPlaceholder.cs` (Product/SKU — Thắng), `Areas/Buyer/Controllers/CatalogController.cs` (trang tạm), các lớp `Fake*` trong `Services/Integration/ModuleContracts.cs` (Hiệp, Thuận, Thắng). Khi SEL-02 merge, tạo lại migration `AddOrdering` sau migration của Thắng.
