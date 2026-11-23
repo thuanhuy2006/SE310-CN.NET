@@ -1,10 +1,12 @@
-﻿using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+﻿using BookHaven.Web.Models;
+using BookHaven.Web.Models.Accounts;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
-using BookHaven.Web.Models;
 
 namespace BookHaven.Web.Data;
 
-public partial class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options) : IdentityDbContext(options)
+public partial class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
+    : IdentityDbContext<ApplicationUser>(options)
 {
     public DbSet<Category> Categories => Set<Category>();
 
@@ -17,6 +19,7 @@ public partial class ApplicationDbContext(DbContextOptions<ApplicationDbContext>
         category.HasIndex(x => x.NormalizedName).IsUnique().HasFilter("[ParentId] IS NULL");
         category.Property(x => x.Version).IsConcurrencyToken();
         category.ToTable(t => t.HasCheckConstraint("CK_Category_NotSelf", "[ParentId] IS NULL OR [ParentId] <> [Id]"));
+        builder.ApplyConfigurationsFromAssembly(typeof(ApplicationDbContext).Assembly);
         ConfigureOrdering(builder); // Quý: giỏ hàng, đơn hàng, thanh toán, phí (ApplicationDbContext.Ordering.cs)
     }
 }

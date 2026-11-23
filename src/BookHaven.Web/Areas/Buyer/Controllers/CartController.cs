@@ -8,8 +8,7 @@ using Microsoft.EntityFrameworkCore;
 namespace BookHaven.Web.Areas.Buyer.Controllers;
 
 /// <summary>BUY-07 Giỏ hàng.</summary>
-[Area("Buyer"), Authorize]
-public class CartController(CartService cart, ILogger<CartController> logger) : Controller
+public class CartController(CartService cart, ILogger<CartController> logger) : BuyerBaseController
 {
     private string BuyerId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
 

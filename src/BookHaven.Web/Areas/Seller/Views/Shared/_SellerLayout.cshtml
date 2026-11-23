@@ -1,0 +1,37 @@
+@{ var controller = ViewContext.RouteData.Values["controller"]?.ToString(); }
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - Seller Center</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+<nav class="navbar navbar-light bg-light border-bottom px-3">
+    <a class="navbar-brand fw-semibold" asp-area="Seller" asp-controller="Home" asp-action="Index">BookHaven · Seller Center</a>
+    <div class="d-flex align-items-center gap-3">
+        <a class="text-dark" asp-area="" asp-controller="Home" asp-action="Index">Về trang mua hàng</a>
+        <partial name="_LoginPartial" />
+    </div>
+</nav>
+<div class="container-fluid">
+    <div class="row">
+        <aside class="col-md-3 col-lg-2 bg-light border-end py-3">
+            <ul class="nav nav-pills flex-column gap-1">
+                <li class="nav-item"><a class="nav-link @(controller == "Home" ? "active" : "")" asp-area="Seller" asp-controller="Home" asp-action="Index">Tổng quan</a></li>
+                @* Hiệp: Hồ sơ shop · Thắng: Sách, Ebook · Thuận: Đơn hàng, Đổi trả, Ví *@
+            </ul>
+        </aside>
+        <main class="col-md-9 col-lg-10 py-4">
+            @RenderBody()
+        </main>
+    </div>
+</div>
+<script src="~/lib/jquery/dist/jquery.min.js"></script>
+<script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+<script src="~/js/site.js" asp-append-version="true"></script>
+@await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>
