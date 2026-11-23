@@ -11,9 +11,8 @@ public record PaymentResultViewModel(bool Success, string Message, string? Group
 public record SimulatorViewModel(string TxnRef, long Amount, string OrderInfo, string ReturnUrl, IReadOnlyDictionary<string, string> Parameters);
 
 /// <summary>Tích hợp VNPay sandbox: Return URL (trình duyệt quay về) và IPN (VNPay gọi máy chủ).</summary>
-[Area("Buyer")]
 public class PaymentController(PaymentService payments, VnPayClient vnPay, ApplicationDbContext db, IWebHostEnvironment environment,
-    ILogger<PaymentController> logger) : Controller
+    ILogger<PaymentController> logger) : BuyerBaseController
 {
     /// <summary>
     /// Return URL. Kiểm tra chữ ký và xử lý idempotent giống IPN (máy chạy localhost không nhận được IPN),

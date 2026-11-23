@@ -42,8 +42,7 @@ public class AdminOrderDetailsViewModel
 }
 
 /// <summary>ADM-04 Quản lý đơn toàn sàn.</summary>
-[Area("Admin"), Authorize(Roles = "Admin")]
-public class OrdersController(ApplicationDbContext db, OrderService orders, IOrderStatisticsService statistics) : Controller
+public class OrdersController(ApplicationDbContext db, OrderService orders, IOrderStatisticsService statistics) : AdminBaseController
 {
     public const int PageSize = 20;
     private static readonly TimeSpan VietnamOffset = TimeSpan.FromHours(7);
