@@ -181,9 +181,10 @@ await using (var db = new ApplicationDbContext(dbOptions))
         "DebitPayoutAsync is idempotent on repeated approval");
 }
 
+checks += await BookHaven.Finance.Checks.WalletChecks.RunAsync();
 var orderProcessingChecks = await BookHaven.Finance.Checks.OrderProcessingChecks.RunAsync();
 checks += orderProcessingChecks;
-Console.WriteLine($"PASS: {checks} finance checks (foundation + {orderProcessingChecks} order processing).");
+Console.WriteLine($"PASS: {checks} finance checks total (foundation + wallet + {orderProcessingChecks} order processing).");
 
 sealed class FixedClock(DateTime utcNow) : TimeProvider
 {
