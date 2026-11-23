@@ -48,14 +48,19 @@ public static class ReturnChecks
             var t0 = new DateTime(2026, 11, 20, 3, 0, 0, DateTimeKind.Utc);
             var clock = new MutableClock(t0);
             var notifications = new SpyNotificationService();
+            var ebooks = new SpyEbookLicenseService();
             var orderingOpts = Options.Create(new OrderingOptions { ReturnWindow = TimeSpan.FromDays(7) });
             var evidenceOpts = Options.Create(new ReturnEvidenceOptions { StorageRoot = tempDir, MaxFileSizeBytes = 1024 * 1024, MaxFilesPerRequest = 5 });
             var store = new ReturnEvidenceStore(new StubWebHostEnvironment(tempDir), evidenceOpts);
 
-            int physicalOrderId, expiredOrderId, ebookOrderId, ebookValidOrderId, shippingOrderId;
+            ReturnService MakeService(ApplicationDbContext db) =>
+                new(db, store, new WalletService(db, clock), ebooks, notifications, orderingOpts, clock, NullLogger<ReturnService>.Instance);
+
+            int physicalSkuId;
+            int physicalOrderId, expiredOrderId, ebookOrderId, ebookValidOrderId, shippingOrderId, rejectOrderId;
             await using (var db = new ApplicationDbContext(dbOptions))
             {
-                foreach (var id in new[] { "r-buyer1", "r-buyer2", "r-seller1", "r-admin1" })
+                foreach (var id in new[] { "r-buyer1", "r-buyer2", "r-seller1", "r-seller2", "r-admin1" })
                     db.Users.Add(new IdentityUser { Id = id, UserName = id, Email = id + "@test.local" });
 
                 var cat = new BookHaven.Web.Models.Category { Name = "Văn học" };
@@ -70,23 +75,25 @@ public static class ReturnChecks
                 var ebookSku = new Sku { ProductId = prod.Id, Name = "Ebook PDF", Format = BookFormat.Ebook, Price = 50_000, Stock = null };
                 db.Skus.AddRange(physicalSku, ebookSku);
                 await db.SaveChangesAsync();
+                physicalSkuId = physicalSku.Id;
 
                 var group = new OrderGroup
                 {
                     Code = "RET-GRP-1", BuyerId = "r-buyer1", PaymentMethod = PaymentMethod.VnPay,
                     RecipientName = "Trần B", Phone = "0909000111", Address = "TP.HCM",
-                    ItemsTotal = 500_000, ShippingTotal = 90_000, GrandTotal = 590_000, CreatedAt = t0, PaidAt = t0
+                    ItemsTotal = 600_000, ShippingTotal = 120_000, GrandTotal = 720_000, CreatedAt = t0, PaidAt = t0
                 };
                 db.OrderGroups.Add(group);
                 await db.SaveChangesAsync();
 
-                Order MakeOrder(string code, OrderStatus status, bool ebook, DateTime? deliveredAt) => new()
+                Order MakeOrder(string code, OrderStatus status, bool ebook, DateTime? deliveredAt, int qty = 1) => new()
                 {
                     Code = code, OrderGroupId = group.Id, SellerId = "r-seller1", Status = status,
-                    IsEbookOnly = ebook, ItemsTotal = ebook ? 50_000 : 100_000, ShippingFee = ebook ? 0 : 30_000,
-                    Total = ebook ? 50_000 : 130_000, CommissionAmount = ebook ? 4_000 : 8_000,
-                    PaymentFeeRate = 2m, PaymentFeeAmount = ebook ? 1_000 : 2_000,
-                    SellerIncome = ebook ? 45_000 : 90_000, CreatedAt = t0, PaidAt = t0,
+                    IsEbookOnly = ebook, ItemsTotal = (ebook ? 50_000 : 100_000) * qty, ShippingFee = ebook ? 0 : 30_000,
+                    Total = (ebook ? 50_000 : 100_000) * qty + (ebook ? 0 : 30_000),
+                    CommissionAmount = (ebook ? 4_000 : 8_000) * qty,
+                    PaymentFeeRate = 2m, PaymentFeeAmount = (ebook ? 1_000 : 2_000) * qty,
+                    SellerIncome = (ebook ? 45_000 : 90_000) * qty, CreatedAt = t0, PaidAt = t0,
                     DeliveredAt = deliveredAt, Version = 1,
                     Items =
                     [
@@ -95,19 +102,21 @@ public static class ReturnChecks
                             SkuId = ebook ? ebookSku.Id : physicalSku.Id, ProductId = prod.Id, CategoryId = cat.Id,
                             Title = prod.Title, SkuName = ebook ? "Ebook PDF" : "Bìa mềm",
                             Format = ebook ? BookFormat.Ebook : BookFormat.Physical,
-                            UnitPrice = ebook ? 50_000 : 100_000, Quantity = 1, LineTotal = ebook ? 50_000 : 100_000
+                            UnitPrice = ebook ? 50_000 : 100_000, Quantity = qty, LineTotal = (ebook ? 50_000 : 100_000) * qty
                         }
                     ]
                 };
 
-                var o1 = MakeOrder("RET-PHY-1", OrderStatus.Delivered, false, t0);
+                var o1 = MakeOrder("RET-PHY-1", OrderStatus.Delivered, false, t0, qty: 2);
                 var o2 = MakeOrder("RET-EXP-2", OrderStatus.Delivered, false, t0.AddDays(-8));
                 var o3 = MakeOrder("RET-EBK-3", OrderStatus.Delivered, true, t0);
                 var o4 = MakeOrder("RET-EBK-4", OrderStatus.Delivered, true, t0);
                 var o5 = MakeOrder("RET-SHP-5", OrderStatus.Shipping, false, null);
-                db.Orders.AddRange(o1, o2, o3, o4, o5);
+                var o6 = MakeOrder("RET-REJ-6", OrderStatus.Delivered, false, t0);
+                db.Orders.AddRange(o1, o2, o3, o4, o5, o6);
                 await db.SaveChangesAsync();
-                (physicalOrderId, expiredOrderId, ebookOrderId, ebookValidOrderId, shippingOrderId) = (o1.Id, o2.Id, o3.Id, o4.Id, o5.Id);
+                (physicalOrderId, expiredOrderId, ebookOrderId, ebookValidOrderId, shippingOrderId, rejectOrderId) =
+                    (o1.Id, o2.Id, o3.Id, o4.Id, o5.Id, o6.Id);
             }
 
             EvidenceUpload ValidJpeg(string name = "proof.jpg") =>
@@ -115,19 +124,20 @@ public static class ReturnChecks
             EvidenceUpload ValidPng(string name = "screen.png") =>
                 new(name, "image/png", ValidPngBytes.Length, () => new MemoryStream(ValidPngBytes));
 
+            // ---------- BUY-11 Checks ----------
             // 1. Hết hạn đổi trả (BR-06) -> bị chặn
             await using (var db = new ApplicationDbContext(dbOptions))
             {
-                var svc = new ReturnService(db, store, notifications, orderingOpts, clock, NullLogger<ReturnService>.Instance);
+                var svc = MakeService(db);
                 await Reject<ValidationException>(
                     () => svc.CreateRequestAsync(expiredOrderId, "r-buyer1", ReturnReasonCategory.Damaged, "Rách bìa", [ValidJpeg()]),
                     "Expired order beyond ReturnWindow cannot submit return (BR-06)");
             }
 
-            // 2. Đơn chưa giao -> bị chặn; người mua khác -> bị chặn
+            // 2. Đơn chưa giao & sai chủ đơn -> bị chặn
             await using (var db = new ApplicationDbContext(dbOptions))
             {
-                var svc = new ReturnService(db, store, notifications, orderingOpts, clock, NullLogger<ReturnService>.Instance);
+                var svc = MakeService(db);
                 await Reject<ValidationException>(
                     () => svc.CreateRequestAsync(shippingOrderId, "r-buyer1", ReturnReasonCategory.Damaged, "Chưa giao", [ValidJpeg()]),
                     "Order not in Delivered status cannot request return");
@@ -139,7 +149,7 @@ public static class ReturnChecks
             // 3. Ebook đổi ý / sai loại lý do (BR-17) -> bị chặn
             await using (var db = new ApplicationDbContext(dbOptions))
             {
-                var svc = new ReturnService(db, store, notifications, orderingOpts, clock, NullLogger<ReturnService>.Instance);
+                var svc = MakeService(db);
                 await Reject<ValidationException>(
                     () => svc.CreateRequestAsync(ebookOrderId, "r-buyer1", ReturnReasonCategory.Other, "Tôi đổi ý không muốn đọc nữa", [ValidPng()]),
                     "Ebook change-of-mind / Other category is blocked (BR-17)");
@@ -148,10 +158,10 @@ public static class ReturnChecks
                     "Ebook physical-only reason category is blocked (BR-17)");
             }
 
-            // 4. Ảnh bằng chứng không hợp lệ (tệp giả mạo, quá dung lượng, sai đuôi) -> bị chặn
+            // 4. Ảnh bằng chứng giả mạo / quá dung lượng -> bị chặn
             await using (var db = new ApplicationDbContext(dbOptions))
             {
-                var svc = new ReturnService(db, store, notifications, orderingOpts, clock, NullLogger<ReturnService>.Instance);
+                var svc = MakeService(db);
                 var fakeJpg = new EvidenceUpload("malware.jpg", "image/jpeg", FakeExeBytes.Length, () => new MemoryStream(FakeExeBytes));
                 await Reject<ValidationException>(
                     () => svc.CreateRequestAsync(physicalOrderId, "r-buyer1", ReturnReasonCategory.Damaged, "Rách bìa", [fakeJpg]),
@@ -162,49 +172,114 @@ public static class ReturnChecks
                     "Oversized evidence image rejected");
             }
 
-            // 5. BUY-11 thành công cho sách giấy: tạo ReturnRequest, đơn chuyển ReturnRequested, lưu ảnh ngẫu nhiên, phân quyền xem ảnh
-            ReturnRequest createdPhysical;
+            // 5. BUY-11 thành công cho sách giấy
+            ReturnRequest physicalReq;
             await using (var db = new ApplicationDbContext(dbOptions))
             {
-                var svc = new ReturnService(db, store, notifications, orderingOpts, clock, NullLogger<ReturnService>.Instance);
-                createdPhysical = await svc.CreateRequestAsync(physicalOrderId, "r-buyer1", ReturnReasonCategory.Damaged, "Sách bị rách gáy", [ValidJpeg("my-photo.jpg")]);
-                Check(createdPhysical.Status == ReturnRequestStatus.PendingSeller && !createdPhysical.IsEbookComplaint && createdPhysical.RefundAmount == 130_000,
+                var svc = MakeService(db);
+                physicalReq = await svc.CreateRequestAsync(physicalOrderId, "r-buyer1", ReturnReasonCategory.Damaged, "Sách bị rách gáy", [ValidJpeg("my-photo.jpg")]);
+                Check(physicalReq.Status == ReturnRequestStatus.PendingSeller && !physicalReq.IsEbookComplaint && physicalReq.RefundAmount == 230_000,
                     "Physical return request created with PendingSeller and RefundAmount = Order.Total");
 
                 var order = await db.Orders.Include(x => x.Events).SingleAsync(x => x.Id == physicalOrderId);
                 Check(order.Status == OrderStatus.ReturnRequested && order.Events.Any(e => e.ToStatus == OrderStatus.ReturnRequested),
                     "Order transitions Delivered -> ReturnRequested via OrderStateMachine");
 
-                var paths = ReturnFormat.ParseEvidencePaths(createdPhysical.EvidenceImagePaths);
+                var paths = ReturnFormat.ParseEvidencePaths(physicalReq.EvidenceImagePaths);
                 Check(paths.Count == 1 && paths[0] != "my-photo.jpg" && paths[0].EndsWith(".jpg"),
                     "Evidence filename is randomized");
                 var opened = store.OpenRead(paths[0]);
-                Check(opened is not null && opened.Value.ContentType == "image/jpeg", "Evidence file can be read back from private store");
+                Check(opened is not null && opened.Value.ContentType == "image/jpeg", "Evidence file readable from private store");
                 opened?.Stream.Dispose();
 
-                Check(svc.CanViewEvidence(createdPhysical, "r-buyer1", false)
-                      && svc.CanViewEvidence(createdPhysical, "r-seller1", false)
-                      && svc.CanViewEvidence(createdPhysical, "r-admin1", true)
-                      && !svc.CanViewEvidence(createdPhysical, "r-buyer2", false),
+                Check(svc.CanViewEvidence(physicalReq, "r-buyer1", false)
+                      && svc.CanViewEvidence(physicalReq, "r-seller1", false)
+                      && svc.CanViewEvidence(physicalReq, "r-admin1", true)
+                      && !svc.CanViewEvidence(physicalReq, "r-buyer2", false),
                     "Evidence access restricted to buyer, seller of order, and Admin");
             }
 
             // 6. Không cho gửi trùng yêu cầu trên cùng 1 đơn
             await using (var db = new ApplicationDbContext(dbOptions))
             {
-                var svc = new ReturnService(db, store, notifications, orderingOpts, clock, NullLogger<ReturnService>.Instance);
+                var svc = MakeService(db);
                 await Reject<ValidationException>(
                     () => svc.CreateRequestAsync(physicalOrderId, "r-buyer1", ReturnReasonCategory.WrongItem, "Gửi lại", [ValidJpeg()]),
                     "Duplicate return request on same order is blocked");
             }
 
-            // 7. Khiếu nại ebook hợp lệ (EbookCorruptFile trong 7 ngày) -> thành công
+            // 7. Khiếu nại ebook hợp lệ (BR-17)
+            ReturnRequest ebookReq;
             await using (var db = new ApplicationDbContext(dbOptions))
             {
-                var svc = new ReturnService(db, store, notifications, orderingOpts, clock, NullLogger<ReturnService>.Instance);
-                var createdEbook = await svc.CreateRequestAsync(ebookValidOrderId, "r-buyer1", ReturnReasonCategory.EbookCorruptFile, "File PDF bị lỗi font không mở được", [ValidPng()]);
-                Check(createdEbook.IsEbookComplaint && createdEbook.Status == ReturnRequestStatus.PendingSeller && createdEbook.RefundAmount == 50_000,
+                var svc = MakeService(db);
+                ebookReq = await svc.CreateRequestAsync(ebookValidOrderId, "r-buyer1", ReturnReasonCategory.EbookCorruptFile, "File PDF bị lỗi font", [ValidPng()]);
+                Check(ebookReq.IsEbookComplaint && ebookReq.Status == ReturnRequestStatus.PendingSeller && ebookReq.RefundAmount == 50_000,
                     "Valid ebook complaint within 7 days succeeds (BR-17)");
+            }
+
+            // ---------- SEL-05 Checks ----------
+            // 8. Seller khác không được xử lý đơn của shop khác
+            await using (var db = new ApplicationDbContext(dbOptions))
+            {
+                var svc = MakeService(db);
+                await Reject<ValidationException>(
+                    () => svc.SellerApproveAsync(physicalReq.Id, "r-seller2"),
+                    "Other seller cannot approve another shop's return request");
+                await Reject<ValidationException>(
+                    () => svc.SellerRejectAsync(physicalReq.Id, "r-seller2", "Không đồng ý"),
+                    "Other seller cannot reject another shop's return request");
+            }
+
+            // 9. Seller đồng ý sách giấy -> Refunded + trả tồn kho (+2) + ghi ledger Refund 1 lần + không hoàn 2 lần
+            await using (var db = new ApplicationDbContext(dbOptions))
+            {
+                var svc = MakeService(db);
+                var approved = await svc.SellerApproveAsync(physicalReq.Id, "r-seller1", "Đồng ý hoàn tiền", physicalReq.Version);
+                Check(approved.Status == ReturnRequestStatus.ApprovedRefund && approved.SellerRespondedAt is not null,
+                    "SellerApproveAsync updates ReturnRequest to ApprovedRefund");
+
+                var order = await db.Orders.SingleAsync(x => x.Id == physicalOrderId);
+                Check(order.Status == OrderStatus.Refunded && order.RefundStatus == RefundStatus.Done && order.RefundAmount == 230_000,
+                    "Order transitions to Refunded with RefundStatus.Done");
+
+                var sku = await db.Skus.AsNoTracking().SingleAsync(x => x.Id == physicalSkuId);
+                Check(sku.Stock == 12, "Physical SKU stock restocked by +2 (BR-04: 10 -> 12)");
+
+                var refundEntries = await db.LedgerEntries.Where(x => x.OrderId == physicalOrderId && x.Type == LedgerEntryType.Refund).ToListAsync();
+                Check(refundEntries.Count == 1, "Refund ledger entry written once via IWalletService");
+
+                // Không hoàn tiền 2 lần
+                await Reject<ValidationException>(
+                    () => svc.SellerApproveAsync(physicalReq.Id, "r-seller1"),
+                    "Cannot approve/refund the same return request twice");
+                var skuAfter = await db.Skus.AsNoTracking().SingleAsync(x => x.Id == physicalSkuId);
+                Check(skuAfter.Stock == 12, "Stock is not restocked twice on repeated approve attempt");
+            }
+
+            // 10. Seller đồng ý khiếu nại ebook -> Refunded + gọi IEbookLicenseService.RevokeForOrderAsync (BR-17)
+            await using (var db = new ApplicationDbContext(dbOptions))
+            {
+                var svc = MakeService(db);
+                var approvedEbook = await svc.SellerApproveAsync(ebookReq.Id, "r-seller1", "Xác nhận tệp lỗi");
+                Check(approvedEbook.Status == ReturnRequestStatus.ApprovedRefund, "Ebook complaint approved by seller");
+                Check(ebooks.RevokedOrders.Contains(ebookValidOrderId), "IEbookLicenseService.RevokeForOrderAsync called for ebook refund (BR-17)");
+            }
+
+            // 11. Seller từ chối: bắt buộc lý do; thành công -> SellerRejected, đơn giữ ReturnRequested
+            await using (var db = new ApplicationDbContext(dbOptions))
+            {
+                var svc = MakeService(db);
+                var rejReq = await svc.CreateRequestAsync(rejectOrderId, "r-buyer1", ReturnReasonCategory.WrongItem, "Nghi sai bản in", [ValidJpeg()]);
+                await Reject<ValidationException>(
+                    () => svc.SellerRejectAsync(rejReq.Id, "r-seller1", "   "),
+                    "Seller reject requires non-empty reason");
+
+                var rejected = await svc.SellerRejectAsync(rejReq.Id, "r-seller1", "Đã giao đúng ISBN theo đơn", rejReq.Version);
+                Check(rejected.Status == ReturnRequestStatus.SellerRejected && rejected.SellerResponseNote == "Đã giao đúng ISBN theo đơn",
+                    "SellerRejectAsync moves request to SellerRejected for Admin review");
+                var order = await db.Orders.SingleAsync(x => x.Id == rejectOrderId);
+                Check(order.Status == OrderStatus.ReturnRequested, "Order stays ReturnRequested while awaiting Admin dispute resolution");
             }
 
             Console.WriteLine($"PASS: {checks} return/dispute checks.");
@@ -230,6 +305,17 @@ public static class ReturnChecks
         public Task OrderStatusChangedAsync(int orderId, CancellationToken ct = default)
         {
             StatusChangedOrders.Add(orderId);
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class SpyEbookLicenseService : IEbookLicenseService
+    {
+        public List<int> RevokedOrders { get; } = [];
+        public Task GrantForOrderAsync(int orderId, CancellationToken ct = default) => Task.CompletedTask;
+        public Task RevokeForOrderAsync(int orderId, CancellationToken ct = default)
+        {
+            RevokedOrders.Add(orderId);
             return Task.CompletedTask;
         }
     }

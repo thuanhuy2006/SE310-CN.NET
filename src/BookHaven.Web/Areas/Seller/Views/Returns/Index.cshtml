@@ -1,0 +1,66 @@
+@model SellerReturnsIndexViewModel
+@{
+    ViewData["Title"] = "Xử lý đổi trả (Seller)";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h3 mb-0">Xử lý yêu cầu đổi trả &amp; khiếu nại</h1>
+    <div class="btn-group btn-group-sm" role="group">
+        <a class="btn @(Model.Status is null ? "btn-primary" : "btn-outline-primary")" asp-action="Index">Tất cả</a>
+        <a class="btn @(Model.Status == ReturnRequestStatus.PendingSeller ? "btn-primary" : "btn-outline-primary")" asp-action="Index" asp-route-status="@ReturnRequestStatus.PendingSeller">Chờ phản hồi</a>
+        <a class="btn @(Model.Status == ReturnRequestStatus.SellerRejected ? "btn-primary" : "btn-outline-primary")" asp-action="Index" asp-route-status="@ReturnRequestStatus.SellerRejected">Chờ Admin</a>
+        <a class="btn @(Model.Status == ReturnRequestStatus.ApprovedRefund ? "btn-primary" : "btn-outline-primary")" asp-action="Index" asp-route-status="@ReturnRequestStatus.ApprovedRefund">Đã hoàn tiền</a>
+        <a class="btn @(Model.Status == ReturnRequestStatus.AdminRejected ? "btn-primary" : "btn-outline-primary")" asp-action="Index" asp-route-status="@ReturnRequestStatus.AdminRejected">Đã đóng</a>
+    </div>
+</div>
+
+@if (TempData["Success"] is string success) { <div class="alert alert-success" role="status">@success</div> }
+@if (TempData["Error"] is string error) { <div class="alert alert-danger" role="alert">@error</div> }
+
+<div class="card">
+    @if (Model.Requests.Count == 0)
+    {
+        <div class="card-body text-muted">Không có yêu cầu đổi trả nào.</div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table mb-0 align-middle">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Mã đơn</th>
+                        <th>Người mua</th>
+                        <th>Loại</th>
+                        <th>Lý do</th>
+                        <th class="text-end">Số tiền hoàn</th>
+                        <th>Trạng thái</th>
+                        <th>Ngày gửi</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                @foreach (var r in Model.Requests)
+                {
+                    <tr>
+                        <td>#@r.Id</td>
+                        <td class="fw-semibold">@r.Order.Code</td>
+                        <td>@Model.BuyerNames.GetValueOrDefault(r.BuyerId, "Người mua")</td>
+                        <td>@(r.IsEbookComplaint ? "Ebook" : "Sách giấy")</td>
+                        <td>
+                            <div class="fw-semibold">@ReturnFormat.ReasonLabel(r.ReasonCategory)</div>
+                            <div class="small text-muted text-truncate" style="max-width: 240px;">@r.Reason</div>
+                        </td>
+                        <td class="text-end">@OrderFormat.Vnd(r.RefundAmount)</td>
+                        <td><span class="badge @ReturnFormat.StatusBadge(r.Status)">@ReturnFormat.StatusLabel(r.Status)</span></td>
+                        <td>@OrderFormat.Time(r.CreatedAt)</td>
+                        <td class="text-end">
+                            <a class="btn btn-sm btn-outline-primary" asp-action="Details" asp-route-id="@r.Id">Xem &amp; xử lý</a>
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
