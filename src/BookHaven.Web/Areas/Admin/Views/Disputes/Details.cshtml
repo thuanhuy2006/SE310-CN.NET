@@ -1,0 +1,137 @@
+@model AdminDisputeDetailsViewModel
+@{
+    var req = Model.Request;
+    var order = req.Order;
+    ViewData["Title"] = $"Phân xử tranh chấp #{req.Id}";
+}
+
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a asp-action="Index">Tranh chấp</a></li>
+        <li class="breadcrumb-item active" aria-current="page">#@req.Id</li>
+    </ol>
+</nav>
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h3 mb-0">Tranh chấp #@req.Id — Đơn @order.Code</h1>
+    <span class="badge fs-6 @ReturnFormat.StatusBadge(req.Status)">@ReturnFormat.StatusLabel(req.Status)</span>
+</div>
+
+@if (TempData["Success"] is string success) { <div class="alert alert-success" role="status">@success</div> }
+@if (TempData["Error"] is string error) { <div class="alert alert-danger" role="alert">@error</div> }
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="card mb-3">
+            <div class="card-header fw-semibold">Bên người mua — @Model.BuyerName</div>
+            <div class="card-body">
+                <p class="mb-1"><strong>Loại:</strong> @(req.IsEbookComplaint ? "Khiếu nại ebook (BR-17)" : "Đổi trả sách giấy (BR-07)")</p>
+                <p class="mb-1"><strong>Lý do:</strong> @ReturnFormat.ReasonLabel(req.ReasonCategory)</p>
+                <p class="mb-2"><strong>Mô tả:</strong> @req.Reason</p>
+                <p class="small text-muted mb-3">Gửi lúc: @OrderFormat.Time(req.CreatedAt) · Giá trị đơn: <strong>@OrderFormat.Vnd(req.RefundAmount)</strong></p>
+
+                @if (Model.EvidenceFiles.Count > 0)
+                {
+                    <h2 class="h6">Ảnh bằng chứng</h2>
+                    <div class="row g-2">
+                        @foreach (var file in Model.EvidenceFiles)
+                        {
+                            var url = Url.Action("Evidence", "Returns", new { area = "Buyer", id = req.Id, file });
+                            <div class="col-6 col-md-4">
+                                <a href="@url" target="_blank" rel="noopener">
+                                    <img src="@url" alt="Ảnh bằng chứng người mua" class="img-thumbnail w-100" style="max-height: 180px; object-fit: cover;" />
+                                </a>
+                            </div>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <p class="text-muted mb-0">Không có ảnh bằng chứng.</p>
+                }
+            </div>
+        </div>
+
+        <div class="card mb-3">
+            <div class="card-header fw-semibold">Bên người bán — @Model.SellerName</div>
+            <div class="card-body">
+                <p class="mb-1"><strong>Phản hồi:</strong> @(req.SellerResponseNote ?? "Chưa có.")</p>
+                @if (req.SellerRespondedAt is DateTime sellerAt)
+                {
+                    <p class="small text-muted mb-0">Từ chối lúc: @OrderFormat.Time(sellerAt)</p>
+                }
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header fw-semibold">Đơn hàng @order.Code — @OrderStateMachine.Label(order.Status)</div>
+            <ul class="list-group list-group-flush">
+                @foreach (var item in order.Items)
+                {
+                    <li class="list-group-item d-flex justify-content-between">
+                        <div>
+                            <div class="fw-semibold">@item.Title</div>
+                            <div class="small text-muted">@item.SkuName · @OrderFormat.Format(item.Format) × @item.Quantity</div>
+                        </div>
+                        <span>@OrderFormat.Vnd(item.LineTotal)</span>
+                    </li>
+                }
+                <li class="list-group-item d-flex justify-content-between">
+                    <span>Thu nhập seller nếu đơn hoàn tất</span>
+                    <strong>@OrderFormat.Vnd(order.SellerIncome)</strong>
+                </li>
+            </ul>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        @if (req.Status == ReturnRequestStatus.SellerRejected)
+        {
+            <div class="card">
+                <div class="card-header fw-semibold">Quyết định phân xử</div>
+                <form asp-action="Resolve" asp-route-id="@req.Id" method="post" class="card-body">
+                    <input type="hidden" name="version" value="@req.Version" />
+                    <fieldset class="mb-3">
+                        <legend class="form-label fs-6">Kết luận</legend>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="decision" id="buyerWins" value="@DisputeDecision.BuyerWins" required />
+                            <label class="form-check-label" for="buyerWins">Người mua đúng — hoàn tiền @OrderFormat.Vnd(req.RefundAmount)</label>
+                            <div class="form-text">
+                                @(req.IsEbookComplaint
+                                    ? "Thu hồi quyền đọc ebook và ghi nhận hoàn tiền."
+                                    : "Cộng lại tồn kho sách giấy và ghi nhận hoàn tiền.")
+                            </div>
+                        </div>
+                        <div class="form-check mt-2">
+                            <input class="form-check-input" type="radio" name="decision" id="sellerWins" value="@DisputeDecision.SellerWins" required />
+                            <label class="form-check-label" for="sellerWins">Người bán đúng — đóng yêu cầu, đơn Hoàn tất</label>
+                            <div class="form-text">Ghi có @OrderFormat.Vnd(order.SellerIncome) vào ví người bán (một lần).</div>
+                        </div>
+                    </fieldset>
+                    <div class="mb-3">
+                        <label for="adminNote" class="form-label">Ghi chú phân xử (bắt buộc)</label>
+                        <textarea id="adminNote" name="note" class="form-control" rows="4" maxlength="1000" required
+                                  placeholder="Nêu căn cứ phân xử dựa trên bằng chứng hai phía..."></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100">Lưu quyết định</button>
+                </form>
+            </div>
+        }
+        else
+        {
+            <div class="card">
+                <div class="card-header fw-semibold">Kết quả đã phân xử</div>
+                <div class="card-body">
+                    <p class="mb-1"><strong>Quyết định:</strong> @ReturnFormat.DecisionLabel(req.AdminDecision)</p>
+                    <p class="mb-1"><strong>Ghi chú:</strong> @(req.AdminDecisionNote ?? "Không có.")</p>
+                    @if (req.AdminDecidedAt is DateTime decidedAt)
+                    {
+                        <p class="small text-muted mb-0">Lúc: @OrderFormat.Time(decidedAt)</p>
+                    }
+                    <hr />
+                    <p class="mb-0 small">Đơn hiện tại: <span class="badge @OrderStateMachine.BadgeClass(order.Status)">@OrderStateMachine.Label(order.Status)</span></p>
+                </div>
+            </div>
+        }
+    </div>
+</div>

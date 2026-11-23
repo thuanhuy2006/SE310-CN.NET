@@ -24,6 +24,13 @@ public interface IReturnService
     Task<ReturnRequest> SellerRejectAsync(int returnRequestId, string sellerId, string reason,
         int? expectedVersion = null, CancellationToken ct = default);
 
+    /// <summary>
+    /// ADM-05: Admin phân xử tranh chấp khi seller đã từ chối.
+    /// BuyerWins → hoàn tiền (BR-04/BR-17). SellerWins → đơn Hoàn tất và ghi có ví (BR-08).
+    /// </summary>
+    Task<ReturnRequest> AdminResolveAsync(int returnRequestId, string adminId, DisputeDecision decision, string note,
+        int? expectedVersion = null, CancellationToken ct = default);
+
     /// <summary>Kiểm tra quyền xem ảnh bằng chứng: chỉ người mua của đơn, seller của đơn, hoặc Admin.</summary>
     bool CanViewEvidence(ReturnRequest request, string userId, bool isAdmin);
 }
@@ -221,6 +228,76 @@ public class ReturnService(
 
         logger.LogInformation("ReturnRequest #{RequestId} rejected by Seller {SellerId}, escalated to Admin",
             request.Id, sellerId);
+
+        return request;
+    }
+
+    public async Task<ReturnRequest> AdminResolveAsync(int returnRequestId, string adminId, DisputeDecision decision, string note,
+        int? expectedVersion = null, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(adminId))
+            throw new ValidationException("Thiếu thông tin quản trị viên.");
+
+        note = note?.Trim() ?? "";
+        if (string.IsNullOrWhiteSpace(note))
+            throw new ValidationException("Vui lòng nhập ghi chú phân xử.");
+        if (note.Length > 1000)
+            throw new ValidationException("Ghi chú phân xử tối đa 1000 ký tự.");
+        if (decision is not (DisputeDecision.BuyerWins or DisputeDecision.SellerWins))
+            throw new ValidationException("Quyết định phân xử không hợp lệ.");
+
+        bool shouldRevokeEbook = false;
+        int orderId;
+        ReturnRequest request;
+
+        await using (var transaction = await db.Database.BeginTransactionAsync(ct))
+        {
+            request = await db.ReturnRequests
+                .Include(x => x.Order).ThenInclude(o => o.Items)
+                .SingleOrDefaultAsync(x => x.Id == returnRequestId, ct)
+                ?? throw new ValidationException("Không tìm thấy yêu cầu đổi trả.");
+
+            if (expectedVersion is int v && request.Version != v)
+                throw new ValidationException("Yêu cầu tranh chấp vừa thay đổi. Vui lòng tải lại trang và thử lại.");
+            if (request.Status != ReturnRequestStatus.SellerRejected)
+                throw new ValidationException("Chỉ phân xử được yêu cầu mà người bán đã từ chối và đang chờ Admin.");
+
+            var now = clock.GetUtcNow().UtcDateTime;
+            request.AdminId = adminId;
+            request.AdminDecision = decision;
+            request.AdminDecisionNote = note;
+            request.AdminDecidedAt = now;
+            request.UpdatedAt = now;
+            request.Version++;
+
+            if (decision == DisputeDecision.BuyerWins)
+            {
+                request.Status = ReturnRequestStatus.ApprovedRefund;
+                shouldRevokeEbook = await ApplyRefundInTransactionAsync(request, OrderActor.Admin, adminId, note, now, ct);
+                orderId = request.OrderId;
+                await SaveWithConcurrencyGuardAsync(ct);
+                await wallets.RecordRefundAsync(orderId, request.RefundAmount, note, ct);
+            }
+            else
+            {
+                request.Status = ReturnRequestStatus.AdminRejected;
+                var order = request.Order;
+                var eventNote = note.Length > 500 ? note[..500] : note;
+                OrderStateMachine.Apply(order, OrderStatus.Completed, OrderActor.Admin, adminId, eventNote, now);
+                orderId = request.OrderId;
+                await SaveWithConcurrencyGuardAsync(ct);
+                await wallets.CreditCompletedOrderAsync(orderId, ct);
+            }
+
+            await transaction.CommitAsync(ct);
+        }
+
+        logger.LogInformation("ReturnRequest #{RequestId} resolved by Admin {AdminId} as {Decision}, Order #{OrderId}",
+            request.Id, adminId, decision, orderId);
+
+        if (shouldRevokeEbook)
+            await SafeRevokeEbookAsync(orderId, ct);
+        await SafeNotifyAsync(orderId, ct);
 
         return request;
     }

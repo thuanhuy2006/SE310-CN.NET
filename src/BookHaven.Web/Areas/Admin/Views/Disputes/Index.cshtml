@@ -1,0 +1,80 @@
+@model AdminDisputesIndexViewModel
+@{
+    ViewData["Title"] = "Xử lý tranh chấp";
+    string Tab(DisputeListFilter f) => Model.Filter == f ? "btn-primary" : "btn-outline-primary";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h1 class="h3 mb-1">Xử lý tranh chấp đổi trả</h1>
+        <p class="text-muted mb-0">Các yêu cầu người bán đã từ chối, chờ Admin phân xử. Đang chờ: <strong>@Model.PendingCount</strong>.</p>
+    </div>
+    <div class="btn-group btn-group-sm" role="group">
+        <a class="btn @Tab(DisputeListFilter.All)" asp-action="Index" asp-route-filter="@DisputeListFilter.All">Tất cả</a>
+        <a class="btn @Tab(DisputeListFilter.Pending)" asp-action="Index" asp-route-filter="@DisputeListFilter.Pending">Chờ phân xử</a>
+        <a class="btn @Tab(DisputeListFilter.BuyerWins)" asp-action="Index" asp-route-filter="@DisputeListFilter.BuyerWins">Người mua đúng</a>
+        <a class="btn @Tab(DisputeListFilter.SellerWins)" asp-action="Index" asp-route-filter="@DisputeListFilter.SellerWins">Người bán đúng</a>
+    </div>
+</div>
+
+@if (TempData["Success"] is string success) { <div class="alert alert-success" role="status">@success</div> }
+@if (TempData["Error"] is string error) { <div class="alert alert-danger" role="alert">@error</div> }
+
+<div class="card">
+    @if (Model.Requests.Count == 0)
+    {
+        <div class="card-body text-muted">Không có tranh chấp nào trong bộ lọc này.</div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table mb-0 align-middle">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Mã đơn</th>
+                        <th>Người mua</th>
+                        <th>Người bán</th>
+                        <th>Loại</th>
+                        <th>Lý do người mua</th>
+                        <th class="text-end">Số tiền</th>
+                        <th>Trạng thái</th>
+                        <th>Cập nhật</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                @foreach (var r in Model.Requests)
+                {
+                    <tr>
+                        <td>#@r.Id</td>
+                        <td class="fw-semibold">@r.Order.Code</td>
+                        <td>@Model.UserNames.GetValueOrDefault(r.BuyerId, "Người mua")</td>
+                        <td>@Model.UserNames.GetValueOrDefault(r.SellerId, "Người bán")</td>
+                        <td>@(r.IsEbookComplaint ? "Ebook" : "Sách giấy")</td>
+                        <td>
+                            <div class="fw-semibold">@ReturnFormat.ReasonLabel(r.ReasonCategory)</div>
+                            <div class="small text-muted text-truncate" style="max-width: 220px;">@r.Reason</div>
+                        </td>
+                        <td class="text-end">@OrderFormat.Vnd(r.RefundAmount)</td>
+                        <td>
+                            <span class="badge @ReturnFormat.StatusBadge(r.Status)">@ReturnFormat.StatusLabel(r.Status)</span>
+                            @if (r.AdminDecision is DisputeDecision decision)
+                            {
+                                <div class="small mt-1">@ReturnFormat.DecisionLabel(decision)</div>
+                            }
+                        </td>
+                        <td>@OrderFormat.Time(r.UpdatedAt)</td>
+                        <td class="text-end">
+                            <a class="btn btn-sm @(r.Status == ReturnRequestStatus.SellerRejected ? "btn-primary" : "btn-outline-primary")"
+                               asp-action="Details" asp-route-id="@r.Id">
+                                @(r.Status == ReturnRequestStatus.SellerRejected ? "Phân xử" : "Xem")
+                            </a>
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

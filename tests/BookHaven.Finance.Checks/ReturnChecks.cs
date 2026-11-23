@@ -57,7 +57,7 @@ public static class ReturnChecks
                 new(db, store, new WalletService(db, clock), ebooks, notifications, orderingOpts, clock, NullLogger<ReturnService>.Instance);
 
             int physicalSkuId;
-            int physicalOrderId, expiredOrderId, ebookOrderId, ebookValidOrderId, shippingOrderId, rejectOrderId;
+            int physicalOrderId, expiredOrderId, ebookOrderId, ebookValidOrderId, shippingOrderId, rejectOrderId, buyerWinOrderId;
             await using (var db = new ApplicationDbContext(dbOptions))
             {
                 foreach (var id in new[] { "r-buyer1", "r-buyer2", "r-seller1", "r-seller2", "r-admin1" })
@@ -113,10 +113,11 @@ public static class ReturnChecks
                 var o4 = MakeOrder("RET-EBK-4", OrderStatus.Delivered, true, t0);
                 var o5 = MakeOrder("RET-SHP-5", OrderStatus.Shipping, false, null);
                 var o6 = MakeOrder("RET-REJ-6", OrderStatus.Delivered, false, t0);
-                db.Orders.AddRange(o1, o2, o3, o4, o5, o6);
+                var o7 = MakeOrder("RET-ADM-7", OrderStatus.Delivered, false, t0);
+                db.Orders.AddRange(o1, o2, o3, o4, o5, o6, o7);
                 await db.SaveChangesAsync();
-                (physicalOrderId, expiredOrderId, ebookOrderId, ebookValidOrderId, shippingOrderId, rejectOrderId) =
-                    (o1.Id, o2.Id, o3.Id, o4.Id, o5.Id, o6.Id);
+                (physicalOrderId, expiredOrderId, ebookOrderId, ebookValidOrderId, shippingOrderId, rejectOrderId, buyerWinOrderId) =
+                    (o1.Id, o2.Id, o3.Id, o4.Id, o5.Id, o6.Id, o7.Id);
             }
 
             EvidenceUpload ValidJpeg(string name = "proof.jpg") =>
@@ -280,6 +281,106 @@ public static class ReturnChecks
                     "SellerRejectAsync moves request to SellerRejected for Admin review");
                 var order = await db.Orders.SingleAsync(x => x.Id == rejectOrderId);
                 Check(order.Status == OrderStatus.ReturnRequested, "Order stays ReturnRequested while awaiting Admin dispute resolution");
+            }
+
+            // ---------- ADM-05 Checks ----------
+            // 12. Chưa từ chối / thiếu ghi chú / sai version thì không phân xử
+            int buyerWinRequestId;
+            int buyerWinVersion;
+            await using (var db = new ApplicationDbContext(dbOptions))
+            {
+                var svc = MakeService(db);
+                var pending = await svc.CreateRequestAsync(buyerWinOrderId, "r-buyer1", ReturnReasonCategory.Counterfeit, "Nghi hàng in lậu", [ValidJpeg()]);
+                buyerWinRequestId = pending.Id;
+                await Reject<ValidationException>(
+                    () => svc.AdminResolveAsync(pending.Id, "r-admin1", DisputeDecision.BuyerWins, "Chưa đủ căn cứ"),
+                    "Admin cannot resolve a request still pending seller");
+
+                var rejected = await svc.SellerRejectAsync(pending.Id, "r-seller1", "Sách có tem nhà xuất bản");
+                buyerWinVersion = rejected.Version;
+                await Reject<ValidationException>(
+                    () => svc.AdminResolveAsync(pending.Id, "r-admin1", DisputeDecision.BuyerWins, "   ", buyerWinVersion),
+                    "Admin decision note is required");
+                await Reject<ValidationException>(
+                    () => svc.AdminResolveAsync(pending.Id, " ", DisputeDecision.BuyerWins, "Người mua đúng", buyerWinVersion),
+                    "Admin id is required");
+                await Reject<ValidationException>(
+                    () => svc.AdminResolveAsync(pending.Id, "r-admin1", DisputeDecision.BuyerWins, "Người mua đúng", buyerWinVersion + 9),
+                    "Stale dispute version is rejected");
+            }
+
+            // 13. BuyerWins: hoàn tiền, trả tồn kho, ghi ledger Refund, không ghi có ví
+            await using (var db = new ApplicationDbContext(dbOptions))
+            {
+                var svc = MakeService(db);
+                var stockBefore = (await db.Skus.AsNoTracking().SingleAsync(x => x.Id == physicalSkuId)).Stock;
+                var resolved = await svc.AdminResolveAsync(buyerWinRequestId, "r-admin1", DisputeDecision.BuyerWins,
+                    "Ảnh cho thấy khác bản in trên listing", buyerWinVersion);
+                Check(resolved.Status == ReturnRequestStatus.ApprovedRefund
+                      && resolved.AdminDecision == DisputeDecision.BuyerWins
+                      && resolved.AdminId == "r-admin1"
+                      && resolved.AdminDecidedAt is not null,
+                    "Admin BuyerWins marks request ApprovedRefund");
+
+                var order = await db.Orders.SingleAsync(x => x.Id == buyerWinOrderId);
+                Check(order.Status == OrderStatus.Refunded && order.RefundStatus == RefundStatus.Done && order.CompletedAt is null,
+                    "BuyerWins moves order ReturnRequested -> Refunded");
+
+                var sku = await db.Skus.AsNoTracking().SingleAsync(x => x.Id == physicalSkuId);
+                Check(sku.Stock == stockBefore + 1, "BuyerWins restocks physical quantity once (BR-04)");
+
+                var refunds = await db.LedgerEntries.CountAsync(x => x.OrderId == buyerWinOrderId && x.Type == LedgerEntryType.Refund);
+                var credits = await db.LedgerEntries.CountAsync(x => x.OrderId == buyerWinOrderId && x.Type == LedgerEntryType.Revenue);
+                Check(refunds == 1 && credits == 0, "BuyerWins records a refund ledger entry and does not credit the wallet");
+
+                await Reject<ValidationException>(
+                    () => svc.AdminResolveAsync(buyerWinRequestId, "r-admin1", DisputeDecision.SellerWins, "Đổi ý"),
+                    "Resolved dispute cannot be decided again");
+                var skuAfter = await db.Skus.AsNoTracking().SingleAsync(x => x.Id == physicalSkuId);
+                Check(skuAfter.Stock == stockBefore + 1, "Repeated resolve does not restock again");
+            }
+
+            // 14. BuyerWins trên khiếu nại ebook thu hồi quyền đọc
+            await using (var db = new ApplicationDbContext(dbOptions))
+            {
+                var svc = MakeService(db);
+                var complaint = await svc.CreateRequestAsync(ebookOrderId, "r-buyer1", ReturnReasonCategory.EbookWrongContent, "Nội dung khác mô tả", [ValidPng()]);
+                await svc.SellerRejectAsync(complaint.Id, "r-seller1", "File đúng với bản thảo");
+                var resolved = await svc.AdminResolveAsync(complaint.Id, "r-admin1", DisputeDecision.BuyerWins, "Đối chiếu mục lục không khớp mô tả");
+                Check(resolved.AdminDecision == DisputeDecision.BuyerWins && resolved.Status == ReturnRequestStatus.ApprovedRefund,
+                    "Admin BuyerWins accepts ebook complaint");
+                Check(ebooks.RevokedOrders.Contains(ebookOrderId), "BuyerWins revokes ebook license (BR-17)");
+            }
+
+            // 15. SellerWins: đóng yêu cầu, đơn Hoàn tất, ghi có ví đúng 1 lần, không trả tồn kho
+            await using (var db = new ApplicationDbContext(dbOptions))
+            {
+                var svc = MakeService(db);
+                var stockBefore = (await db.Skus.AsNoTracking().SingleAsync(x => x.Id == physicalSkuId)).Stock;
+                var rejected = await db.ReturnRequests.SingleAsync(x => x.OrderId == rejectOrderId);
+                var resolved = await svc.AdminResolveAsync(rejected.Id, "r-admin1", DisputeDecision.SellerWins,
+                    "Bằng chứng giao đúng ISBN", rejected.Version);
+                Check(resolved.Status == ReturnRequestStatus.AdminRejected && resolved.AdminDecision == DisputeDecision.SellerWins,
+                    "Admin SellerWins closes the return request");
+
+                var order = await db.Orders.Include(x => x.Events).SingleAsync(x => x.Id == rejectOrderId);
+                Check(order.Status == OrderStatus.Completed && order.CompletedAt is not null
+                      && order.Events.Any(e => e.Actor == OrderActor.Admin && e.ToStatus == OrderStatus.Completed),
+                    "SellerWins moves order ReturnRequested -> Completed");
+
+                var wallet = await db.SellerWallets.SingleAsync(x => x.SellerId == "r-seller1");
+                var revenue = await db.LedgerEntries.Where(x => x.OrderId == rejectOrderId && x.Type == LedgerEntryType.Revenue).ToListAsync();
+                Check(wallet.AvailableBalance == 90_000 && wallet.TotalEarned == 90_000 && revenue.Count == 1,
+                    "SellerWins credits seller wallet once (BR-08)");
+
+                var sku = await db.Skus.AsNoTracking().SingleAsync(x => x.Id == physicalSkuId);
+                Check(sku.Stock == stockBefore, "SellerWins does not restock");
+
+                await Reject<ValidationException>(
+                    () => svc.AdminResolveAsync(rejected.Id, "r-admin1", DisputeDecision.BuyerWins, "Phân xử lại"),
+                    "SellerWins dispute cannot be reopened into a refund");
+                var walletAfter = await db.SellerWallets.AsNoTracking().SingleAsync(x => x.SellerId == "r-seller1");
+                Check(walletAfter.AvailableBalance == 90_000, "Repeated SellerWins does not credit the wallet twice");
             }
 
             Console.WriteLine($"PASS: {checks} return/dispute checks.");
