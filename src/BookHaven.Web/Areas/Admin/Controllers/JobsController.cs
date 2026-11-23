@@ -16,13 +16,12 @@ public class AdminJobsViewModel
 }
 
 /// <summary>Trang quản trị chạy job tự hủy / tự hoàn tất đơn ngay khi demo (BR-02, BR-03, BR-08).</summary>
-[Area("Admin"), Authorize(Roles = "Admin")]
 public class JobsController(
     IOrderAutomationService automation,
     OrderAutomationStatusStore statusStore,
     IOptions<OrderingOptions> orderingOptions,
     IOptions<OrderJobsOptions> jobsOptions,
-    TimeProvider clock) : Controller
+    TimeProvider clock) : AdminBaseController
 {
     public async Task<IActionResult> Index(CancellationToken ct)
     {

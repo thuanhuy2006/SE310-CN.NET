@@ -6,6 +6,7 @@ using BookHaven.Web.Models.Finance;
 using BookHaven.Web.Models.Ordering;
 using BookHaven.Web.Services.Finance;
 using BookHaven.Web.Services.Integration;
+using BookHaven.Web.Models.Accounts;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -59,7 +60,7 @@ int completedOrderId, pendingOrderId, refundedOrderId, ebookOrderId;
 await using (var db = new ApplicationDbContext(dbOptions))
 {
     foreach (var id in new[] { "seller1", "buyer1", "admin1" })
-        db.Users.Add(new IdentityUser { Id = id, UserName = id, Email = id + "@test.local" });
+        db.Users.Add(new ApplicationUser { Id = id, UserName = id, Email = id + "@test.local" });
 
     var group = new OrderGroup
     {

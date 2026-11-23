@@ -1,6 +1,6 @@
 using BookHaven.Web.Models.Finance;
 using BookHaven.Web.Models.Ordering;
-using Microsoft.AspNetCore.Identity;
+using BookHaven.Web.Models.Accounts;
 using Microsoft.EntityFrameworkCore;
 
 namespace BookHaven.Web.Data;
@@ -34,9 +34,9 @@ public partial class ApplicationDbContext
         returnReq.HasIndex(x => x.SellerId);
         returnReq.HasIndex(x => x.BuyerId);
         returnReq.HasOne(x => x.Order).WithOne().HasForeignKey<ReturnRequest>(x => x.OrderId).OnDelete(DeleteBehavior.Cascade);
-        returnReq.HasOne<IdentityUser>().WithMany().HasForeignKey(x => x.BuyerId).OnDelete(DeleteBehavior.Restrict);
-        returnReq.HasOne<IdentityUser>().WithMany().HasForeignKey(x => x.SellerId).OnDelete(DeleteBehavior.Restrict);
-        returnReq.HasOne<IdentityUser>().WithMany().HasForeignKey(x => x.AdminId).OnDelete(DeleteBehavior.Restrict);
+        returnReq.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.BuyerId).OnDelete(DeleteBehavior.Restrict);
+        returnReq.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.SellerId).OnDelete(DeleteBehavior.Restrict);
+        returnReq.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.AdminId).OnDelete(DeleteBehavior.Restrict);
         returnReq.Property(x => x.ReasonCategory).HasConversion<string>().HasMaxLength(30);
         returnReq.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
         returnReq.Property(x => x.AdminDecision).HasConversion<string>().HasMaxLength(20);
@@ -44,15 +44,15 @@ public partial class ApplicationDbContext
 
         var wallet = builder.Entity<SellerWallet>();
         wallet.HasKey(x => x.SellerId);
-        wallet.HasOne<IdentityUser>().WithMany().HasForeignKey(x => x.SellerId).OnDelete(DeleteBehavior.Restrict);
+        wallet.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.SellerId).OnDelete(DeleteBehavior.Restrict);
         wallet.Property(x => x.Version).IsConcurrencyToken();
         wallet.ToTable(t => t.HasCheckConstraint("CK_SellerWallet_Balance", "[AvailableBalance] >= 0"));
 
         var payout = builder.Entity<Payout>();
         payout.HasIndex(x => new { x.SellerId, x.RequestedAt });
         payout.HasIndex(x => new { x.Status, x.RequestedAt });
-        payout.HasOne<IdentityUser>().WithMany().HasForeignKey(x => x.SellerId).OnDelete(DeleteBehavior.Restrict);
-        payout.HasOne<IdentityUser>().WithMany().HasForeignKey(x => x.ApprovedBy).OnDelete(DeleteBehavior.Restrict);
+        payout.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.SellerId).OnDelete(DeleteBehavior.Restrict);
+        payout.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.ApprovedBy).OnDelete(DeleteBehavior.Restrict);
         payout.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
         payout.Property(x => x.Version).IsConcurrencyToken();
         payout.ToTable(t => t.HasCheckConstraint("CK_Payout_Amount", "[Amount] > 0"));
@@ -61,7 +61,7 @@ public partial class ApplicationDbContext
         ledger.HasIndex(x => x.IdempotencyKey).IsUnique();
         ledger.HasIndex(x => new { x.SellerId, x.CreatedAt });
         ledger.HasIndex(x => x.OrderId);
-        ledger.HasOne<IdentityUser>().WithMany().HasForeignKey(x => x.SellerId).OnDelete(DeleteBehavior.Restrict);
+        ledger.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.SellerId).OnDelete(DeleteBehavior.Restrict);
         ledger.HasOne<Order>().WithMany().HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Restrict);
         ledger.HasOne<Payout>().WithMany().HasForeignKey(x => x.PayoutId).OnDelete(DeleteBehavior.Restrict);
         ledger.Property(x => x.Type).HasConversion<string>().HasMaxLength(20);

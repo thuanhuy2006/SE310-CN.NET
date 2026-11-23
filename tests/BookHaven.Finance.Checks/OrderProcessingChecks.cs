@@ -8,6 +8,7 @@ using BookHaven.Web.Services.Finance;
 using BookHaven.Web.Services.Finance.Orders;
 using BookHaven.Web.Services.Integration;
 using BookHaven.Web.Services.Ordering;
+using BookHaven.Web.Models.Accounts;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -55,7 +56,7 @@ public static class OrderProcessingChecks
         await using (var db = new ApplicationDbContext(dbOptions))
         {
             foreach (var id in new[] { "seller1", "seller2", "buyer1", "admin1" })
-                db.Users.Add(new IdentityUser { Id = id, UserName = id, Email = id + "@test.local" });
+                db.Users.Add(new ApplicationUser { Id = id, UserName = id, Email = id + "@test.local" });
 
             var cat = new Category { Name = "Văn học" };
             db.Categories.Add(cat);

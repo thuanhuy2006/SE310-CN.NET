@@ -61,12 +61,11 @@ public class SellerOrderDetailsViewModel
 }
 
 /// <summary>SEL-04: Xử lý đơn hàng của shop phía Seller.</summary>
-[Area("Seller"), Authorize(Roles = "Seller")]
 public class OrdersController(
     ApplicationDbContext db,
     ISellerOrderProcessingService processing,
     IShipmentService shipments,
-    IOptions<OrderingOptions> orderingOptions) : Controller
+    IOptions<OrderingOptions> orderingOptions) : SellerBaseController
 {
     public const int PageSize = 20;
 

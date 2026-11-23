@@ -1,7 +1,7 @@
 using BookHaven.Web.Models;
 using BookHaven.Web.Models.Catalog;
 using BookHaven.Web.Models.Ordering;
-using Microsoft.AspNetCore.Identity;
+using BookHaven.Web.Models.Accounts;
 using Microsoft.EntityFrameworkCore;
 
 namespace BookHaven.Web.Data;
@@ -25,7 +25,7 @@ public partial class ApplicationDbContext
         // --- Bản giả Product/SKU (Thắng sẽ thay bằng SEL-02) ---
         var product = builder.Entity<Product>();
         product.HasOne<Category>().WithMany().HasForeignKey(x => x.CategoryId).OnDelete(DeleteBehavior.Restrict);
-        product.HasOne<IdentityUser>().WithMany().HasForeignKey(x => x.SellerId).OnDelete(DeleteBehavior.Restrict);
+        product.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.SellerId).OnDelete(DeleteBehavior.Restrict);
         var sku = builder.Entity<Sku>();
         sku.Property(x => x.Format).HasConversion<string>().HasMaxLength(20);
         sku.ToTable(t => t.HasCheckConstraint("CK_Sku_Stock", "[Stock] IS NULL OR [Stock] >= 0"));
@@ -36,13 +36,13 @@ public partial class ApplicationDbContext
 
         var cart = builder.Entity<CartItem>();
         cart.HasIndex(x => new { x.BuyerId, x.SkuId }).IsUnique();
-        cart.HasOne<IdentityUser>().WithMany().HasForeignKey(x => x.BuyerId).OnDelete(DeleteBehavior.Cascade);
+        cart.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.BuyerId).OnDelete(DeleteBehavior.Cascade);
         cart.HasOne(x => x.Sku).WithMany().HasForeignKey(x => x.SkuId).OnDelete(DeleteBehavior.Cascade);
 
         var group = builder.Entity<OrderGroup>();
         group.HasIndex(x => x.Code).IsUnique();
         group.HasIndex(x => new { x.BuyerId, x.CreatedAt });
-        group.HasOne<IdentityUser>().WithMany().HasForeignKey(x => x.BuyerId).OnDelete(DeleteBehavior.Restrict);
+        group.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.BuyerId).OnDelete(DeleteBehavior.Restrict);
         group.Property(x => x.PaymentMethod).HasConversion<string>().HasMaxLength(20);
 
         var order = builder.Entity<Order>();
@@ -50,7 +50,7 @@ public partial class ApplicationDbContext
         order.HasIndex(x => new { x.Status, x.CreatedAt });
         order.HasIndex(x => x.SellerId);
         order.HasOne(x => x.Group).WithMany(x => x.Orders).HasForeignKey(x => x.OrderGroupId).OnDelete(DeleteBehavior.Cascade);
-        order.HasOne<IdentityUser>().WithMany().HasForeignKey(x => x.SellerId).OnDelete(DeleteBehavior.Restrict);
+        order.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.SellerId).OnDelete(DeleteBehavior.Restrict);
         order.Property(x => x.Status).HasConversion<string>().HasMaxLength(30);
         order.Property(x => x.CancelledBy).HasConversion<string>().HasMaxLength(20);
         order.Property(x => x.RefundStatus).HasConversion<string>().HasMaxLength(20);
