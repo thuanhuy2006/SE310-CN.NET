@@ -8,5 +8,6 @@ public static partial class FinanceServiceCollectionExtensions
     private static void AddFinanceWallet(IServiceCollection services)
     {
         services.AddScoped<ISellerFinanceService, SellerFinanceService>();
+        services.AddScoped<IAdminPayoutService, AdminPayoutService>();
     }
 }
