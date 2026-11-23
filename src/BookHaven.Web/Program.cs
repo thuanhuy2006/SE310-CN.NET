@@ -1,4 +1,5 @@
 using BookHaven.Web.Data;
+using BookHaven.Web.Services.Finance;
 using BookHaven.Web.Services.Ordering;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -25,6 +26,7 @@ builder.Services.AddDefaultIdentity<IdentityUser>(options =>
 builder.Services.AddControllersWithViews();
 builder.Services.AddScoped<CategoryStore>();
 builder.Services.AddOrdering(builder.Configuration, builder.Environment);
+builder.Services.AddFinance();
 var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {

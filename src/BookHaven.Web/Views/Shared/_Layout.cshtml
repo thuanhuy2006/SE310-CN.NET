@@ -34,10 +34,19 @@
                             <li class="nav-item"><a class="nav-link text-dark" asp-area="Buyer" asp-controller="Cart" asp-action="Index">Giỏ hàng</a></li>
                             <li class="nav-item"><a class="nav-link text-dark" asp-area="Buyer" asp-controller="Orders" asp-action="Index">Đơn mua</a></li>
                         }
+                        @if (User.IsInRole("Seller"))
+                        {
+                            <li class="nav-item"><a class="nav-link text-dark" asp-area="Seller" asp-controller="Orders" asp-action="Index">Đơn hàng</a></li>
+                            <li class="nav-item"><a class="nav-link text-dark" asp-area="Seller" asp-controller="Returns" asp-action="Index">Đổi trả</a></li>
+                            <li class="nav-item"><a class="nav-link text-dark" asp-area="Seller" asp-controller="Finance" asp-action="Index">Tài chính</a></li>
+                        }
                         @if (User.IsInRole("Admin"))
                         {
                             <li class="nav-item"><a class="nav-link text-dark" asp-area="Admin" asp-controller="Orders" asp-action="Index">Đơn toàn sàn</a></li>
                             <li class="nav-item"><a class="nav-link text-dark" asp-area="Admin" asp-controller="Fees" asp-action="Index">Cấu hình phí</a></li>
+                            <li class="nav-item"><a class="nav-link text-dark" asp-area="Admin" asp-controller="Disputes" asp-action="Index">Tranh chấp</a></li>
+                            <li class="nav-item"><a class="nav-link text-dark" asp-area="Admin" asp-controller="Payouts" asp-action="Index">Chi trả</a></li>
+                            <li class="nav-item"><a class="nav-link text-dark" asp-area="Admin" asp-controller="Jobs" asp-action="Index">Chạy job</a></li>
                         }
                     </ul>
                     <partial name="_LoginPartial" />

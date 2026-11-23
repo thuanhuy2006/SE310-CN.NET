@@ -18,5 +18,6 @@ public partial class ApplicationDbContext(DbContextOptions<ApplicationDbContext>
         category.Property(x => x.Version).IsConcurrencyToken();
         category.ToTable(t => t.HasCheckConstraint("CK_Category_NotSelf", "[ParentId] IS NULL OR [ParentId] <> [Id]"));
         ConfigureOrdering(builder); // Quý: giỏ hàng, đơn hàng, thanh toán, phí (ApplicationDbContext.Ordering.cs)
+        ConfigureFinance(builder);  // Thuận: vận chuyển, đổi trả, ví, chi trả (ApplicationDbContext.Finance.cs)
     }
 }
