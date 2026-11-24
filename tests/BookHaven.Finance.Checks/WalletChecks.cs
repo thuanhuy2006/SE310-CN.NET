@@ -190,9 +190,82 @@ public static class WalletChecks
             var dashB = await sellerFin.GetDashboardAsync("sellerB");
             Check(dashB.AvailableBalance == 186_000 && dashB.Payouts.Count == 0 && dashB.Statements.Count == 1,
                 "Seller B cannot see Seller A payouts or statements");
+
+            // Tạo thêm yêu cầu thứ 2 (100_000) khi số dư vẫn 180_000 để kiểm tra trường hợp không đủ số dư sau khi duyệt YC 1
+            var p2 = await sellerFin.RequestPayoutAsync("sellerA", new PayoutRequestInput
+            {
+                Amount = 100_000,
+                BankAccountInfo = "VCB 0123456789",
+                Note = "Rút đợt 2"
+            });
+
+            // ---------- 3. AdminPayoutService (ADM-07, NFR-09) ----------
+            IAdminPayoutService adminPayouts = new AdminPayoutService(db, walletSvc, clock);
+
+            var listAll = await adminPayouts.ListAsync();
+            Check(listAll.Summary.PendingCount == 2 && listAll.Summary.PendingTotalAmount == 200_000 && listAll.Rows.Count == 2,
+                "Admin sees all pending payouts with accurate summary");
+
+            // Duyệt YC 1 -> Đã chi trả, trừ số dư còn 80_000, ghi đúng 1 ledger Payout
+            var approved1 = await adminPayouts.ApproveAsync(p1.Id, "admin1");
+            Check(approved1.Applied && approved1.Wallet.AvailableBalance == 80_000 && approved1.Wallet.TotalWithdrawn == 100_000,
+                "ApproveAsync deducts balance and updates TotalWithdrawn (ADM-07)");
+            Check(approved1.Entries.Single() is { Type: LedgerEntryType.Payout, Amount: -100_000, BalanceAfter: 80_000, PayoutId: var pid } && pid == p1.Id,
+                "ApproveAsync writes single Payout ledger entry in same transaction (NFR-09)");
+
+            var p1Entity = await db.Payouts.AsNoTracking().SingleAsync(x => x.Id == p1.Id);
+            Check(p1Entity.Status == PayoutStatus.Paid && p1Entity.ApprovedBy == "admin1" && p1Entity.ProcessedAt is not null,
+                "Approved payout transitions to Paid with approver and timestamp");
+
+            // Chặn duyệt 2 lần (không trừ lần 2, không ghi thêm ledger)
+            var ledgerCountBefore = await db.LedgerEntries.CountAsync(x => x.SellerId == "sellerA");
+            await Reject<ValidationException>(
+                () => adminPayouts.ApproveAsync(p1.Id, "admin1"),
+                "Approving already-paid payout a second time is blocked");
+            var walletAfterDup = await db.SellerWallets.AsNoTracking().SingleAsync(x => x.SellerId == "sellerA");
+            var ledgerCountAfter = await db.LedgerEntries.CountAsync(x => x.SellerId == "sellerA");
+            Check(walletAfterDup.AvailableBalance == 80_000 && ledgerCountAfter == ledgerCountBefore,
+                "Blocked double-approval does not deduct balance or write extra ledger entries");
+
+            // Chặn duyệt YC 2 khi số dư hiện tại (80_000) < số tiền yêu cầu (100_000)
+            await Reject<ValidationException>(
+                () => adminPayouts.ApproveAsync(p2.Id, "admin1"),
+                "Approving payout when remaining balance is insufficient is blocked");
+            var p2StillPending = await db.Payouts.AsNoTracking().SingleAsync(x => x.Id == p2.Id);
+            Check(p2StillPending.Status == PayoutStatus.Pending, "Payout remains Pending when approval fails due to low balance");
+
+            // Từ chối thiếu lý do bị chặn
+            await Reject<ValidationException>(
+                () => adminPayouts.RejectAsync(p2.Id, "admin1", "   "),
+                "Rejecting payout without reason is blocked");
+
+            // Từ chối kèm lý do hợp lệ -> Rejected, không đổi số dư, không ghi ledger
+            var rejected2 = await adminPayouts.RejectAsync(p2.Id, "admin1", "Số dư không đủ sau khi đã chi trả đợt 1");
+            Check(rejected2.Status == PayoutStatus.Rejected && rejected2.RejectionReason == "Số dư không đủ sau khi đã chi trả đợt 1" && rejected2.ApprovedBy == "admin1",
+                "RejectAsync records reason, status Rejected, and reviewer");
+            var walletAfterReject = await db.SellerWallets.AsNoTracking().SingleAsync(x => x.SellerId == "sellerA");
+            var ledgerCountAfterReject = await db.LedgerEntries.CountAsync(x => x.SellerId == "sellerA");
+            Check(walletAfterReject.AvailableBalance == 80_000 && ledgerCountAfterReject == ledgerCountBefore,
+                "Rejected payout does not change wallet balance or ledger");
+
+            // Chặn duyệt yêu cầu đã từ chối & chặn từ chối yêu cầu đã chi trả
+            await Reject<ValidationException>(
+                () => adminPayouts.ApproveAsync(p2.Id, "admin1"),
+                "Approving already-rejected payout is blocked");
+            await Reject<ValidationException>(
+                () => adminPayouts.RejectAsync(p1.Id, "admin1", "Không hợp lệ"),
+                "Rejecting already-paid payout is blocked");
+
+            // Kiểm tra lọc danh sách theo trạng thái
+            var paidOnly = await adminPayouts.ListAsync(PayoutStatus.Paid);
+            var rejectedOnly = await adminPayouts.ListAsync(PayoutStatus.Rejected);
+            Check(paidOnly.Rows.Count == 1 && paidOnly.Rows[0].Id == p1.Id && paidOnly.Summary.PaidCount == 1,
+                "Admin payout list filters Paid correctly");
+            Check(rejectedOnly.Rows.Count == 1 && rejectedOnly.Rows[0].Id == p2.Id && rejectedOnly.Summary.RejectedCount == 1,
+                "Admin payout list filters Rejected correctly");
         }
 
-        Console.WriteLine($"PASS: {checks} wallet & income formula checks (SEL-06).");
+        Console.WriteLine($"PASS: {checks} wallet, income formula & admin payout checks (SEL-06, ADM-07).");
         return checks;
     }
 
