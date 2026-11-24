@@ -19,8 +19,7 @@ public class FeesViewModel
 }
 
 /// <summary>ADM-06 Cấu hình phí: % hoa hồng theo danh mục và % phí thanh toán; mức phí được lưu vào đơn lúc đặt.</summary>
-[Area("Admin"), Authorize(Roles = "Admin")]
-public class FeesController(ApplicationDbContext db, FeeService fees, ILogger<FeesController> logger) : Controller
+public class FeesController(ApplicationDbContext db, FeeService fees, ILogger<FeesController> logger) : AdminBaseController
 {
     public async Task<IActionResult> Index(CancellationToken ct)
     {

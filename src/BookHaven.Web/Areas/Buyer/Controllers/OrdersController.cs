@@ -27,8 +27,7 @@ public class BuyerOrderDetailsViewModel
 }
 
 /// <summary>BUY-10 Quản lý đơn phía người mua.</summary>
-[Area("Buyer"), Authorize]
-public class OrdersController(ApplicationDbContext db, OrderService orders) : Controller
+public class OrdersController(ApplicationDbContext db, OrderService orders) : BuyerBaseController
 {
     private const int PageSize = 10;
     private string BuyerId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;

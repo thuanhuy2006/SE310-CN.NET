@@ -3,7 +3,6 @@ using System.Security.Claims;
 using BookHaven.Web.Models.Ordering;
 using BookHaven.Web.Services.Finance.Wallet;
 using BookHaven.Web.Services.Ordering;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace BookHaven.Web.Areas.Seller.Controllers;
@@ -16,8 +15,7 @@ public sealed class SellerFinanceViewModel
 }
 
 /// <summary>SEL-06 Tài chính &amp; ví seller: số dư khả dụng, sao kê từng đơn, sổ cái, yêu cầu rút tiền.</summary>
-[Area("Seller"), Authorize(Roles = "Seller")]
-public class FinanceController(ISellerFinanceService financeService, ILogger<FinanceController> logger) : Controller
+public class FinanceController(ISellerFinanceService financeService, ILogger<FinanceController> logger) : SellerBaseController
 {
     [HttpGet]
     public async Task<IActionResult> Index(OrderStatus? status, CancellationToken ct)

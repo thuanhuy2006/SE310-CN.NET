@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using BookHaven.Web.Data;
+using BookHaven.Web.Models.Accounts;
 using BookHaven.Web.Models.Finance;
 using BookHaven.Web.Models.Ordering;
 using BookHaven.Web.Services.Finance;
@@ -90,7 +91,7 @@ public static class WalletChecks
         await using (var db = new ApplicationDbContext(dbOptions))
         {
             foreach (var id in new[] { "sellerA", "sellerB", "buyer1", "admin1" })
-                db.Users.Add(new IdentityUser { Id = id, UserName = id, Email = id + "@test.local" });
+                db.Users.Add(new ApplicationUser { Id = id, UserName = id, Email = id + "@test.local" });
 
             var group = new OrderGroup
             {

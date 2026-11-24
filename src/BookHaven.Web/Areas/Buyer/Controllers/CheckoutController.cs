@@ -15,8 +15,7 @@ public class CheckoutViewModel
 }
 
 /// <summary>BUY-08 Checkout: tách đơn theo người bán, COD hoặc VNPay.</summary>
-[Area("Buyer"), Authorize]
-public class CheckoutController(CheckoutService checkout, PaymentService payments, ILogger<CheckoutController> logger) : Controller
+public class CheckoutController(CheckoutService checkout, PaymentService payments, ILogger<CheckoutController> logger) : BuyerBaseController
 {
     private string BuyerId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
 

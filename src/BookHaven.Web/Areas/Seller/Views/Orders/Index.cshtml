@@ -1,0 +1,124 @@
+@model SellerOrdersIndexViewModel
+@{
+    ViewData["Title"] = "Đơn hàng của shop";
+    var f = Model.Filter;
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="mb-0">Đơn hàng của shop</h1>
+    <div class="d-flex gap-2">
+        <a class="btn btn-sm @(f.Status == OrderStatus.AwaitingConfirmation ? "btn-warning" : "btn-outline-warning")"
+           asp-action="Index" asp-route-status="@OrderStatus.AwaitingConfirmation">
+            Chờ xác nhận (@Model.AwaitingConfirmationCount)
+        </a>
+        <a class="btn btn-sm @(f.Status == OrderStatus.Shipping ? "btn-primary" : "btn-outline-primary")"
+           asp-action="Index" asp-route-status="@OrderStatus.Shipping">
+            Đang giao (@Model.ShippingCount)
+        </a>
+    </div>
+</div>
+
+@if (Model.AwaitingConfirmationCount > 0)
+{
+    <div class="alert alert-warning" role="status">
+        Bạn có <strong>@Model.AwaitingConfirmationCount</strong> đơn đang <strong>Chờ xác nhận</strong>.
+        Lưu ý: đơn không được xác nhận trong vòng <strong>@OrderAutomationService.FormatDuration(Model.ConfirmationTimeout)</strong> sẽ tự động hủy (BR-02).
+    </div>
+}
+
+<form method="get" asp-action="Index" class="row g-2 align-items-end mb-3" role="search">
+    <div class="col-md-4">
+        <label class="form-label" for="q">Mã đơn / người nhận</label>
+        <input id="q" name="q" value="@f.Q" class="form-control" placeholder="VD: ORD-..." />
+    </div>
+    <div class="col-md-3">
+        <label class="form-label" for="status">Trạng thái</label>
+        <select id="status" name="status" class="form-select">
+            <option value="">Tất cả</option>
+            @foreach (var s in Enum.GetValues<OrderStatus>())
+            {
+                <option value="@s" selected="@(f.Status == s)">@OrderStateMachine.Label(s)</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-3">
+        <label class="form-label" for="method">Thanh toán</label>
+        <select id="method" name="method" class="form-select">
+            <option value="">Tất cả</option>
+            <option value="@PaymentMethod.Cod" selected="@(f.Method == PaymentMethod.Cod)">COD</option>
+            <option value="@PaymentMethod.VnPay" selected="@(f.Method == PaymentMethod.VnPay)">VNPay</option>
+        </select>
+    </div>
+    <div class="col-md-2 d-grid">
+        <button class="btn btn-primary" type="submit">Lọc</button>
+    </div>
+</form>
+
+@if (TempData["Success"] is string success) { <div class="alert alert-success" role="status">@success</div> }
+@if (TempData["Error"] is string error) { <div class="alert alert-danger" role="alert">@error</div> }
+
+@if (Model.Rows.Count == 0)
+{
+    <div class="alert alert-light border">Không có đơn hàng nào phù hợp.</div>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <caption>@Model.TotalCount đơn con · trang @f.Page/@Model.PageCount</caption>
+            <thead>
+                <tr>
+                    <th scope="col">Mã đơn</th>
+                    <th scope="col">Người nhận</th>
+                    <th scope="col">Loại / Thanh toán</th>
+                    <th scope="col" class="text-end">Tiền hàng</th>
+                    <th scope="col" class="text-end">Thu nhập dự kiến</th>
+                    <th scope="col">Mã vận đơn</th>
+                    <th scope="col">Trạng thái</th>
+                    <th scope="col">Ngày đặt</th>
+                    <th scope="col" class="text-end">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+            @foreach (var r in Model.Rows)
+            {
+                <tr>
+                    <th scope="row"><a asp-action="Details" asp-route-id="@r.Id">@r.Code</a></th>
+                    <td>@r.RecipientName</td>
+                    <td>
+                        <div>@(r.IsEbookOnly ? "Ebook" : "Sách giấy")</div>
+                        <small class="text-muted">@(r.Method == PaymentMethod.VnPay ? "VNPay" : "COD")</small>
+                    </td>
+                    <td class="text-end">@OrderFormat.Vnd(r.ItemsTotal)</td>
+                    <td class="text-end fw-semibold">@OrderFormat.Vnd(r.SellerIncome)</td>
+                    <td>
+                        @if (!string.IsNullOrEmpty(r.TrackingCode))
+                        {
+                            <code>@r.TrackingCode</code>
+                        }
+                        else
+                        {
+                            <span class="text-muted">—</span>
+                        }
+                    </td>
+                    <td><span class="badge @OrderStateMachine.BadgeClass(r.Status)">@OrderStateMachine.Label(r.Status)</span></td>
+                    <td>@OrderFormat.Time(r.CreatedAt)</td>
+                    <td class="text-end">
+                        <a class="btn btn-sm btn-outline-primary" asp-action="Details" asp-route-id="@r.Id">Chi tiết</a>
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+    <nav aria-label="Phân trang" class="d-flex gap-2">
+        @if (f.Page > 1)
+        {
+            <a class="btn btn-outline-secondary" asp-action="Index" asp-route-q="@f.Q" asp-route-status="@f.Status" asp-route-method="@f.Method" asp-route-page="@(f.Page - 1)">Trang trước</a>
+        }
+        @if (f.Page < Model.PageCount)
+        {
+            <a class="btn btn-outline-secondary" asp-action="Index" asp-route-q="@f.Q" asp-route-status="@f.Status" asp-route-method="@f.Method" asp-route-page="@(f.Page + 1)">Trang sau</a>
+        }
+    </nav>
+}

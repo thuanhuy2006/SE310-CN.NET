@@ -3,7 +3,6 @@ using System.Security.Claims;
 using BookHaven.Web.Models.Finance;
 using BookHaven.Web.Services.Finance.Wallet;
 using BookHaven.Web.Services.Ordering;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace BookHaven.Web.Areas.Admin.Controllers;
@@ -15,8 +14,7 @@ public sealed class AdminPayoutsViewModel
 }
 
 /// <summary>ADM-07 Chi trả cho seller: xem danh sách yêu cầu rút tiền, duyệt (mô phỏng + trừ ví trong transaction) hoặc từ chối kèm lý do.</summary>
-[Area("Admin"), Authorize(Roles = "Admin")]
-public class PayoutsController(IAdminPayoutService payoutService, ILogger<PayoutsController> logger) : Controller
+public class PayoutsController(IAdminPayoutService payoutService, ILogger<PayoutsController> logger) : AdminBaseController
 {
     [HttpGet]
     public async Task<IActionResult> Index(PayoutStatus? status, CancellationToken ct)
