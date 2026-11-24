@@ -23,10 +23,14 @@
                         <li class="nav-item">
                             <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Index">Trang chủ</a>
                         </li>
-                        @* Chỗ để Tài gắn ô tìm kiếm *@
-                        @* Quý: trang "Sách" tạm thời — bỏ khi có trang chủ/trang sản phẩm (BUY-02, BUY-05) *@
                         <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="Buyer" asp-controller="Catalog" asp-action="Index">Sách</a>
+                            <form method="get" asp-area="Buyer" asp-controller="Catalog" asp-action="Index" class="d-flex mx-lg-2 my-2 my-lg-0">
+                                <label class="visually-hidden" for="nav-search-q">Tìm sách</label>
+                                <input id="nav-search-q" type="search" name="q" class="form-control form-control-sm" placeholder="Tìm sách (không dấu)..." style="min-width:12rem" />
+                            </form>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link text-dark" asp-area="Buyer" asp-controller="Catalog" asp-action="Index">Tìm sách</a>
                         </li>
                         @if (User.IsInRole(Roles.Buyer))
                         {

@@ -7,15 +7,23 @@ namespace BookHaven.Web.Models.Catalog;
 //   Product: Id, Title, CategoryId, SellerId, IsPublished
 //   Sku: Id, ProductId, Name, Format, Price (long, VND), Stock (null = không giới hạn, dùng cho ebook), RowVersion
 // Tồn kho được trừ bằng UPDATE có điều kiện "Stock >= qty" (xem CheckoutService), nên vẫn an toàn khi đổi sang rowversion SQL Server.
+// Tài (BUY-02/03/04/06, ADM-09) thêm 4 cột cho storefront/tìm kiếm — giữ lại khi SEL-02 merge:
+//   NormalizedTitle (tìm không dấu, xem Services/Storefront/VietnameseSearch — set lại mỗi khi Title đổi)
+//   IsFeatured, FeaturedSortOrder (ADM-09 sách nổi bật), CreatedAt (sắp xếp "mới nhất")
 public class Product
 {
     public int Id { get; set; }
     [Required, StringLength(200)]
     public string Title { get; set; } = "";
+    [StringLength(200)]
+    public string NormalizedTitle { get; set; } = "";
     public int CategoryId { get; set; }
     [Required]
     public string SellerId { get; set; } = "";
     public bool IsPublished { get; set; }
+    public bool IsFeatured { get; set; }
+    public int FeaturedSortOrder { get; set; }
+    public DateTime CreatedAt { get; set; }
     public List<Sku> Skus { get; set; } = [];
 }
 

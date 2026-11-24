@@ -1,0 +1,30 @@
+@model BannerEditForm
+@{
+    ViewData["Title"] = "Thêm banner";
+}
+<h1>Thêm banner</h1>
+<div asp-validation-summary="All" class="text-danger" role="alert"></div>
+<form method="post" enctype="multipart/form-data" class="col-lg-6">
+    <div class="mb-3">
+        <label asp-for="Title" class="form-label"></label>
+        <input asp-for="Title" class="form-control" />
+    </div>
+    <div class="mb-3">
+        <label class="form-label">Ảnh banner (JPG/PNG/WEBP, tối đa 2 MB)</label>
+        <input type="file" name="image" class="form-control" accept=".jpg,.jpeg,.png,.webp" required />
+    </div>
+    <div class="mb-3">
+        <label asp-for="LinkUrl" class="form-label">Liên kết khi bấm vào (không bắt buộc)</label>
+        <input asp-for="LinkUrl" class="form-control" />
+    </div>
+    <div class="mb-3">
+        <label asp-for="DisplayOrder" class="form-label">Thứ tự hiển thị</label>
+        <input asp-for="DisplayOrder" type="number" class="form-control" />
+    </div>
+    <div class="form-check mb-3">
+        <input asp-for="IsActive" class="form-check-input" />
+        <label asp-for="IsActive" class="form-check-label">Hiển thị ngay</label>
+    </div>
+    <button type="submit" class="btn btn-primary">Lưu</button>
+    <a asp-action="Banners" class="btn btn-link">Hủy</a>
+</form>

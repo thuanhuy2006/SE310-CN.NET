@@ -1,0 +1,17 @@
+@using BookHaven.Web.Services.Storefront
+@model PaginationViewModel
+@if (Model.Result.TotalPages > 1)
+{
+    <nav aria-label="Phân trang" class="mt-3">
+        <ul class="pagination flex-wrap">
+            @for (var p = 1; p <= Model.Result.TotalPages; p++)
+            {
+                var route = Model.Query.ToRouteValues();
+                route["page"] = p.ToString();
+                <li class="page-item @(p == Model.Result.Page ? "active" : "")">
+                    <a class="page-link" asp-area="Buyer" asp-controller="@Model.Controller" asp-action="Index" asp-all-route-data="route">@p</a>
+                </li>
+            }
+        </ul>
+    </nav>
+}

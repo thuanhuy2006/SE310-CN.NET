@@ -1,31 +1,30 @@
-@model List<Sku>
-@{ ViewData["Title"] = "Sách đang bán"; }
-<h1>Sách đang bán</h1>
-<p class="text-muted">Trang tạm để demo giỏ hàng; sẽ thay bằng trang chủ và trang sản phẩm.</p>
+@using BookHaven.Web.Areas.Buyer.Controllers
+@model CatalogIndexViewModel
+@{
+    ViewData["Title"] = "Tìm sách";
+    var filterModel = new CatalogFilterViewModel(Model.Query, Model.CategoryOptions, "Catalog", null);
+    var paginationModel = new PaginationViewModel(Model.Result, Model.Query, "Catalog");
+}
+<h1>Tìm sách</h1>
 @if (TempData["Success"] is string success) { <div class="alert alert-success" role="status">@success <a asp-controller="Cart" asp-action="Index">Xem giỏ hàng</a></div> }
 @if (TempData["Error"] is string error) { <div class="alert alert-danger" role="alert">@error</div> }
-@if (Model.Count == 0) { <p>Chưa có sách nào đang bán.</p> }
+
+<partial name="_CatalogFilters" model="filterModel" />
+
+<p class="text-muted small">@Model.Result.TotalCount kết quả.</p>
+
+@if (Model.Result.Items.Count == 0)
+{
+    <p>Không tìm thấy sách phù hợp.</p>
+}
 else
 {
     <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 g-3">
-        @foreach (var sku in Model)
+        @foreach (var card in Model.Result.Items)
         {
-            <div class="col"><div class="card h-100"><div class="card-body d-flex flex-column">
-                <h2 class="h5 card-title">@sku.Product.Title</h2>
-                <p class="mb-1">@sku.Name · <span class="badge @(sku.Format == BookFormat.Ebook ? "text-bg-primary" : "text-bg-light")">@OrderFormat.Format(sku.Format)</span></p>
-                <p class="fw-semibold mb-1">@OrderFormat.Vnd(sku.Price)</p>
-                <p class="text-muted small">@(sku.Stock is int stock ? (stock == 0 ? "Hết hàng" : $"Còn {stock} cuốn") : "Tải về sau khi thanh toán")</p>
-                <form asp-controller="Cart" asp-action="Add" method="post" class="mt-auto d-flex gap-2">
-                    <input type="hidden" name="skuId" value="@sku.Id" />
-                    <input type="hidden" name="returnUrl" value="@Url.Action("Index")" />
-                    @if (sku.Format == BookFormat.Physical)
-                    {
-                        <label class="visually-hidden" for="qty-@sku.Id">Số lượng</label>
-                        <input id="qty-@sku.Id" name="quantity" type="number" min="1" max="99" value="1" class="form-control" style="max-width:5.5rem" />
-                    }
-                    <button class="btn btn-primary" type="submit" disabled="@(sku.Stock == 0)">Thêm vào giỏ</button>
-                </form>
-            </div></div></div>
+            <partial name="_ProductCard" model="card" />
         }
     </div>
 }
+
+<partial name="_Pagination" model="paginationModel" />

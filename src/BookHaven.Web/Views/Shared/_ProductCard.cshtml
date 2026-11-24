@@ -1,0 +1,51 @@
+@using BookHaven.Web.Models.Catalog
+@using BookHaven.Web.Services.Storefront
+@using BookHaven.Web.Services.Ordering
+@model ProductCard
+@{
+    var returnUrl = Context.Request.Path + Context.Request.QueryString;
+}
+<div class="col">
+    <div class="card h-100">
+        <div class="card-body d-flex flex-column">
+            <h2 class="h6 card-title mb-1">@Model.Title</h2>
+            <p class="small text-muted mb-1">
+                <a class="link-secondary" asp-area="Buyer" asp-controller="Shop" asp-action="Index" asp-route-sellerId="@Model.SellerId">@Model.SellerLabel</a>
+                · @Model.CategoryName
+            </p>
+            <p class="mb-1">
+                @if (Model.ReviewCount > 0)
+                {
+                    <span title="@Model.AvgRating?.ToString("0.0")/5">@RatingDisplay.Stars(Model.AvgRating)</span>
+                    <span class="text-muted small">(@Model.ReviewCount)</span>
+                }
+                else
+                {
+                    <span class="text-muted small">Chưa có đánh giá</span>
+                }
+            </p>
+            <p class="fw-semibold mb-1">@(Model.MinPrice > 0 ? OrderFormat.Vnd(Model.MinPrice) : "Liên hệ")</p>
+            <p class="mb-2">
+                @if (Model.HasPhysical) { <span class="badge text-bg-light me-1">Sách giấy</span> }
+                @if (Model.HasEbook) { <span class="badge text-bg-primary me-1">Ebook</span> }
+                @if (!Model.AnyInStock) { <span class="badge text-bg-danger">Hết hàng</span> }
+            </p>
+            <div class="mt-auto">
+                @foreach (var sku in Model.Skus)
+                {
+                    <form asp-area="Buyer" asp-controller="Cart" asp-action="Add" method="post" class="d-flex align-items-center gap-2 mb-1">
+                        <input type="hidden" name="skuId" value="@sku.SkuId" />
+                        <input type="hidden" name="returnUrl" value="@returnUrl" />
+                        <span class="small flex-grow-1">@sku.Name (@OrderFormat.Format(sku.Format)) — @OrderFormat.Vnd(sku.Price)</span>
+                        @if (sku.Format == BookFormat.Physical)
+                        {
+                            <label class="visually-hidden" for="qty-@sku.SkuId">Số lượng</label>
+                            <input id="qty-@sku.SkuId" name="quantity" type="number" min="1" max="99" value="1" class="form-control form-control-sm" style="max-width:4.5rem" />
+                        }
+                        <button class="btn btn-sm btn-primary" type="submit" disabled="@(sku.Stock == 0)">Thêm</button>
+                    </form>
+                }
+            </div>
+        </div>
+    </div>
+</div>

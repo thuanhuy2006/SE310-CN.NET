@@ -1,0 +1,54 @@
+@using BookHaven.Web.Services.Storefront
+@model ReviewsIndexViewModel
+@{
+    ViewData["Title"] = "Đánh giá của tôi";
+}
+<h1>Đánh giá của tôi</h1>
+@if (TempData["Success"] is string success) { <div class="alert alert-success" role="status">@success</div> }
+@if (TempData["Error"] is string error) { <div class="alert alert-danger" role="alert">@error</div> }
+
+<h2 class="h5 mt-4">Chờ đánh giá</h2>
+@if (Model.Eligible.Count == 0)
+{
+    <p class="text-muted">Không có sản phẩm nào đang chờ đánh giá. Bạn chỉ có thể đánh giá sau khi đơn hàng đã được giao (BR-13).</p>
+}
+else
+{
+    <div class="list-group mb-4" style="max-width: 640px">
+        @foreach (var item in Model.Eligible)
+        {
+            <div class="list-group-item d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="fw-semibold">@item.ProductTitle</div>
+                    <div class="text-muted small">Đã giao: @item.DeliveredAt.ToString("dd/MM/yyyy")</div>
+                </div>
+                <a class="btn btn-sm btn-primary" asp-controller="Reviews" asp-action="Create" asp-route-orderId="@item.OrderId" asp-route-productId="@item.ProductId">Viết đánh giá</a>
+            </div>
+        }
+    </div>
+}
+
+<h2 class="h5">Đã đánh giá</h2>
+@if (Model.MyReviews.Count == 0)
+{
+    <p class="text-muted">Bạn chưa đánh giá sản phẩm nào.</p>
+}
+else
+{
+    <div class="list-group" style="max-width: 640px">
+        @foreach (var review in Model.MyReviews)
+        {
+            <div class="list-group-item">
+                <div class="d-flex justify-content-between">
+                    <span class="fw-semibold">@review.ProductTitle</span>
+                    <span title="@review.Rating/5">@RatingDisplay.Stars(review.Rating)</span>
+                </div>
+                @if (!string.IsNullOrWhiteSpace(review.Comment))
+                {
+                    <p class="mb-1">@review.Comment</p>
+                }
+                <div class="text-muted small">@review.CreatedAt.ToString("dd/MM/yyyy HH:mm")</div>
+            </div>
+        }
+    </div>
+}

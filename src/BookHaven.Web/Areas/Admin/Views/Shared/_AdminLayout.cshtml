@@ -27,7 +27,8 @@
                 <li class="nav-item"><a class="nav-link @(controller == "Jobs" ? "active" : "")" asp-area="Admin" asp-controller="Jobs" asp-action="Index">Chạy job</a></li>
                 <li class="nav-item"><a class="nav-link @(controller == "Payouts" ? "active" : "")" asp-area="Admin" asp-controller="Payouts" asp-action="Index">Chi trả seller</a></li>
                 <li class="nav-item"><a class="nav-link @(controller == "Disputes" ? "active" : "")" asp-area="Admin" asp-controller="Disputes" asp-action="Index">Tranh chấp</a></li>
-                @* Hiệp (Bước 5): Duyệt seller · Thắng: Kiểm duyệt sản phẩm · Tài: Nội dung *@
+                <li class="nav-item"><a class="nav-link @(controller == "Content" ? "active" : "")" asp-area="Admin" asp-controller="Content" asp-action="Banners">Nội dung</a></li>
+                @* Hiệp (Bước 5): Duyệt seller · Thắng: Kiểm duyệt sản phẩm *@
             </ul>
         </aside>
         <main class="col-md-9 col-lg-10 py-4">

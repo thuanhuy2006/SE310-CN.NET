@@ -1,0 +1,44 @@
+@using BookHaven.Web.Services.Storefront
+@model CatalogFilterViewModel
+<form method="get" asp-area="Buyer" asp-controller="@Model.Controller" asp-action="Index" class="row g-2 align-items-end mb-3">
+    @if (Model.SellerId is not null)
+    {
+        <input type="hidden" name="sellerId" value="@Model.SellerId" />
+    }
+    <div class="col-12 col-md-4">
+        <label class="form-label small mb-1" for="filter-q">Tìm sách</label>
+        <input id="filter-q" name="q" value="@Model.Query.Q" class="form-control" placeholder="Nhập tên sách (không cần dấu)..." />
+    </div>
+    <div class="col-6 col-md-2">
+        <label class="form-label small mb-1" for="filter-category">Thể loại</label>
+        <select id="filter-category" name="categoryId" class="form-select" asp-items="Model.CategoryOptions"></select>
+    </div>
+    <div class="col-6 col-md-2">
+        <label class="form-label small mb-1" for="filter-format">Định dạng</label>
+        <select id="filter-format" name="format" class="form-select">
+            <option value="">Tất cả</option>
+            <option value="Physical" selected="@(Model.Query.Format?.ToString() == "Physical")">Sách giấy</option>
+            <option value="Ebook" selected="@(Model.Query.Format?.ToString() == "Ebook")">Ebook</option>
+        </select>
+    </div>
+    <div class="col-6 col-md-2">
+        <label class="form-label small mb-1" for="filter-min">Giá từ (đ)</label>
+        <input id="filter-min" name="minPrice" type="number" min="0" step="1000" value="@Model.Query.MinPrice" class="form-control" />
+    </div>
+    <div class="col-6 col-md-2">
+        <label class="form-label small mb-1" for="filter-max">Giá đến (đ)</label>
+        <input id="filter-max" name="maxPrice" type="number" min="0" step="1000" value="@Model.Query.MaxPrice" class="form-control" />
+    </div>
+    <div class="col-8 col-md-3">
+        <label class="form-label small mb-1" for="filter-sort">Sắp xếp</label>
+        <select id="filter-sort" name="sort" class="form-select">
+            <option value="Relevance" selected="@(Model.Query.Sort.ToString() == "Relevance")">Liên quan nhất</option>
+            <option value="Newest" selected="@(Model.Query.Sort.ToString() == "Newest")">Mới nhất</option>
+            <option value="PriceAsc" selected="@(Model.Query.Sort.ToString() == "PriceAsc")">Giá tăng dần</option>
+            <option value="PriceDesc" selected="@(Model.Query.Sort.ToString() == "PriceDesc")">Giá giảm dần</option>
+        </select>
+    </div>
+    <div class="col-4 col-md-2">
+        <button type="submit" class="btn btn-primary w-100">Lọc</button>
+    </div>
+</form>

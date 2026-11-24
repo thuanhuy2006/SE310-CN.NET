@@ -1,0 +1,8 @@
+@using BookHaven.Web.Models.Storefront
+@model StaticPage
+@{
+    ViewData["Title"] = Model.Title;
+}
+<h1>@Model.Title</h1>
+<div style="white-space: pre-wrap;">@Model.Content</div>
+<p class="text-muted small mt-4">Cập nhật lần cuối: @Model.UpdatedAt.ToString("dd/MM/yyyy")</p>
