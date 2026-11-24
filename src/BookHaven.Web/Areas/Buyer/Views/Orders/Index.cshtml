@@ -4,15 +4,22 @@
 @if (TempData["Success"] is string success) { <div class="alert alert-success" role="status">@success</div> }
 @if (TempData["Error"] is string error) { <div class="alert alert-danger" role="alert">@error</div> }
 <nav aria-label="Lọc theo trạng thái" class="mb-3">
-    <ul class="nav nav-pills flex-nowrap overflow-auto">
-        <li class="nav-item"><a class="nav-link @(Model.Status is null ? "active" : "")" asp-action="Index">Tất cả</a></li>
+    <ul class="nav nav-pills flex-wrap gap-2">
+        <li class="nav-item"><a class="nav-link @(Model.Status is null ? "active" : "")" aria-current="@(Model.Status is null ? "page" : null)" asp-action="Index">Tất cả</a></li>
         @foreach (var s in Enum.GetValues<OrderStatus>())
         {
-            <li class="nav-item"><a class="nav-link text-nowrap @(Model.Status == s ? "active" : "")" asp-action="Index" asp-route-status="@s">@OrderStateMachine.Label(s)</a></li>
+            <li class="nav-item"><a class="nav-link @(Model.Status == s ? "active" : "")" aria-current="@(Model.Status == s ? "page" : null)" asp-action="Index" asp-route-status="@s">@OrderStateMachine.Label(s)</a></li>
         }
     </ul>
 </nav>
-@if (Model.Groups.Count == 0) { <p>Chưa có đơn hàng nào@(Model.Status is null ? "" : " ở trạng thái này").</p> }
+@if (Model.Groups.Count == 0)
+{
+    <div class="card card-body mb-3">
+        <p>Chưa có đơn hàng nào@(Model.Status is null ? "" : " ở trạng thái này").</p>
+        @if (Model.Status is null) { <a class="align-self-start" href="/shop/">Khám phá cửa hàng</a> }
+        else { <a class="align-self-start" asp-action="Index">Xem tất cả đơn mua</a> }
+    </div>
+}
 @foreach (var group in Model.Groups)
 {
     var lastPayment = group.Payments.OrderBy(p => p.Id).LastOrDefault();

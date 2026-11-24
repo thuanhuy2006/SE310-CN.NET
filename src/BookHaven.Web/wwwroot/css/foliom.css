@@ -1,0 +1,115 @@
+body.foliom {
+    --foliom-ink: #faf5e9;
+    --foliom-muted: #ddd2c4;
+    --foliom-gold: #f4d4a1;
+    --foliom-surface: #332b25;
+    --foliom-field: #211b17;
+    --bs-body-font-family: system-ui, sans-serif;
+    --bs-body-color: var(--foliom-ink);
+    --bs-body-color-rgb: 250, 245, 233;
+    --bs-body-bg: var(--foliom-surface);
+    --bs-body-bg-rgb: 51, 43, 37;
+    --bs-secondary-color: var(--foliom-muted);
+    --bs-secondary-bg: #41362d;
+    --bs-tertiary-bg: #3b3028;
+    --bs-emphasis-color: var(--foliom-ink);
+    --bs-emphasis-color-rgb: 250, 245, 233;
+    --bs-border-color: #786959;
+    --bs-border-color-translucent: #ffffff35;
+    --bs-link-color: var(--foliom-gold);
+    --bs-link-color-rgb: 244, 212, 161;
+    --bs-link-hover-color: #ffedcd;
+    --bs-link-hover-color-rgb: 255, 237, 205;
+    --bs-primary-rgb: 244, 212, 161;
+    --bs-primary-bg-subtle: #423323;
+    --bs-form-invalid-color: #ffc4b8;
+    --bs-form-invalid-border-color: #ffc4b8;
+    min-height: 100vh;
+    background-color: #6b6156;
+    background-image:
+        radial-gradient(circle at 12% 22%, rgba(235, 224, 210, 0.42) 0%, transparent 45%),
+        radial-gradient(circle at 88% 18%, rgba(168, 148, 126, 0.35) 0%, transparent 48%),
+        radial-gradient(circle at 50% 50%, rgba(45, 39, 34, 0.55) 0%, rgba(30, 26, 22, 0.85) 100%),
+        linear-gradient(135deg, #8c8073 0%, #594f45 48%, #3d352e 100%);
+    background-attachment: fixed;
+    overflow-wrap: anywhere;
+}
+.foliom-shell {
+    width: min(82rem, calc(100% - 1.5rem));
+    margin: clamp(.75rem, 3vw, 2.25rem) auto;
+    padding: clamp(.9rem, 2.5vw, 2rem);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: clamp(1.25rem, 2.4vw, 2rem);
+    background: linear-gradient(145deg, rgba(72, 65, 58, 0.72) 0%, rgba(48, 43, 39, 0.78) 55%, rgba(36, 32, 29, 0.84) 100%);
+    backdrop-filter: blur(28px) saturate(135%);
+    -webkit-backdrop-filter: blur(28px) saturate(135%);
+    box-shadow: 0 32px 90px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+.foliom-header, .foliom-nav, .foliom-brand, .foliom-footer { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem 1rem; }
+.foliom-header, .foliom-footer { justify-content: space-between; }
+.foliom-header { padding-bottom: 1rem; margin-bottom: 1.35rem; border-bottom: 1px solid var(--bs-border-color-translucent); }
+.foliom-footer { margin-top: 1.5rem; padding-top: .85rem; border-top: 1px solid var(--bs-border-color-translucent); color: var(--foliom-muted); font-size: .875rem; }
+.foliom-brand { color: var(--foliom-ink); font: 600 1.55rem/1 Georgia, serif; text-decoration: none; gap: .6rem; }
+.foliom-brand small { display: block; margin-top: .25rem; color: var(--foliom-gold); font: 700 .6rem/1 system-ui, sans-serif; letter-spacing: .14em; }
+.foliom-mark { width: 1rem; height: 1.35rem; border: 1px solid var(--foliom-gold); border-left-width: .25rem; border-radius: .15rem; }
+.foliom-nav { font-size: .9rem; }
+.foliom-nav > a { padding-block: .45rem; }
+.foliom-skip { position: absolute; z-index: 5; padding: .6rem; background: var(--foliom-field); }
+.foliom h1, .foliom h2, .foliom h3 { font-family: Georgia, serif; }
+.foliom h1 { margin-bottom: 1rem; }
+.foliom a { text-underline-offset: .2em; }
+.foliom :focus-visible, .foliom .form-control:focus, .foliom .form-select:focus { outline: 2px solid #ffcf80; outline-offset: 2px; }
+.foliom .card {
+    --bs-card-bg: rgba(255, 255, 255, 0.065);
+    --bs-card-cap-bg: rgba(255, 255, 255, 0.08);
+    --bs-card-border-color: rgba(255, 255, 255, 0.14);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border-radius: 1.15rem;
+    transition: border-color .2s ease, transform .2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.foliom .card:hover { border-color: rgba(255, 255, 255, 0.26); }
+.foliom .img-thumbnail { background: var(--foliom-field); }
+.foliom .form-control, .foliom .form-select { background-color: var(--foliom-field); color: var(--foliom-ink); }
+.foliom .form-control:autofill { box-shadow: inset 0 0 0 100px var(--foliom-field); -webkit-text-fill-color: var(--foliom-ink); }
+.foliom .form-control:focus, .foliom .form-select:focus { border-color: var(--foliom-gold); }
+.foliom .form-check-input:checked { background-color: #aa732f; border-color: var(--foliom-gold); }
+.foliom .btn-primary {
+    --bs-btn-color: #221910;
+    --bs-btn-bg: #f6e3c4;
+    --bs-btn-border-color: #f6e3c4;
+    --bs-btn-hover-color: #221910;
+    --bs-btn-hover-bg: #ffedcd;
+    --bs-btn-hover-border-color: #ffedcd;
+    --bs-btn-active-color: #221910;
+    --bs-btn-active-bg: #eac994;
+    --bs-btn-active-border-color: #eac994;
+    --bs-btn-disabled-color: #221910;
+    --bs-btn-disabled-bg: #f6e3c4;
+    --bs-btn-disabled-border-color: #f6e3c4;
+    --bs-btn-focus-shadow-rgb: 244, 212, 161;
+}
+.foliom .nav-pills {
+    --bs-nav-pills-link-active-color: #221910;
+    --bs-nav-pills-link-active-bg: #f6e3c4;
+}
+.foliom .btn-outline-primary, .foliom .btn-outline-secondary {
+    --bs-btn-color: var(--foliom-gold);
+    --bs-btn-border-color: #ad9a86;
+    --bs-btn-hover-color: #221910;
+    --bs-btn-hover-bg: #f6e3c4;
+    --bs-btn-hover-border-color: #f6e3c4;
+    --bs-btn-active-color: #221910;
+    --bs-btn-active-bg: #eac994;
+    --bs-btn-active-border-color: #eac994;
+    --bs-btn-focus-shadow-rgb: 244, 212, 161;
+}
+.foliom .nav-pills .nav-link { border: 1px solid var(--bs-border-color-translucent); }
+.foliom .nav-pills .nav-link:hover { border-color: var(--foliom-gold); }
+.foliom .btn-outline-danger { --bs-btn-color: #ffb4ab; --bs-btn-border-color: #e67d82; }
+.foliom .text-danger { color: #ffc4b8 !important; }
+.foliom .text-bg-primary { color: #221910 !important; }
+.foliom .table-responsive { max-width: 100%; }
+.foliom .table th, .foliom .table td { overflow-wrap: normal; }
+.foliom .table th:first-child, .foliom .table td:first-child { overflow-wrap: anywhere; }
+.foliom .badge { white-space: normal; }

@@ -2,7 +2,28 @@
     ViewData["Title"] = "BookHaven";
 }
 
-<h1>BookHaven</h1>
-<p>Quản lý thể loại sách tối đa 2 cấp.</p>
-<a class="btn btn-primary" asp-area="Admin" asp-controller="Categories" asp-action="Index">Quản lý thể loại</a>
-<p class="text-muted mt-3">Đăng nhập tài khoản Admin để thêm, sửa hoặc xóa thể loại.</p>
+<div class="row g-4 align-items-stretch">
+    <div class="col-lg-7">
+        <div class="card h-100 p-4">
+            <p class="text-uppercase small fw-bold mb-2" style="letter-spacing:.14em;color:var(--foliom-gold);">Foliom · Không gian sách BookHaven</p>
+            <h1 class="mb-3">BookHaven</h1>
+            <p class="text-secondary mb-4">Khám phá kho sách giấy &amp; Ebook bản quyền trong giao diện kính mờ Foliom, hoặc truy cập khu vực quản trị thể loại sách tối đa 2 cấp.</p>
+            <div class="d-flex flex-wrap gap-2 mt-auto">
+                <a class="btn btn-primary" href="/shop/">Khám phá cửa hàng Foliom</a>
+                <a class="btn btn-outline-primary" asp-area="Admin" asp-controller="Categories" asp-action="Index">Quản lý thể loại</a>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="card h-100 p-4">
+            <p class="text-uppercase small fw-bold mb-2" style="letter-spacing:.14em;color:var(--foliom-gold);">Khu vực hệ thống</p>
+            <h2 class="h4 mb-3">Truy cập nhanh</h2>
+            <p class="text-secondary small mb-3">Đăng nhập tài khoản Admin để thêm, sửa hoặc xóa thể loại; hoặc đăng nhập tài khoản Người mua để đặt hàng từ giỏ Foliom.</p>
+            <div class="d-grid gap-2 mt-auto">
+                <a class="btn btn-outline-secondary text-start" asp-area="Buyer" asp-controller="Orders" asp-action="Index">Đơn mua của tôi</a>
+                <a class="btn btn-outline-secondary text-start" asp-area="Seller" asp-controller="Home" asp-action="Index">Kênh người bán (Seller Center)</a>
+                <a class="btn btn-outline-secondary text-start" asp-area="Admin" asp-controller="Home" asp-action="Index">Trang quản trị (Admin)</a>
+            </div>
+        </div>
+    </div>
+</div>

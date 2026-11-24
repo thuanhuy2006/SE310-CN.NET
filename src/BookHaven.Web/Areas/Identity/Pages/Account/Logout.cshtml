@@ -1,0 +1,17 @@
+@page
+@model Microsoft.AspNetCore.Identity.UI.V5.Pages.Account.Internal.LogoutModel
+@{ ViewData["Title"] = "Đăng xuất"; }
+
+<h1>Đăng xuất</h1>
+@if (User.Identity?.IsAuthenticated == true)
+{
+    <form asp-page="./Logout" asp-route-returnUrl="/shop/" method="post" onsubmit="try{indexedDB.deleteDatabase('foliom-offline-vault');}catch{}">
+        <button type="submit" class="btn btn-outline-secondary">Xác nhận đăng xuất</button>
+    </form>
+}
+else
+{
+    <script>try{indexedDB.deleteDatabase('foliom-offline-vault');}catch{}</script>
+    <p>Bạn đã đăng xuất.</p>
+    <a href="/shop/">Về cửa hàng</a>
+}
