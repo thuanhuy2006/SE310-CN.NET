@@ -1,0 +1,120 @@
+@model SellerReturnDetailsViewModel
+@{
+    var req = Model.Request;
+    ViewData["Title"] = $"Xử lý đổi trả #{req.Id}";
+}
+
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a asp-action="Index">Đổi trả</a></li>
+        <li class="breadcrumb-item active" aria-current="page">#@req.Id</li>
+    </ol>
+</nav>
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h3 mb-0">Yêu cầu #@req.Id — Đơn @req.Order.Code</h1>
+    <span class="badge fs-6 @ReturnFormat.StatusBadge(req.Status)">@ReturnFormat.StatusLabel(req.Status)</span>
+</div>
+
+@if (TempData["Success"] is string success) { <div class="alert alert-success" role="status">@success</div> }
+@if (TempData["Error"] is string error) { <div class="alert alert-danger" role="alert">@error</div> }
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="card mb-3">
+            <div class="card-header fw-semibold">Thông tin yêu cầu từ @Model.BuyerName (@(req.IsEbookComplaint ? "Khiếu nại ebook" : "Đổi trả sách giấy"))</div>
+            <div class="card-body">
+                <p class="mb-1"><strong>Lý do:</strong> @ReturnFormat.ReasonLabel(req.ReasonCategory)</p>
+                <p class="mb-2"><strong>Mô tả:</strong> @req.Reason</p>
+                <p class="small text-muted mb-3">Gửi lúc: @OrderFormat.Time(req.CreatedAt) · Số tiền hoàn: <strong>@OrderFormat.Vnd(req.RefundAmount)</strong></p>
+
+                @if (Model.EvidenceFiles.Count > 0)
+                {
+                    <h2 class="h6">Ảnh bằng chứng của người mua</h2>
+                    <div class="row g-2">
+                        @foreach (var file in Model.EvidenceFiles)
+                        {
+                            var url = Url.Action("Evidence", "Returns", new { area = "Buyer", id = req.Id, file });
+                            <div class="col-6 col-md-4">
+                                <a href="@url" target="_blank" rel="noopener">
+                                    <img src="@url" alt="Ảnh bằng chứng" class="img-thumbnail w-100" style="max-height: 180px; object-fit: cover;" />
+                                </a>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+
+        <div class="card mb-3">
+            <div class="card-header fw-semibold">Sản phẩm trong đơn</div>
+            <ul class="list-group list-group-flush">
+                @foreach (var item in req.Order.Items)
+                {
+                    <li class="list-group-item d-flex justify-content-between">
+                        <div>
+                            <div class="fw-semibold">@item.Title</div>
+                            <div class="small text-muted">@item.SkuName · @OrderFormat.Format(item.Format) × @item.Quantity</div>
+                        </div>
+                        <span>@OrderFormat.Vnd(item.LineTotal)</span>
+                    </li>
+                }
+            </ul>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        @if (req.Status == ReturnRequestStatus.PendingSeller)
+        {
+            <div class="card mb-3 border-success">
+                <div class="card-header bg-success-subtle fw-semibold">Đồng ý đổi trả &amp; hoàn tiền</div>
+                <form asp-action="Approve" asp-route-id="@req.Id" method="post" class="card-body">
+                    <input type="hidden" name="version" value="@req.Version" />
+                    <p class="small text-muted">
+                        @(req.IsEbookComplaint
+                            ? "Hệ thống sẽ thu hồi quyền đọc ebook (BR-17) và ghi nhận hoàn tiền."
+                            : "Hệ thống sẽ cộng lại tồn kho sách giấy (BR-04) và ghi nhận hoàn tiền.")
+                    </p>
+                    <div class="mb-2">
+                        <label for="approveNote" class="form-label">Ghi chú (không bắt buộc)</label>
+                        <textarea id="approveNote" name="note" class="form-control" rows="2" maxlength="1000"></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-success w-100">Đồng ý &amp; Hoàn tiền (@OrderFormat.Vnd(req.RefundAmount))</button>
+                </form>
+            </div>
+
+            <div class="card border-danger">
+                <div class="card-header bg-danger-subtle fw-semibold">Từ chối yêu cầu (chuyển Admin)</div>
+                <form asp-action="Reject" asp-route-id="@req.Id" method="post" class="card-body">
+                    <input type="hidden" name="version" value="@req.Version" />
+                    <div class="mb-2">
+                        <label for="rejectReason" class="form-label">Lý do từ chối (bắt buộc)</label>
+                        <textarea id="rejectReason" name="reason" class="form-control" rows="3" maxlength="1000" required
+                                  placeholder="Nêu rõ bằng chứng/lý do từ chối để Admin phân xử..."></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-outline-danger w-100">Từ chối &amp; Chuyển Admin</button>
+                </form>
+            </div>
+        }
+        else
+        {
+            <div class="card">
+                <div class="card-header fw-semibold">Kết quả xử lý</div>
+                <div class="card-body">
+                    <p class="mb-1"><strong>Phản hồi của bạn:</strong> @(req.SellerResponseNote ?? "Không có.")</p>
+                    @if (req.SellerRespondedAt is DateTime sAt)
+                    {
+                        <p class="small text-muted mb-2">Lúc: @OrderFormat.Time(sAt)</p>
+                    }
+                    @if (req.AdminDecidedAt is DateTime aAt)
+                    {
+                        <hr />
+                        <p class="mb-1"><strong>Admin phân xử:</strong> @ReturnFormat.DecisionLabel(req.AdminDecision)</p>
+                        <p class="mb-1"><strong>Ghi chú Admin:</strong> @(req.AdminDecisionNote ?? "Không có.")</p>
+                        <p class="small text-muted mb-0">Lúc: @OrderFormat.Time(aAt)</p>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+</div>

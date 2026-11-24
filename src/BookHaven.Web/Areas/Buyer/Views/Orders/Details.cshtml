@@ -61,6 +61,7 @@
             @if (order.Status == OrderStatus.Delivered && order.DeliveredAt is DateTime delivered)
             {
                 <p class="small text-muted">Bạn có thể yêu cầu đổi trả đến @OrderFormat.Time(delivered + Ordering.Value.ReturnWindow); sau đó đơn tự chuyển "Hoàn tất".</p>
+                <a class="btn btn-outline-warning" asp-controller="Returns" asp-action="Create" asp-route-orderId="@order.Id">Yêu cầu trả hàng / khiếu nại</a>
             }
             @if (OrderStateMachine.BuyerCanCancel(order.Status))
             {

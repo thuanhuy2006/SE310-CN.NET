@@ -1,0 +1,94 @@
+@model BuyerReturnDetailsViewModel
+@{
+    var req = Model.Request;
+    ViewData["Title"] = $"Yêu cầu đổi trả #{req.Id}";
+}
+
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a asp-action="Index">Đổi trả &amp; khiếu nại</a></li>
+        <li class="breadcrumb-item active" aria-current="page">#@req.Id</li>
+    </ol>
+</nav>
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h3 mb-0">Yêu cầu #@req.Id — Đơn @req.Order.Code</h1>
+    <span class="badge fs-6 @ReturnFormat.StatusBadge(req.Status)">@ReturnFormat.StatusLabel(req.Status)</span>
+</div>
+
+@if (TempData["Success"] is string success) { <div class="alert alert-success" role="status">@success</div> }
+@if (TempData["Error"] is string error) { <div class="alert alert-danger" role="alert">@error</div> }
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="card mb-3">
+            <div class="card-header fw-semibold">Nội dung yêu cầu (@(req.IsEbookComplaint ? "Khiếu nại ebook" : "Đổi trả sách giấy"))</div>
+            <div class="card-body">
+                <p class="mb-1"><strong>Lý do:</strong> @ReturnFormat.ReasonLabel(req.ReasonCategory)</p>
+                <p class="mb-2"><strong>Mô tả:</strong> @req.Reason</p>
+                <p class="small text-muted mb-3">Gửi lúc: @OrderFormat.Time(req.CreatedAt) · Số tiền hoàn dự kiến: <strong>@OrderFormat.Vnd(req.RefundAmount)</strong></p>
+
+                @if (Model.EvidenceFiles.Count > 0)
+                {
+                    <h2 class="h6">Ảnh bằng chứng</h2>
+                    <div class="row g-2">
+                        @foreach (var file in Model.EvidenceFiles)
+                        {
+                            var url = Url.Action("Evidence", "Returns", new { area = "Buyer", id = req.Id, file });
+                            <div class="col-6 col-md-4">
+                                <a href="@url" target="_blank" rel="noopener">
+                                    <img src="@url" alt="Ảnh bằng chứng" class="img-thumbnail w-100" style="max-height: 180px; object-fit: cover;" />
+                                </a>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+
+        @if (req.SellerRespondedAt is DateTime sellerAt)
+        {
+            <div class="card mb-3">
+                <div class="card-header fw-semibold">Phản hồi từ người bán (@Model.SellerName)</div>
+                <div class="card-body">
+                    <p class="mb-1">@(req.SellerResponseNote ?? "Không có ghi chú.")</p>
+                    <p class="small text-muted mb-0">Thời gian: @OrderFormat.Time(sellerAt)</p>
+                </div>
+            </div>
+        }
+
+        @if (req.AdminDecidedAt is DateTime adminAt)
+        {
+            <div class="card mb-3 border-primary">
+                <div class="card-header fw-semibold bg-primary-subtle">Kết quả phân xử của Admin</div>
+                <div class="card-body">
+                    <p class="mb-1"><strong>Quyết định:</strong> @ReturnFormat.DecisionLabel(req.AdminDecision)</p>
+                    <p class="mb-1"><strong>Ghi chú:</strong> @(req.AdminDecisionNote ?? "Không có.")</p>
+                    <p class="small text-muted mb-0">Thời gian: @OrderFormat.Time(adminAt)</p>
+                </div>
+            </div>
+        }
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card">
+            <div class="card-header fw-semibold">Sản phẩm trong đơn</div>
+            <ul class="list-group list-group-flush">
+                @foreach (var item in req.Order.Items)
+                {
+                    <li class="list-group-item d-flex justify-content-between">
+                        <div>
+                            <div class="fw-semibold">@item.Title</div>
+                            <div class="small text-muted">@item.SkuName · @OrderFormat.Format(item.Format) × @item.Quantity</div>
+                        </div>
+                        <span>@OrderFormat.Vnd(item.LineTotal)</span>
+                    </li>
+                }
+            </ul>
+            <div class="card-footer d-flex justify-content-between">
+                <span>Trạng thái đơn</span>
+                <span class="badge @OrderStateMachine.BadgeClass(req.Order.Status)">@OrderStateMachine.Label(req.Order.Status)</span>
+            </div>
+        </div>
+    </div>
+</div>

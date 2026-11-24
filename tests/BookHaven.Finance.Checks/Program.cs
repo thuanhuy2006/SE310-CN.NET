@@ -182,9 +182,10 @@ await using (var db = new ApplicationDbContext(dbOptions))
 }
 
 checks += await BookHaven.Finance.Checks.WalletChecks.RunAsync();
+checks += await BookHaven.Finance.Checks.ReturnChecks.RunAsync();
 var orderProcessingChecks = await BookHaven.Finance.Checks.OrderProcessingChecks.RunAsync();
 checks += orderProcessingChecks;
-Console.WriteLine($"PASS: {checks} finance checks total (foundation + wallet + {orderProcessingChecks} order processing).");
+Console.WriteLine($"PASS: {checks} finance checks total (foundation + wallet + returns + {orderProcessingChecks} order processing).");
 
 sealed class FixedClock(DateTime utcNow) : TimeProvider
 {

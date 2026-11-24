@@ -23,7 +23,8 @@
                 <li class="nav-item"><a class="nav-link @(controller == "Home" ? "active" : "")" asp-area="Seller" asp-controller="Home" asp-action="Index">Tổng quan</a></li>
                 <li class="nav-item"><a class="nav-link @(controller == "Orders" ? "active" : "")" asp-area="Seller" asp-controller="Orders" asp-action="Index">Đơn hàng</a></li>
                 <li class="nav-item"><a class="nav-link @(controller == "Finance" ? "active" : "")" asp-area="Seller" asp-controller="Finance" asp-action="Index">Tài chính &amp; Ví</a></li>
-                @* Hiệp: Hồ sơ shop · Thắng: Sách, Ebook · Thuận: Đổi trả *@
+                <li class="nav-item"><a class="nav-link @(controller == "Returns" ? "active" : "")" asp-area="Seller" asp-controller="Returns" asp-action="Index">Đổi trả</a></li>
+                @* Hiệp: Hồ sơ shop · Thắng: Sách, Ebook *@
             </ul>
         </aside>
         <main class="col-md-9 col-lg-10 py-4">
