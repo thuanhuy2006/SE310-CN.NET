@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="vi" data-bs-theme="dark">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewData["Title"] · Foliom BookHaven</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/foliom.css" asp-append-version="true" />
+</head>
+<body class="foliom">
+    <a class="visually-hidden-focusable foliom-skip" href="#foliom-main">Đến nội dung chính</a>
+    <div class="foliom-shell">
+        <header class="foliom-header">
+            <a class="foliom-brand" href="/shop/" aria-label="Foliom BookHaven, cửa hàng">
+                <span class="foliom-mark" aria-hidden="true"></span>
+                <span>Foliom <small>BOOKHAVEN</small></span>
+            </a>
+            <nav class="foliom-nav" aria-label="Điều hướng cửa hàng">
+                <a href="/shop/">Cửa hàng</a>
+                @if (User.IsInRole(Roles.Buyer))
+                {
+                    <a asp-area="Buyer" asp-controller="Home" asp-action="Index">Trang người mua</a>
+                    <a asp-area="Buyer" asp-controller="Orders" asp-action="Index">Đơn mua</a>
+                    <a asp-area="Buyer" asp-controller="Cart" asp-action="Index">Giỏ hàng</a>
+                }
+                @if (User.Identity?.IsAuthenticated == true)
+                {
+                    <a asp-area="Identity" asp-page="/Account/Manage/Index">Tài khoản</a>
+                    <form asp-area="Identity" asp-page="/Account/Logout" asp-route-returnUrl="/shop/" method="post">
+                        <button class="btn btn-outline-secondary btn-sm" type="submit">Đăng xuất</button>
+                    </form>
+                }
+                else
+                {
+                    <a asp-area="Identity" asp-page="/Account/Login" asp-route-returnUrl="/shop/">Đăng nhập</a>
+                }
+            </nav>
+        </header>
+        <main id="foliom-main" tabindex="-1">
+            @RenderBody()
+        </main>
+        <footer class="foliom-footer">
+            <span>Foliom · BookHaven</span>
+            <a asp-area="" asp-controller="Home" asp-action="Privacy">Chính sách bảo mật</a>
+        </footer>
+    </div>
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

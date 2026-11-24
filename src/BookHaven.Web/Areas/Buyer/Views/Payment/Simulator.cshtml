@@ -8,7 +8,7 @@
         <dt class="col-5">Nội dung</dt><dd class="col-7">@Model.OrderInfo</dd>
         <dt class="col-5">Số tiền</dt><dd class="col-7 fw-bold">@OrderFormat.Vnd(Model.Amount)</dd>
     </dl>
-    <form method="post" asp-action="Simulator" class="d-flex gap-2">
+    <form method="post" asp-action="Simulator" class="d-flex flex-wrap gap-2">
         @foreach (var (key, value) in Model.Parameters)
         {
             <input type="hidden" name="p[@key]" value="@value" />

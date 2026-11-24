@@ -12,6 +12,37 @@ Yêu cầu .NET 10 SDK. Script nhận SDK cục bộ tại `%USERPROFILE%\.codex
 
 Máy hiện tại không có SQL Server. Development dùng SQLite `bookhaven-demo.db` (bỏ qua trong Git), tự tạo schema lần đầu; dữ liệu giữ sau khi tắt app. Không chạy migration SQL Server lên SQLite. Khi schema thay đổi, tạo database demo mới hoặc chuyển sang SQL Server; không xóa database có dữ liệu cần giữ.
 
+## React tại `/shop/`
+
+Yêu cầu Node.js 20.19+ (nhánh 20) hoặc 22.12+ và .NET 10 SDK. Từ thư mục repo:
+
+```powershell
+npm.cmd --prefix src/BookHaven.Web/ClientApp ci --include=dev
+npm.cmd --prefix src/BookHaven.Web/ClientApp run lint
+npm.cmd --prefix src/BookHaven.Web/ClientApp run build
+```
+
+- **ASP.NET:** chạy backend tại cổng 5100 như mục Chạy demo. Từ `/`, chọn **Khám phá cửa hàng Foliom** hoặc mở `http://127.0.0.1:5100/shop/`. Sau khi sửa React, chạy lại `npm run build` với `--prefix` như trên; `dotnet build` không chạy npm.
+- **Vite:** giữ backend HTTP `127.0.0.1:5100`, chạy `npm.cmd --prefix src/BookHaven.Web/ClientApp run dev`, mở `http://127.0.0.1:5173/shop/` (hoặc cổng Vite báo). Vite proxy `/api`, `/Identity`, `/Buyer`, `/Seller`, `/Admin` và tài nguyên Razor (`/css`, `/lib`, `/js`, `/_content`, `/uploads`, `/covers`, `BookHaven.Web*.styles.css`). Vào `/` qua ASP.NET; không có fallback cho URL con của `/shop/`.
+- **Publish:** `dotnet publish src/BookHaven.Web -c Release -o .gptalks/qa-publish` tự cài npm từ lockfile, build và chép asset vào `wwwroot/shop` của bản publish. Chạy `dotnet BookHaven.Web.dll` từ thư mục publish với cấu hình backend tương ứng; runtime không cần Node. `ClientApp/node_modules` và `wwwroot/shop` sinh cục bộ, không theo dõi trong Git.
+
+React đọc SKU đã công bố và dùng chung giỏ với Razor cho tài khoản Buyer. Identity, checkout COD/VNPay, đơn mua, Seller và Admin vẫn là Razor; không đổi quyền. Các ấn bản demo đã xác minh có bìa và nguồn tại [hồ sơ ấn bản](docs/shop-editions.md); SKU chưa xác minh dùng placeholder. Tìm kiếm toàn văn và đọc thử chưa kết nối backend.
+
+### Kiểm tra `/shop/`
+
+Smoke HTTP trên backend đang chạy: `powershell -NoProfile -File tests/Shop.Smoke.ps1 -BaseUrl http://127.0.0.1:5100`. Kiểm tra tự động API + COD (Node 22.13+; chạy build frontend như trên trước):
+
+```powershell
+dotnet build BookHaven.sln --artifacts-path .gptalks/qa-build
+dotnet test BookHaven.sln --artifacts-path .gptalks/qa-build --no-build
+dotnet run --artifacts-path .gptalks/qa-build --no-build --project tests/BookHaven.Checks
+dotnet run --artifacts-path .gptalks/qa-build --no-build --project tests/BookHaven.Orders.Checks
+dotnet run --artifacts-path .gptalks/qa-build --no-build --project tests/BookHaven.Finance.Checks
+node tests/Shop.Api.Checks.mjs dotnet .gptalks/qa-build/bin/BookHaven.Web/debug/BookHaven.Web.dll
+```
+
+Để kiểm tra bản publish, dùng `node tests/Shop.Api.Checks.mjs dotnet .gptalks/qa-publish/BookHaven.Web.dll .gptalks/qa-publish`. Check tự mở backend loopback/cổng động và SQLite tạm, xác thực bằng Identity, đặt COD từ giỏ thật và tải lại chi tiết đơn; không dùng cổng 5100 hoặc DB demo.
+
 ## SQL Server của nhóm
 
 Cấu hình `Database__Provider=SqlServer`, `ConnectionStrings__DefaultConnection` qua biến môi trường hoặc user-secrets. Không commit mật khẩu.

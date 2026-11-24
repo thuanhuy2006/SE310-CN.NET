@@ -297,6 +297,7 @@ FakesAssemblies/
 # Node.js Tools for Visual Studio
 .ntvs_analysis.dat
 node_modules/
+/src/BookHaven.Web/wwwroot/shop/
 
 # Visual Studio 6 build log
 *.plg
@@ -488,3 +489,6 @@ $RECYCLE.BIN/
 
 # Bằng chứng đổi trả do người dùng upload (BUY-11) — không commit
 src/BookHaven.Web/App_Data/
+
+# Agent Bridge local state & configs
+.gptalks/
