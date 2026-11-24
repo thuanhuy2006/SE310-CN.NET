@@ -5,7 +5,6 @@ using BookHaven.Web.Models.Finance;
 using BookHaven.Web.Models.Ordering;
 using BookHaven.Web.Services.Finance.Returns;
 using BookHaven.Web.Services.Ordering;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -26,8 +25,7 @@ public class SellerReturnDetailsViewModel
 }
 
 /// <summary>SEL-05: Người bán xem và đồng ý / từ chối yêu cầu đổi trả thuộc shop mình.</summary>
-[Area("Seller"), Authorize(Roles = "Seller")]
-public class ReturnsController(ApplicationDbContext db, IReturnService returns) : Controller
+public class ReturnsController(ApplicationDbContext db, IReturnService returns) : SellerBaseController
 {
     private string SellerId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
 

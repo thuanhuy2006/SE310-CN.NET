@@ -1,4 +1,6 @@
+using BookHaven.Web.Common;
 using BookHaven.Web.Models;
+using BookHaven.Web.Models.Accounts;
 using BookHaven.Web.Models.Catalog;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -16,13 +18,13 @@ public static class OrderingDemoSeed
     public static async Task InitializeAsync(IServiceProvider services, IConfiguration configuration)
     {
         var db = services.GetRequiredService<ApplicationDbContext>();
-        var users = services.GetRequiredService<UserManager<IdentityUser>>();
+        var users = services.GetRequiredService<UserManager<ApplicationUser>>();
         // Tài khoản người mua demo dùng chung mật khẩu bootstrap nhập lúc chạy start.ps1.
         var password = configuration["BootstrapAdmin:Password"];
         if (!string.IsNullOrWhiteSpace(password) && await users.FindByEmailAsync(BuyerEmail) is null)
         {
-            var buyer = new IdentityUser { UserName = BuyerEmail, Email = BuyerEmail, EmailConfirmed = true };
-            if ((await users.CreateAsync(buyer, password)).Succeeded) await users.AddToRoleAsync(buyer, "Buyer");
+            var buyer = new ApplicationUser { UserName = BuyerEmail, Email = BuyerEmail, EmailConfirmed = true };
+            if ((await users.CreateAsync(buyer, password)).Succeeded) await users.AddToRoleAsync(buyer, Roles.Buyer);
         }
         if (await db.Skus.AnyAsync()) return;
 
@@ -47,14 +49,14 @@ public static class OrderingDemoSeed
         await db.SaveChangesAsync();
     }
 
-    private static async Task<string> EnsureSellerAsync(UserManager<IdentityUser> users, string email)
+    private static async Task<string> EnsureSellerAsync(UserManager<ApplicationUser> users, string email)
     {
         var user = await users.FindByEmailAsync(email);
         if (user is null)
         {
-            user = new IdentityUser { UserName = email, Email = email, EmailConfirmed = true };
+            user = new ApplicationUser { UserName = email, Email = email, EmailConfirmed = true };
             await users.CreateAsync(user);
-            await users.AddToRoleAsync(user, "Seller");
+            await users.AddToRoleAsync(user, Roles.Seller);
         }
         return user.Id;
     }

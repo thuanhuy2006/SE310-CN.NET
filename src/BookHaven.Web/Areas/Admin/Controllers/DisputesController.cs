@@ -4,7 +4,6 @@ using BookHaven.Web.Data;
 using BookHaven.Web.Models.Finance;
 using BookHaven.Web.Services.Finance.Returns;
 using BookHaven.Web.Services.Ordering;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -35,8 +34,7 @@ public class AdminDisputeDetailsViewModel
 }
 
 /// <summary>ADM-05: Admin xem bằng chứng hai phía và phân xử tranh chấp đổi trả / khiếu nại ebook.</summary>
-[Area("Admin"), Authorize(Roles = "Admin")]
-public class DisputesController(ApplicationDbContext db, IReturnService returns) : Controller
+public class DisputesController(ApplicationDbContext db, IReturnService returns) : AdminBaseController
 {
     private string AdminId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
 

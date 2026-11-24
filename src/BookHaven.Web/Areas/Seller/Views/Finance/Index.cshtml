@@ -1,0 +1,263 @@
+@model SellerFinanceViewModel
+@{
+    Layout = "_SellerLayout";
+    ViewData["Title"] = "Tài chính & Ví seller";
+    var d = Model.Dashboard;
+}
+
+<h1 class="mb-3">Tài chính &amp; Ví seller</h1>
+
+@if (TempData["Success"] is string success)
+{
+    <div class="alert alert-success" role="status">@success</div>
+}
+@if (TempData["Error"] is string error)
+{
+    <div class="alert alert-danger" role="alert">@error</div>
+}
+
+<div class="row g-3 mb-4" aria-label="Tổng quan ví seller">
+    <div class="col-sm-6 col-lg-3">
+        <div class="card border-success h-100">
+            <div class="card-body">
+                <div class="small text-muted">Số dư khả dụng</div>
+                <div class="fs-4 fw-bold text-success">@OrderFormat.Vnd(d.AvailableBalance)</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+        <div class="card h-100">
+            <div class="card-body">
+                <div class="small text-muted">Tổng thu nhập đã ghi có</div>
+                <div class="fs-5 fw-semibold">@OrderFormat.Vnd(d.TotalEarned)</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+        <div class="card h-100">
+            <div class="card-body">
+                <div class="small text-muted">Tổng đã chi trả</div>
+                <div class="fs-5 fw-semibold">@OrderFormat.Vnd(d.TotalWithdrawn)</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+        <div class="card h-100">
+            <div class="card-body">
+                <div class="small text-muted">Đang chờ duyệt rút</div>
+                <div class="fs-5 fw-semibold text-warning-emphasis">@OrderFormat.Vnd(d.PendingPayoutTotal)</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<section class="card mb-4" aria-labelledby="payout-form-title">
+    <div class="card-body">
+        <h2 class="h5 mb-3" id="payout-form-title">Tạo yêu cầu rút tiền</h2>
+        <p class="small text-muted mb-3">
+            Số tiền rút không vượt quá số dư khả dụng (<strong>@OrderFormat.Vnd(d.AvailableBalance)</strong>).
+            Admin sẽ duyệt và đánh dấu chi trả (mô phỏng, không chuyển khoản ngân hàng thật).
+        </p>
+        <form method="post" asp-area="Seller" asp-controller="Finance" asp-action="RequestPayout">
+            <input type="hidden" name="status" value="@Model.StatusFilter" />
+            <div asp-validation-summary="All" class="text-danger mb-2" role="alert"></div>
+            <div class="row g-3 align-items-end">
+                <div class="col-md-3">
+                    <label asp-for="PayoutForm.Amount" class="form-label"></label>
+                    <input asp-for="PayoutForm.Amount" type="number" min="1" step="1000" class="form-control" required />
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="PayoutForm.BankAccountInfo" class="form-label"></label>
+                    <input asp-for="PayoutForm.BankAccountInfo" class="form-control" placeholder="VD: Vietcombank - 0123456789 - NGUYEN VAN A" />
+                </div>
+                <div class="col-md-3">
+                    <label asp-for="PayoutForm.Note" class="form-label"></label>
+                    <input asp-for="PayoutForm.Note" class="form-control" placeholder="Ghi chú (tùy chọn)" />
+                </div>
+                <div class="col-md-2 d-grid">
+                    <button type="submit" class="btn btn-primary" disabled="@(d.AvailableBalance <= 0)">Gửi yêu cầu</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</section>
+
+<section class="mb-4" aria-labelledby="statements-title">
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-2">
+        <div>
+            <h2 class="h5 mb-1" id="statements-title">Sao kê từng đơn hàng</h2>
+            <p class="small text-muted mb-0">
+                Thu nhập seller = Giá trị hàng − Phí hoa hồng − Phí thanh toán (không tính phí vận chuyển; dùng mức phí snapshot lúc đặt).
+                Tiền chỉ ghi có vào ví khi đơn chuyển sang <strong>Hoàn tất</strong>.
+            </p>
+        </div>
+        <form method="get" asp-area="Seller" asp-controller="Finance" asp-action="Index" class="d-flex gap-2 align-items-end">
+            <div>
+                <label class="form-label small mb-1" for="status-filter">Trạng thái đơn</label>
+                <select id="status-filter" name="status" class="form-select form-select-sm">
+                    <option value="">Tất cả</option>
+                    @foreach (var s in Enum.GetValues<OrderStatus>())
+                    {
+                        <option value="@s" selected="@(Model.StatusFilter == s)">@OrderStateMachine.Label(s)</option>
+                    }
+                </select>
+            </div>
+            <button type="submit" class="btn btn-sm btn-outline-primary">Lọc</button>
+        </form>
+    </div>
+
+    @if (d.Statements.Count == 0)
+    {
+        <p class="text-muted">Chưa có đơn hàng nào phù hợp.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead>
+                    <tr>
+                        <th scope="col">Mã đơn</th>
+                        <th scope="col">Loại</th>
+                        <th scope="col">Trạng thái</th>
+                        <th scope="col" class="text-end">Giá trị hàng</th>
+                        <th scope="col" class="text-end">Phí hoa hồng</th>
+                        <th scope="col" class="text-end">Phí thanh toán</th>
+                        <th scope="col" class="text-end">Thu nhập seller</th>
+                        <th scope="col">Ghi có ví</th>
+                        <th scope="col">Ngày đặt</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in d.Statements)
+                    {
+                        <tr>
+                            <th scope="row">@row.OrderCode</th>
+                            <td>@(row.IsEbookOnly ? "Ebook" : "Sách giấy")</td>
+                            <td><span class="badge @OrderStateMachine.BadgeClass(row.Status)">@OrderStateMachine.Label(row.Status)</span></td>
+                            <td class="text-end">@OrderFormat.Vnd(row.ItemsTotal)</td>
+                            <td class="text-end text-danger">−@OrderFormat.Vnd(row.CommissionAmount)</td>
+                            <td class="text-end text-danger">
+                                −@OrderFormat.Vnd(row.PaymentFeeAmount)
+                                <div class="small text-muted">(@OrderFormat.Percent(row.PaymentFeeRate))</div>
+                            </td>
+                            <td class="text-end fw-semibold">@OrderFormat.Vnd(row.SellerIncome)</td>
+                            <td>
+                                @if (row.IsCreditedToWallet)
+                                {
+                                    <span class="badge text-bg-success">Đã ghi có</span>
+                                }
+                                else
+                                {
+                                    <span class="badge text-bg-light">Chưa ghi có</span>
+                                }
+                            </td>
+                            <td>@OrderFormat.Time(row.CreatedAt)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+
+<section class="mb-4" aria-labelledby="ledger-title">
+    <h2 class="h5 mb-2" id="ledger-title">Lịch sử sổ cái ví (Ledger)</h2>
+    @if (d.LedgerEntries.Count == 0)
+    {
+        <p class="text-muted">Chưa có giao dịch ví nào.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-sm align-middle">
+                <thead>
+                    <tr>
+                        <th scope="col">Thời gian</th>
+                        <th scope="col">Loại giao dịch</th>
+                        <th scope="col">Tham chiếu</th>
+                        <th scope="col" class="text-end">Số tiền</th>
+                        <th scope="col" class="text-end">Số dư sau GD</th>
+                        <th scope="col">Mô tả</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var entry in d.LedgerEntries)
+                    {
+                        <tr>
+                            <td>@OrderFormat.Time(entry.CreatedAt)</td>
+                            <td><span class="badge @WalletFormat.LedgerTypeBadgeClass(entry.Type)">@WalletFormat.LedgerTypeLabel(entry.Type)</span></td>
+                            <td>
+                                @if (entry.OrderCode is not null)
+                                {
+                                    <span>Đơn @entry.OrderCode</span>
+                                }
+                                else if (entry.PayoutId is int pid)
+                                {
+                                    <span>YC rút #@pid</span>
+                                }
+                                else
+                                {
+                                    <span>—</span>
+                                }
+                            </td>
+                            <td class="text-end fw-semibold @(entry.Amount > 0 ? "text-success" : entry.Amount < 0 ? "text-danger" : "")">
+                                @WalletFormat.SignedVnd(entry.Amount)
+                            </td>
+                            <td class="text-end">@OrderFormat.Vnd(entry.BalanceAfter)</td>
+                            <td class="small">@entry.Description</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+
+<section aria-labelledby="payouts-title">
+    <h2 class="h5 mb-2" id="payouts-title">Lịch sử yêu cầu rút tiền</h2>
+    @if (d.Payouts.Count == 0)
+    {
+        <p class="text-muted">Chưa có yêu cầu rút tiền nào.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table align-middle">
+                <thead>
+                    <tr>
+                        <th scope="col">Mã YC</th>
+                        <th scope="col">Ngày gửi</th>
+                        <th scope="col" class="text-end">Số tiền</th>
+                        <th scope="col">Tài khoản nhận</th>
+                        <th scope="col">Trạng thái</th>
+                        <th scope="col">Ngày xử lý</th>
+                        <th scope="col">Ghi chú / Lý do từ chối</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var p in d.Payouts)
+                    {
+                        <tr>
+                            <th scope="row">#@p.Id</th>
+                            <td>@OrderFormat.Time(p.RequestedAt)</td>
+                            <td class="text-end fw-semibold">@OrderFormat.Vnd(p.Amount)</td>
+                            <td class="small">@(p.BankAccountInfo ?? "—")</td>
+                            <td><span class="badge @WalletFormat.PayoutStatusBadgeClass(p.Status)">@WalletFormat.PayoutStatusLabel(p.Status)</span></td>
+                            <td>@OrderFormat.Time(p.ProcessedAt)</td>
+                            <td class="small">
+                                @if (p.Status == PayoutStatus.Rejected && !string.IsNullOrWhiteSpace(p.RejectionReason))
+                                {
+                                    <span class="text-danger">Lý do: @p.RejectionReason</span>
+                                }
+                                else
+                                {
+                                    @(p.Note ?? "—")
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>

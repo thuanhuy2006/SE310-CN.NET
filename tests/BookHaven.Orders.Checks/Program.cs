@@ -3,6 +3,7 @@
 using System.ComponentModel.DataAnnotations;
 using BookHaven.Web.Data;
 using BookHaven.Web.Models;
+using BookHaven.Web.Models.Accounts;
 using BookHaven.Web.Models.Catalog;
 using BookHaven.Web.Models.Ordering;
 using BookHaven.Web.Services.Integration;
@@ -90,7 +91,7 @@ int literatureId, novelId, scienceId, sachGiay, sachCuoiCung, ebookSku, sachShop
 await using (var db = new ApplicationDbContext(dbOptions))
 {
     foreach (var id in new[] { "sellerA", "sellerB", "buyer1", "buyer2", "buyer3" })
-        db.Users.Add(new IdentityUser { Id = id, UserName = id, Email = id + "@test.local", NormalizedEmail = (id + "@test.local").ToUpperInvariant() });
+        db.Users.Add(new ApplicationUser { Id = id, UserName = id, Email = id + "@test.local", NormalizedEmail = (id + "@test.local").ToUpperInvariant() });
     var literature = new Category { Name = "Văn học", NormalizedName = "VĂN HỌC", Version = 1 };
     var science = new Category { Name = "Khoa học", NormalizedName = "KHOA HỌC", Version = 1 };
     db.Categories.AddRange(literature, science);

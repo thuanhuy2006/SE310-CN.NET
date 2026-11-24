@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using BookHaven.Web.Data;
+using BookHaven.Web.Models.Accounts;
 using BookHaven.Web.Models.Catalog;
 using BookHaven.Web.Models.Finance;
 using BookHaven.Web.Models.Ordering;
@@ -61,7 +62,7 @@ public static class ReturnChecks
             await using (var db = new ApplicationDbContext(dbOptions))
             {
                 foreach (var id in new[] { "r-buyer1", "r-buyer2", "r-seller1", "r-seller2", "r-admin1" })
-                    db.Users.Add(new IdentityUser { Id = id, UserName = id, Email = id + "@test.local" });
+                    db.Users.Add(new ApplicationUser { Id = id, UserName = id, Email = id + "@test.local" });
 
                 var cat = new BookHaven.Web.Models.Category { Name = "Văn học" };
                 db.Categories.Add(cat);

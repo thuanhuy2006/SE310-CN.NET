@@ -485,3 +485,6 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Bằng chứng đổi trả do người dùng upload (BUY-11) — không commit
+src/BookHaven.Web/App_Data/
