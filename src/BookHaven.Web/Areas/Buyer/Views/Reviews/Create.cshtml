@@ -1,5 +1,6 @@
 @model ReviewForm
 @{
+    Layout = "/Views/Shared/_FoliomLayout.cshtml"; // đồng bộ giao diện Foliom với trang chủ (BUY-12)
     ViewData["Title"] = "Viết đánh giá";
     var productTitle = (string?)ViewBag.ProductTitle;
 }

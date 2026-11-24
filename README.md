@@ -84,3 +84,41 @@ BUY-07, BUY-08, BUY-10, ADM-04, ADM-06 trên nhánh `feature/BUY-08-checkout`. T
 - Kiểm tra: `dotnet run --project tests/BookHaven.Orders.Checks` (344 kiểm tra theo requirement v1.1: 8 trạng thái mục 7, tách đơn, tồn kho đồng thời, phí, VNPay idempotent).
 - Migration `AddOrdering` đã chạy thử trên SQL Server LocalDB.
 - Bản giả cần thay khi ghép: `Models/Catalog/CatalogPlaceholder.cs` (Product/SKU — Thắng), `Areas/Buyer/Controllers/CatalogController.cs` (trang tạm), các lớp `Fake*` trong `Services/Integration/ModuleContracts.cs` (Hiệp, Thuận, Thắng). Khi SEL-02 merge, tạo lại migration `AddOrdering` sau migration của Thắng.
+
+## Storefront, tìm kiếm, đánh giá, nội dung & dashboard (Tài)
+
+BUY-02, BUY-03, BUY-04, BUY-06, BUY-12, ADM-09 (Must) và ADM-11 (Should) trên nhánh
+`feature/storefront-search-review-dashboard`. Tài liệu: [SRS](docs/storefront/SRS-storefront.md),
+[test case](docs/storefront/test-case-tim-kiem-danh-gia.md).
+
+- Demo: `.\start.ps1` tự thêm 2 banner, 3 trang chính sách mẫu (quy chế hoạt động, chính
+  sách đổi trả, chính sách bảo mật), đánh dấu vài sách nổi bật và seed 1 đánh giá mẫu cho
+  `buyer@bookhaven.local`, sau khi `OrderingDemoSeed`/`DemoEditions` đã chạy. Database demo
+  cũ thiếu bảng mới: đổi tên/xóa `bookhaven-demo.db` nếu không cần giữ dữ liệu.
+- Menu: **Trang chủ** (`/`, banner + sách nổi bật) → **Tìm sách** (tìm không dấu + lọc thể
+  loại/định dạng/giá) → bấm tên shop trên thẻ sách để vào **trang shop** của seller. Buyer
+  đã đăng nhập: **Tài khoản của tôi → Đánh giá của tôi** (chờ đánh giá sau khi đơn đã giao,
+  xem lại đánh giá đã gửi). Admin: **Quản trị → Nội dung** (banner, sách nổi bật, trang
+  chính sách) và **Tổng quan** (4 chỉ số ADM-11).
+- Giao diện Razor dùng chung layout "Foliom Spatial Glass" (`_FoliomLayout.cshtml`, đã có từ
+  PR #10) ở mọi trang mới của module này để nhất quán với trang chủ/Identity; trang quản trị
+  tiếp tục dùng `_AdminLayout.cshtml` có sẵn.
+- Tìm không dấu không phụ thuộc collation SQL Server — dùng cột `Product.NormalizedTitle`
+  tính sẵn (xem `Services/Storefront/VietnameseSearch.cs`), chạy được trên cả SQLite và SQL
+  Server.
+- BR-13 (đánh giá): điều kiện là `Order.DeliveredAt` đã có giá trị (không dựa vào trạng thái
+  hiện tại của đơn) + chưa đánh giá cặp (đơn, sản phẩm) đó — chốt chặn cuối là unique index
+  `(OrderId, ProductId)` trên bảng `Review`.
+- Upload ảnh banner: đuôi tệp + MIME + magic bytes + giới hạn 2 MB + tên tệp GUID, lưu trong
+  `wwwroot/uploads/banners/` (ảnh công khai, khác ảnh bằng chứng đổi trả của Thuận phải lưu
+  ngoài wwwroot).
+- Kiểm tra: `dotnet run --project tests/BookHaven.Storefront.Checks` (60 kiểm tra: tìm kiếm
+  không dấu, lọc thể loại/định dạng/giá, phân trang, toàn bộ ma trận BR-13, số liệu dashboard,
+  kiểm tra upload banner, CRUD trang chính sách, demo seed không vi phạm khóa ngoại và chạy
+  lại không lỗi).
+- Migration `AddStorefront` chỉ thêm 3 bảng (`Reviews`, `Banners`, `StaticPages`) và 4 cột
+  trên `Products`; đã rebase trên các migration mới nhất của develop.
+- Bản giả cần thay khi ghép: `Models/Catalog/CatalogPlaceholder.cs` thêm 4 cột
+  (`NormalizedTitle`, `IsFeatured`, `FeaturedSortOrder`, `CreatedAt` — Thắng mang sang
+  `Product` thật khi SEL-02 merge); `Services/Storefront/SellerDisplay.cs` dùng email làm
+  tên shop tạm thời (Hiệp thay bằng `Shop.Name` khi SEL-01 merge).

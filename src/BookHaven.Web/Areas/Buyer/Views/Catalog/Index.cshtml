@@ -1,6 +1,7 @@
 @using BookHaven.Web.Areas.Buyer.Controllers
 @model CatalogIndexViewModel
 @{
+    Layout = "/Views/Shared/_FoliomLayout.cshtml"; // đồng bộ giao diện Foliom với trang chủ (BUY-02/03/04)
     ViewData["Title"] = "Tìm sách";
     var filterModel = new CatalogFilterViewModel(Model.Query, Model.CategoryOptions, "Catalog", null);
     var paginationModel = new PaginationViewModel(Model.Result, Model.Query, "Catalog");

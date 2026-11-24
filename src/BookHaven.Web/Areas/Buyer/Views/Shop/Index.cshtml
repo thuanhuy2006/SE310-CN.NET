@@ -2,6 +2,7 @@
 @using BookHaven.Web.Services.Storefront
 @model ShopIndexViewModel
 @{
+    Layout = "/Views/Shared/_FoliomLayout.cshtml"; // đồng bộ giao diện Foliom với trang chủ (BUY-06)
     ViewData["Title"] = Model.Shop.DisplayName;
     var filterModel = new CatalogFilterViewModel(Model.Query, Model.CategoryOptions, "Shop", Model.Shop.SellerId);
     var paginationModel = new PaginationViewModel(Model.Shop.Catalog, Model.Query, "Shop");
