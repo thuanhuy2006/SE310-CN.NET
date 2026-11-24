@@ -1,0 +1,23 @@
+@model StaticPageEditForm
+@{
+    ViewData["Title"] = string.IsNullOrEmpty(Model.Slug) ? "Thêm trang chính sách" : "Sửa trang chính sách";
+    var isNew = string.IsNullOrEmpty(Model.Slug);
+}
+<h1>@ViewData["Title"]</h1>
+<div asp-validation-summary="All" class="text-danger" role="alert"></div>
+<form method="post" class="col-lg-8">
+    <div class="mb-3">
+        <label asp-for="Slug" class="form-label">Slug (phần đường dẫn, ví dụ: chinh-sach-doi-tra)</label>
+        <input asp-for="Slug" class="form-control" readonly="@(!isNew)" />
+    </div>
+    <div class="mb-3">
+        <label asp-for="Title" class="form-label"></label>
+        <input asp-for="Title" class="form-control" />
+    </div>
+    <div class="mb-3">
+        <label asp-for="Content" class="form-label">Nội dung</label>
+        <textarea asp-for="Content" class="form-control" rows="12"></textarea>
+    </div>
+    <button type="submit" class="btn btn-primary">Lưu</button>
+    <a asp-action="Pages" class="btn btn-link">Hủy</a>
+</form>

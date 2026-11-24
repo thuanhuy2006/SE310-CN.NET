@@ -17,6 +17,11 @@
             </a>
             <nav class="foliom-nav" aria-label="Điều hướng cửa hàng">
                 <a href="/shop/">Cửa hàng</a>
+                <form method="get" asp-area="Buyer" asp-controller="Catalog" asp-action="Index" class="d-flex">
+                    <label class="visually-hidden" for="foliom-search-q">Tìm sách</label>
+                    <input id="foliom-search-q" type="search" name="q" class="form-control form-control-sm" placeholder="Tìm sách (không dấu)..." style="min-width:10rem" />
+                </form>
+                <a asp-area="Buyer" asp-controller="Catalog" asp-action="Index">Tìm sách</a>
                 @if (User.IsInRole(Roles.Buyer))
                 {
                     <a asp-area="Buyer" asp-controller="Home" asp-action="Index">Trang người mua</a>

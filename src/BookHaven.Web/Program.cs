@@ -3,6 +3,7 @@ using BookHaven.Web.Infrastructure;          // MỚI
 using BookHaven.Web.Models.Accounts;         // MỚI
 using BookHaven.Web.Services.Finance;
 using BookHaven.Web.Services.Ordering;
+using BookHaven.Web.Services.Storefront;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;              // MỚI
 using Microsoft.EntityFrameworkCore;
@@ -56,7 +57,7 @@ builder.Services.AddRazorPages();
 builder.Services.AddScoped<CategoryStore>();                       // Thắng (ADM-03)
 builder.Services.AddAccountsModule(builder.Configuration);         // Hiệp   — MỚI
 // builder.Services.AddCatalogModule(builder.Configuration);       // Thắng
-// builder.Services.AddStorefrontModule(builder.Configuration);    // Tài
+builder.Services.AddStorefrontModule(builder.Configuration);       // Tài
 builder.Services.AddOrderingModule(builder.Configuration);          // Quý
 builder.Services.AddFulfillmentModule(builder.Configuration);       // Thuận
 
@@ -67,6 +68,7 @@ using (var scope = app.Services.CreateScope())
     if (sqlite) await db.Database.EnsureCreatedAsync();
     await AdminBootstrap.InitializeAsync(scope.ServiceProvider, app.Configuration);
     if (sqlite) await OrderingDemoSeed.InitializeAsync(scope.ServiceProvider, app.Configuration);
+    if (sqlite) await StorefrontDemoSeed.InitializeAsync(scope.ServiceProvider, app.Configuration);
 }
 if (!app.Environment.IsDevelopment())
 {

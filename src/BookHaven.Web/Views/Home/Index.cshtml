@@ -1,17 +1,58 @@
-﻿@{
+@using BookHaven.Web.Services.Storefront
+@model HomepageViewModel
+@{
     ViewData["Title"] = "BookHaven";
 }
 
-<div class="row g-4 align-items-stretch">
+@if (Model.Banners.Count > 0)
+{
+    <div id="homeBanners" class="carousel slide mb-4" data-bs-ride="carousel">
+        <div class="carousel-inner rounded">
+            @for (var i = 0; i < Model.Banners.Count; i++)
+            {
+                var banner = Model.Banners[i];
+                <div class="carousel-item @(i == 0 ? "active" : "")">
+                    @if (!string.IsNullOrWhiteSpace(banner.LinkUrl))
+                    {
+                        <a href="@banner.LinkUrl"><img src="@banner.ImagePath" class="d-block w-100" alt="@banner.Title" /></a>
+                    }
+                    else
+                    {
+                        <img src="@banner.ImagePath" class="d-block w-100" alt="@banner.Title" />
+                    }
+                </div>
+            }
+        </div>
+        @if (Model.Banners.Count > 1)
+        {
+            <button class="carousel-control-prev" type="button" data-bs-target="#homeBanners" data-bs-slide="prev">
+                <span class="carousel-control-prev-icon" aria-hidden="true"></span>
+                <span class="visually-hidden">Trước</span>
+            </button>
+            <button class="carousel-control-next" type="button" data-bs-target="#homeBanners" data-bs-slide="next">
+                <span class="carousel-control-next-icon" aria-hidden="true"></span>
+                <span class="visually-hidden">Sau</span>
+            </button>
+        }
+    </div>
+}
+
+<div class="row g-4 align-items-stretch mb-4">
     <div class="col-lg-7">
         <div class="card h-100 p-4">
             <p class="text-uppercase small fw-bold mb-2" style="letter-spacing:.14em;color:var(--foliom-gold);">Foliom · Không gian sách BookHaven</p>
             <h1 class="mb-3">BookHaven</h1>
-            <p class="text-secondary mb-4">Khám phá kho sách giấy &amp; Ebook bản quyền trong giao diện kính mờ Foliom, hoặc truy cập khu vực quản trị thể loại sách tối đa 2 cấp.</p>
-            <div class="d-flex flex-wrap gap-2 mt-auto">
-                <a class="btn btn-primary" href="/shop/">Khám phá cửa hàng Foliom</a>
-                <a class="btn btn-outline-primary" asp-area="Admin" asp-controller="Categories" asp-action="Index">Quản lý thể loại</a>
-            </div>
+            <p class="text-secondary mb-4">Khám phá kho sách giấy &amp; Ebook bản quyền trong giao diện kính mờ Foliom, hoặc tìm sách trực tiếp bằng công cụ tìm kiếm không dấu bên dưới.</p>
+            @if (Model.TopCategories.Count > 0)
+            {
+                <div class="d-flex flex-wrap gap-2 mt-auto">
+                    <a class="btn btn-primary" href="/shop/">Khám phá cửa hàng Foliom</a>
+                    @foreach (var category in Model.TopCategories)
+                    {
+                        <a class="btn btn-outline-primary" asp-area="Buyer" asp-controller="Catalog" asp-action="Index" asp-route-categoryId="@category.Id">@category.Name</a>
+                    }
+                </div>
+            }
         </div>
     </div>
     <div class="col-lg-5">
@@ -20,6 +61,7 @@
             <h2 class="h4 mb-3">Truy cập nhanh</h2>
             <p class="text-secondary small mb-3">Đăng nhập tài khoản Admin để thêm, sửa hoặc xóa thể loại; hoặc đăng nhập tài khoản Người mua để đặt hàng từ giỏ Foliom.</p>
             <div class="d-grid gap-2 mt-auto">
+                <a class="btn btn-outline-secondary text-start" asp-area="Buyer" asp-controller="Catalog" asp-action="Index">Tìm sách (BUY-03/04)</a>
                 <a class="btn btn-outline-secondary text-start" asp-area="Buyer" asp-controller="Orders" asp-action="Index">Đơn mua của tôi</a>
                 <a class="btn btn-outline-secondary text-start" asp-area="Seller" asp-controller="Home" asp-action="Index">Kênh người bán (Seller Center)</a>
                 <a class="btn btn-outline-secondary text-start" asp-area="Admin" asp-controller="Home" asp-action="Index">Trang quản trị (Admin)</a>
@@ -27,3 +69,20 @@
         </div>
     </div>
 </div>
+
+<h2 class="h4 mb-3">Sách nổi bật</h2>
+@if (Model.Featured.Count == 0)
+{
+    <p class="text-secondary">Chưa có sách nổi bật.</p>
+}
+else
+{
+    <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-3 mb-4">
+        @foreach (var card in Model.Featured)
+        {
+            <partial name="_ProductCard" model="card" />
+        }
+    </div>
+}
+
+<a class="btn btn-primary" asp-area="Buyer" asp-controller="Catalog" asp-action="Index">Xem tất cả sách</a>

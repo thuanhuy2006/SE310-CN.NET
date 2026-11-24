@@ -1,0 +1,31 @@
+@model IReadOnlyList<StaticPage>
+@{
+    ViewData["Title"] = "Trang chính sách";
+}
+<h1>Trang chính sách tĩnh</h1>
+@if (TempData["Success"] is string success) { <div class="alert alert-success" role="status">@success</div> }
+<a class="btn btn-primary mb-3" asp-action="EditPage">Thêm trang mới</a>
+@if (Model.Count == 0)
+{
+    <p>Chưa có trang chính sách nào.</p>
+}
+else
+{
+    <div class="table-responsive"><table class="table align-middle">
+        <thead><tr><th>Slug</th><th>Tiêu đề</th><th>Cập nhật lần cuối</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var staticPage in Model)
+        {
+            <tr>
+                <td><code>@staticPage.Slug</code></td>
+                <td>@staticPage.Title</td>
+                <td>@staticPage.UpdatedAt.ToString("dd/MM/yyyy HH:mm")</td>
+                <td class="text-end">
+                    <a class="btn btn-sm btn-outline-secondary" asp-action="EditPage" asp-route-slug="@staticPage.Slug">Sửa</a>
+                    <a class="btn btn-sm btn-outline-primary" asp-area="" asp-controller="Home" asp-action="Policy" asp-route-slug="@staticPage.Slug" target="_blank">Xem</a>
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table></div>
+}

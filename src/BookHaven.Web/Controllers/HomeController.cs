@@ -1,19 +1,22 @@
 using System.Diagnostics;
+using BookHaven.Web.Services.Storefront;
 using Microsoft.AspNetCore.Mvc;
 using BookHaven.Web.Models;
 
 namespace BookHaven.Web.Controllers;
 
-public class HomeController : Controller
+/// <summary>BUY-02 (trang chủ) + ADM-09 (trang chính sách tĩnh).</summary>
+public class HomeController(IHomepageService homepage, IContentAdminService content) : Controller
 {
-    public IActionResult Index()
-    {
-        return View();
-    }
+    public async Task<IActionResult> Index(CancellationToken ct) => View(await homepage.GetAsync(ct));
 
-    public IActionResult Privacy()
+    /// <summary>Giữ route cũ trong footer _Layout.cshtml, trỏ sang trang chính sách bảo mật do Admin biên tập.</summary>
+    public IActionResult Privacy() => RedirectToActionPermanent(nameof(Policy), new { slug = "bao-mat" });
+
+    public async Task<IActionResult> Policy(string slug, CancellationToken ct)
     {
-        return View();
+        var page = await content.GetPageAsync(slug, ct);
+        return page is null ? NotFound() : View(page);
     }
 
     [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]

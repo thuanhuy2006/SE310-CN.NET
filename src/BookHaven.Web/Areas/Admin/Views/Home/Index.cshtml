@@ -1,3 +1,26 @@
-@{ ViewData["Title"] = "Tổng quan"; }
-<h1>Trang quản trị</h1>
-<p class="text-muted">Chọn chức năng ở menu bên trái. Dashboard (ADM-11) do Tài phụ trách.</p>
+@using BookHaven.Web.Services.Storefront
+@using BookHaven.Web.Services.Ordering
+@model DashboardStatistics
+@{
+    ViewData["Title"] = "Tổng quan";
+}
+<h1>Tổng quan</h1>
+<p class="text-muted">4 chỉ số theo mục 12 requirement v1.1 (ADM-11).</p>
+<div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-3">
+    <div class="col"><div class="card h-100"><div class="card-body">
+        <h2 class="h6 text-muted">Tổng giá trị đơn (GMV)</h2>
+        <p class="h3 mb-0">@OrderFormat.Vnd(Model.OrderStats.Gmv)</p>
+    </div></div></div>
+    <div class="col"><div class="card h-100"><div class="card-body">
+        <h2 class="h6 text-muted">Số đơn</h2>
+        <p class="h3 mb-0">@Model.OrderStats.OrderCount</p>
+    </div></div></div>
+    <div class="col"><div class="card h-100"><div class="card-body">
+        <h2 class="h6 text-muted">Doanh thu sàn</h2>
+        <p class="h3 mb-0">@OrderFormat.Vnd(Model.OrderStats.PlatformRevenue)</p>
+    </div></div></div>
+    <div class="col"><div class="card h-100"><div class="card-body">
+        <h2 class="h6 text-muted">Số seller</h2>
+        <p class="h3 mb-0">@Model.SellerCount</p>
+    </div></div></div>
+</div>
