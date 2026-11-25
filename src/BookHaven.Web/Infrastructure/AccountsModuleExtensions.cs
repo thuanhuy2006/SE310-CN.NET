@@ -1,11 +1,16 @@
+using BookHaven.Web.Services.Accounts;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
 namespace BookHaven.Web.Infrastructure;
 
 public static class AccountsModuleExtensions
 {
     public static IServiceCollection AddAccountsModule(this IServiceCollection services, IConfiguration config)
     {
-        // Bước 4: services.AddScoped<IAddressService, AddressService>();
-        // Bước 5: services.AddScoped<IShopService, ShopService>();
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddSingleton<ShopDocumentStore>();      // SEL-01
+        services.AddScoped<ShopProfileService>();        // SEL-01 + ADM-01
+        // Bước 4: sổ địa chỉ · Bước 5: thông báo
         return services;
     }
 }

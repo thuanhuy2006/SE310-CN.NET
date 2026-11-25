@@ -36,7 +36,7 @@ public class ShopService(ApplicationDbContext db, UserManager<ApplicationUser> u
             .Select(g => new { Avg = (double?)g.Average(x => (double)x.Rating), Count = g.Count() })
             .SingleOrDefaultAsync(ct);
 
-        return new ShopViewModel(sellerId, SellerDisplay.ResolveName(seller.Email), productCount,
-            ratings?.Avg, ratings?.Count ?? 0, page);
+        var shopName = (await SellerDisplay.LoadNamesAsync(db, [sellerId], ct))[sellerId];
+        return new ShopViewModel(sellerId, shopName, productCount, ratings?.Avg, ratings?.Count ?? 0, page);
     }
 }

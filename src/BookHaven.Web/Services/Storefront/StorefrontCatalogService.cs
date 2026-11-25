@@ -133,15 +133,14 @@ public class StorefrontCatalogService(ApplicationDbContext db, IReviewService re
 
         var categoryNames = await db.Categories.AsNoTracking().ToDictionaryAsync(c => c.Id, c => c.Name, ct);
         var sellerIds = pageItems.Select(p => p.SellerId).Distinct().ToList();
-        var sellerEmails = await db.Users.AsNoTracking().Where(u => sellerIds.Contains(u.Id))
-            .ToDictionaryAsync(u => u.Id, u => u.Email, ct);
+        var sellerNames = await SellerDisplay.LoadNamesAsync(db, sellerIds, ct);
         var ratings = await reviews.GetAverageRatingsAsync(pageItems.Select(p => p.Id), ct);
 
         return pageItems.Select(p =>
         {
             var rating = ratings.TryGetValue(p.Id, out var agg) ? agg : new ReviewAggregate(null, 0);
             return new ProductCard(
-                p.Id, p.Title, p.SellerId, SellerDisplay.ResolveName(sellerEmails.GetValueOrDefault(p.SellerId)),
+                p.Id, p.Title, p.SellerId, sellerNames.GetValueOrDefault(p.SellerId, "Người bán"),
                 p.CategoryId, categoryNames.TryGetValue(p.CategoryId, out var name) ? name : "",
                 p.Skus.Count == 0 ? 0 : p.Skus.Min(s => s.Price),
                 p.Skus.Any(s => s.Format == BookFormat.Physical),
