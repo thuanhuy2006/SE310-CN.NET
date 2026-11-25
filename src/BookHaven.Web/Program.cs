@@ -1,6 +1,7 @@
 using BookHaven.Web.Data;
 using BookHaven.Web.Infrastructure;          // MỚI
 using BookHaven.Web.Models.Accounts;         // MỚI
+using BookHaven.Web.Services.Catalog;
 using BookHaven.Web.Services.Finance;
 using BookHaven.Web.Services.Ordering;
 using BookHaven.Web.Services.Storefront;
@@ -56,7 +57,7 @@ builder.Services.AddRazorPages();
 // ===== Đăng ký service theo module — mỗi người 1 dòng =====
 builder.Services.AddScoped<CategoryStore>();                       // Thắng (ADM-03)
 builder.Services.AddAccountsModule(builder.Configuration);         // Hiệp   — MỚI
-// builder.Services.AddCatalogModule(builder.Configuration);       // Thắng
+builder.Services.AddCatalogModule(builder.Configuration);          // SEL-02: Quản lý sách & SKU
 builder.Services.AddStorefrontModule(builder.Configuration);       // Tài
 builder.Services.AddOrderingModule(builder.Configuration);          // Quý
 builder.Services.AddFulfillmentModule(builder.Configuration);       // Thuận

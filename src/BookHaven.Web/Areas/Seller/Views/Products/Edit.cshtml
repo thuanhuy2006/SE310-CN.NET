@@ -1,0 +1,172 @@
+@model SellerProductEditViewModel
+@{
+    ViewData["Title"] = $"Sửa sách: {Model.Detail.Title}";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h1 class="mb-0">@Model.Detail.Title</h1>
+        <p class="text-muted small mb-0">
+            Mã sách #@Model.Detail.Id · Tạo lúc @Model.Detail.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+            @if (Model.Detail.TotalOrderItems > 0)
+            {
+                <span class="ms-2">· Đã có <strong>@Model.Detail.TotalOrderItems</strong> lượt đặt</span>
+            }
+        </p>
+    </div>
+    <a class="btn btn-outline-secondary btn-sm" asp-action="Index">← Danh sách sách</a>
+</div>
+
+@if (TempData["Success"] is string ok) { <div class="alert alert-success" role="status">@ok</div> }
+@if (TempData["Error"] is string err) { <div class="alert alert-danger" role="alert">@err</div> }
+
+<div class="row g-4">
+    <div class="col-lg-5">
+        <div class="card">
+            <div class="card-header fw-semibold">Thông tin chung của sách</div>
+            <div class="card-body">
+                <form method="post" asp-action="Edit">
+                    <input type="hidden" asp-for="Form.Id" />
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert" style="@(ViewData.ModelState.IsValid ? "display:none" : "")"></div>
+
+                    <div class="mb-3">
+                        <label asp-for="Form.Title" class="form-label"></label>
+                        <input asp-for="Form.Title" class="form-control" maxlength="200" />
+                        <span asp-validation-for="Form.Title" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="Form.CategoryId" class="form-label"></label>
+                        <select asp-for="Form.CategoryId" asp-items="Model.CategoryOptions" class="form-select"></select>
+                        <span asp-validation-for="Form.CategoryId" class="text-danger small"></span>
+                    </div>
+
+                    <div class="form-check mb-3">
+                        <input asp-for="Form.IsPublished" class="form-check-input" />
+                        <label asp-for="Form.IsPublished" class="form-check-label"></label>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center">
+                        <button type="submit" class="btn btn-primary">Lưu thông tin sách</button>
+                    </div>
+                </form>
+
+                @if (Model.Detail.TotalOrderItems == 0)
+                {
+                    <hr />
+                    <form method="post" asp-action="Delete" onsubmit="return confirm('Xóa hẳn sách này cùng toàn bộ SKU?');">
+                        <input type="hidden" name="id" value="@Model.Detail.Id" />
+                        <button type="submit" class="btn btn-sm btn-outline-danger">Xóa sách này</button>
+                    </form>
+                }
+                else
+                {
+                    <hr />
+                    <p class="small text-muted mb-0">Sách đã phát sinh đơn hàng nên không thể xóa cứng. Bạn có thể bỏ chọn <strong>Hiển thị bán trên sàn</strong> để ngừng bán.</p>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="card mb-4">
+            <div class="card-header fw-semibold">Danh sách phiên bản SKU (@Model.Detail.Skus.Count)</div>
+            <div class="card-body">
+                @if (Model.Detail.Skus.Count == 0)
+                {
+                    <div class="alert alert-warning mb-0">Sách chưa có phiên bản SKU nào. Hãy thêm ít nhất 1 phiên bản bên dưới để đăng bán.</div>
+                }
+                else
+                {
+                    <div class="d-flex flex-column gap-3">
+                        @foreach (var sku in Model.Detail.Skus)
+                        {
+                            <div class="border rounded p-3">
+                                <form method="post" asp-action="UpdateSku" class="row g-2 align-items-end">
+                                    <input type="hidden" name="productId" value="@Model.Detail.Id" />
+                                    <input type="hidden" name="skuId" value="@sku.Id" />
+                                    <div class="col-sm-4">
+                                        <label class="form-label small">Tên phiên bản (SKU #@sku.Id)</label>
+                                        <input type="text" name="Name" value="@sku.Name" maxlength="100" required class="form-control form-control-sm" />
+                                    </div>
+                                    <div class="col-sm-3">
+                                        <label class="form-label small">Định dạng</label>
+                                        <select name="Format" class="form-select form-select-sm">
+                                            <option value="@BookFormat.Physical" selected="@(sku.Format == BookFormat.Physical)">Sách giấy</option>
+                                            <option value="@BookFormat.Ebook" selected="@(sku.Format == BookFormat.Ebook)">Ebook</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-sm-3">
+                                        <label class="form-label small">Giá bán (VND)</label>
+                                        <input type="number" name="Price" value="@sku.Price" min="1000" step="1000" required class="form-control form-control-sm" />
+                                    </div>
+                                    <div class="col-sm-2">
+                                        <label class="form-label small">Tồn kho</label>
+                                        @if (sku.Format == BookFormat.Ebook)
+                                        {
+                                            <input type="text" value="∞" disabled class="form-control form-control-sm text-center" />
+                                        }
+                                        else
+                                        {
+                                            <input type="number" name="Stock" value="@(sku.Stock ?? 0)" min="0" max="100000" required class="form-control form-control-sm" />
+                                        }
+                                    </div>
+                                    <div class="col-12 d-flex justify-content-between align-items-center pt-1">
+                                        <span class="small text-muted">
+                                            @(sku.OrderCount > 0 ? $"Đã có {sku.OrderCount} dòng đơn hàng" : "Chưa có đơn hàng")
+                                        </span>
+                                        <div class="d-flex gap-2">
+                                            <button type="submit" class="btn btn-sm btn-primary">Lưu SKU</button>
+                                        </div>
+                                    </div>
+                                </form>
+                                @if (sku.OrderCount == 0)
+                                {
+                                    <form method="post" asp-action="DeleteSku" class="mt-2 text-end" onsubmit="return confirm('Xóa phiên bản SKU này?');">
+                                        <input type="hidden" name="productId" value="@Model.Detail.Id" />
+                                        <input type="hidden" name="skuId" value="@sku.Id" />
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">Xóa SKU</button>
+                                    </form>
+                                }
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header fw-semibold">+ Thêm phiên bản SKU mới</div>
+            <div class="card-body">
+                <form method="post" asp-action="AddSku" class="row g-3 align-items-end">
+                    <input type="hidden" name="productId" value="@Model.Detail.Id" />
+                    <div class="col-sm-4">
+                        <label asp-for="NewSku.Name" class="form-label"></label>
+                        <input asp-for="NewSku.Name" class="form-control" placeholder="VD: Bìa cứng / EPUB" required />
+                    </div>
+                    <div class="col-sm-3">
+                        <label asp-for="NewSku.Format" class="form-label"></label>
+                        <select asp-for="NewSku.Format" class="form-select">
+                            <option value="@BookFormat.Physical">Sách giấy</option>
+                            <option value="@BookFormat.Ebook">Ebook</option>
+                        </select>
+                    </div>
+                    <div class="col-sm-3">
+                        <label asp-for="NewSku.Price" class="form-label"></label>
+                        <input asp-for="NewSku.Price" type="number" min="1000" step="1000" class="form-control" required />
+                    </div>
+                    <div class="col-sm-2">
+                        <label asp-for="NewSku.Stock" class="form-label"></label>
+                        <input asp-for="NewSku.Stock" type="number" min="0" max="100000" class="form-control" />
+                    </div>
+                    <div class="col-12 d-flex justify-content-between align-items-center">
+                        <span class="small text-muted">Lưu ý: Nếu chọn định dạng <strong>Ebook</strong>, tồn kho sẽ tự đặt là không giới hạn.</span>
+                        <button type="submit" class="btn btn-outline-primary">+ Thêm SKU</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

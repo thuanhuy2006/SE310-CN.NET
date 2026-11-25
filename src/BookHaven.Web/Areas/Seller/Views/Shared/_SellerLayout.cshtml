@@ -1,4 +1,8 @@
-@{ var controller = ViewContext.RouteData.Values["controller"]?.ToString(); }
+@using System.Security.Claims
+@{
+    var controller = ViewContext.RouteData.Values["controller"]?.ToString();
+    var sellerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+}
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -11,8 +15,13 @@
 <body>
 <nav class="navbar navbar-light bg-light border-bottom px-3">
     <a class="navbar-brand fw-semibold" asp-area="Seller" asp-controller="Home" asp-action="Index">BookHaven · Seller Center</a>
-    <div class="d-flex align-items-center gap-3">
-        <a class="text-dark" asp-area="" asp-controller="Home" asp-action="Index">Về trang mua hàng</a>
+    <div class="d-flex align-items-center gap-3 flex-wrap">
+        <a class="text-dark" href="/shop/">Cửa hàng Foliom</a>
+        @if (!string.IsNullOrEmpty(sellerId))
+        {
+            <a class="text-dark" asp-area="Buyer" asp-controller="Shop" asp-action="Index" asp-route-sellerId="@sellerId">Xem gian hàng công khai</a>
+        }
+        <a class="text-dark" asp-area="" asp-controller="Home" asp-action="Index">Trang chủ</a>
         <partial name="_LoginPartial" />
     </div>
 </nav>
@@ -21,11 +30,12 @@
         <aside class="col-md-3 col-lg-2 bg-light border-end py-3">
             <ul class="nav nav-pills flex-column gap-1">
                 <li class="nav-item"><a class="nav-link @(controller == "Home" ? "active" : "")" asp-area="Seller" asp-controller="Home" asp-action="Index">Tổng quan</a></li>
+                <li class="nav-item"><a class="nav-link @(controller == "Products" ? "active" : "")" asp-area="Seller" asp-controller="Products" asp-action="Index">Sách &amp; SKU</a></li>
                 <li class="nav-item"><a class="nav-link @(controller == "Orders" ? "active" : "")" asp-area="Seller" asp-controller="Orders" asp-action="Index">Đơn hàng</a></li>
-                <li class="nav-item"><a class="nav-link @(controller == "Finance" ? "active" : "")" asp-area="Seller" asp-controller="Finance" asp-action="Index">Tài chính &amp; Ví</a></li>
                 <li class="nav-item"><a class="nav-link @(controller == "Returns" ? "active" : "")" asp-area="Seller" asp-controller="Returns" asp-action="Index">Đổi trả</a></li>
-                <li class="nav-item"><a class="nav-link" asp-area="Buyer" asp-controller="ShopRegistration" asp-action="Index">Hồ sơ shop</a></li>
-                @* Thắng: Sách, Ebook *@
+                <li class="nav-item"><a class="nav-link @(controller == "Reviews" ? "active" : "")" asp-area="Seller" asp-controller="Reviews" asp-action="Index">Đánh giá</a></li>
+                <li class="nav-item"><a class="nav-link @(controller == "Finance" ? "active" : "")" asp-area="Seller" asp-controller="Finance" asp-action="Index">Tài chính &amp; Ví</a></li>
+                <li class="nav-item"><a class="nav-link @(controller == "ShopProfile" ? "active" : "")" asp-area="Seller" asp-controller="ShopProfile" asp-action="Index">Hồ sơ shop</a></li>
             </ul>
         </aside>
         <main class="col-md-9 col-lg-10 py-4">

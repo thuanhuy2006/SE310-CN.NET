@@ -43,6 +43,29 @@ public class ShopApplicationForm
     public bool AgreeTerms { get; set; }
 }
 
+public class SellerShopUpdateForm
+{
+    [Required(ErrorMessage = "Vui lòng nhập tên shop.")]
+    [StringLength(150, MinimumLength = 3, ErrorMessage = "Tên shop từ {2} đến {1} ký tự.")]
+    [Display(Name = "Tên shop")]
+    public string Name { get; set; } = "";
+
+    [Required(ErrorMessage = "Vui lòng nhập tên ngân hàng.")]
+    [StringLength(100)]
+    [Display(Name = "Ngân hàng nhận chi trả")]
+    public string BankName { get; set; } = "";
+
+    [Required(ErrorMessage = "Vui lòng nhập số tài khoản.")]
+    [RegularExpression(@"^\d{6,20}$", ErrorMessage = "Số tài khoản gồm 6–20 chữ số.")]
+    [Display(Name = "Số tài khoản")]
+    public string BankAccountNumber { get; set; } = "";
+
+    [Required(ErrorMessage = "Vui lòng nhập tên chủ tài khoản.")]
+    [StringLength(100)]
+    [Display(Name = "Chủ tài khoản")]
+    public string BankAccountHolder { get; set; } = "";
+}
+
 /// <summary>SEL-01 (người bán nộp hồ sơ) + ADM-01 (Admin duyệt / yêu cầu bổ sung / từ chối).</summary>
 public class ShopProfileService(ApplicationDbContext db, UserManager<ApplicationUser> users,
     ShopDocumentStore documents, TimeProvider clock, ILogger<ShopProfileService> logger)
@@ -100,6 +123,28 @@ public class ShopProfileService(ApplicationDbContext db, UserManager<Application
         documents.Delete(oldDocument);   // nộp lại kèm ảnh mới thì xóa ảnh cũ
         logger.LogInformation("Tài khoản {UserId} nộp hồ sơ shop {ShopId}", ownerId, shop.Id);
         // Bước 5 (BUY-13): gửi thông báo cho Admin
+    }
+
+    /// <summary>Cập nhật tên shop và tài khoản ngân hàng cho shop đã duyệt trong Seller Center.</summary>
+    public async Task UpdateApprovedAsync(string ownerId, SellerShopUpdateForm form, CancellationToken ct = default)
+    {
+        var shop = await db.Shops.SingleOrDefaultAsync(s => s.OwnerId == ownerId, ct)
+            ?? throw new ValidationException("Bạn chưa có hồ sơ shop.");
+        if (shop.Status != ShopStatus.Approved)
+            throw new ValidationException("Chỉ shop đã được duyệt mới có thể cập nhật thông tin tại đây.");
+
+        var name = form.Name.Trim();
+        if (name.Length is < 3 or > 150)
+            throw new ValidationException("Tên shop từ 3 đến 150 ký tự.");
+        if (await db.Shops.AnyAsync(s => s.OwnerId != ownerId && s.Name == name, ct))
+            throw new ValidationException("Tên shop đã có người dùng, vui lòng chọn tên khác.");
+
+        shop.Name = name;
+        shop.BankName = form.BankName.Trim();
+        shop.BankAccountNumber = form.BankAccountNumber.Trim();
+        shop.BankAccountHolder = form.BankAccountHolder.Trim().ToUpperInvariant();
+        await db.SaveChangesAsync(ct);
+        logger.LogInformation("Seller {UserId} cập nhật thông tin shop {ShopId}", ownerId, shop.Id);
     }
 
     // ===== ADM-01 =====

@@ -1,0 +1,93 @@
+@model SellerProductCreateViewModel
+@{
+    ViewData["Title"] = "Thêm sách mới";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="mb-0">Thêm sách mới</h1>
+    <a class="btn btn-outline-secondary btn-sm" asp-action="Index">← Danh sách sách</a>
+</div>
+
+<form method="post" asp-action="Create" style="max-width: 780px">
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert" style="@(ViewData.ModelState.IsValid ? "display:none" : "")"></div>
+
+    <div class="card mb-3">
+        <div class="card-header fw-semibold">1. Thông tin chung</div>
+        <div class="card-body">
+            <div class="mb-3">
+                <label asp-for="Form.Title" class="form-label"></label>
+                <input asp-for="Form.Title" class="form-control" maxlength="200" placeholder="VD: Đắc nhân tâm (Tái bản 2026)" />
+                <span asp-validation-for="Form.Title" class="text-danger small"></span>
+            </div>
+
+            <div class="row g-3 align-items-center">
+                <div class="col-md-7">
+                    <label asp-for="Form.CategoryId" class="form-label"></label>
+                    <select asp-for="Form.CategoryId" asp-items="Model.CategoryOptions" class="form-select"></select>
+                    <span asp-validation-for="Form.CategoryId" class="text-danger small"></span>
+                </div>
+                <div class="col-md-5 pt-md-4">
+                    <div class="form-check">
+                        <input asp-for="Form.IsPublished" class="form-check-input" />
+                        <label asp-for="Form.IsPublished" class="form-check-label"></label>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-header fw-semibold">2. Phiên bản bán ban đầu (chọn ít nhất 1)</div>
+        <div class="card-body">
+            <div class="border rounded p-3 mb-3">
+                <div class="form-check mb-2">
+                    <input asp-for="Form.IncludePhysical" class="form-check-input" />
+                    <label asp-for="Form.IncludePhysical" class="form-check-label fw-semibold">Phiên bản Sách giấy (Physical)</label>
+                </div>
+                <div class="row g-3">
+                    <div class="col-md-5">
+                        <label asp-for="Form.PhysicalSkuName" class="form-label"></label>
+                        <input asp-for="Form.PhysicalSkuName" class="form-control" placeholder="Bìa mềm / Bìa cứng" />
+                        <span asp-validation-for="Form.PhysicalSkuName" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-4">
+                        <label asp-for="Form.PhysicalPrice" class="form-label"></label>
+                        <input asp-for="Form.PhysicalPrice" type="number" min="1000" step="1000" class="form-control" />
+                        <span asp-validation-for="Form.PhysicalPrice" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-3">
+                        <label asp-for="Form.PhysicalStock" class="form-label"></label>
+                        <input asp-for="Form.PhysicalStock" type="number" min="0" max="100000" class="form-control" />
+                        <span asp-validation-for="Form.PhysicalStock" class="text-danger small"></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="border rounded p-3">
+                <div class="form-check mb-2">
+                    <input asp-for="Form.IncludeEbook" class="form-check-input" />
+                    <label asp-for="Form.IncludeEbook" class="form-check-label fw-semibold">Phiên bản Sách điện tử (Ebook — không giới hạn tồn kho)</label>
+                </div>
+                <div class="row g-3">
+                    <div class="col-md-7">
+                        <label asp-for="Form.EbookSkuName" class="form-label"></label>
+                        <input asp-for="Form.EbookSkuName" class="form-control" placeholder="Ebook PDF / EPUB" />
+                        <span asp-validation-for="Form.EbookSkuName" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-5">
+                        <label asp-for="Form.EbookPrice" class="form-label"></label>
+                        <input asp-for="Form.EbookPrice" type="number" min="1000" step="1000" class="form-control" />
+                        <span asp-validation-for="Form.EbookPrice" class="text-danger small"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="d-flex gap-2">
+        <button type="submit" class="btn btn-primary">Lưu &amp; tạo sách</button>
+        <a class="btn btn-outline-secondary" asp-action="Index">Hủy</a>
+    </div>
+</form>
+
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

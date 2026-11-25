@@ -1,3 +1,199 @@
-@{ ViewData["Title"] = "Tổng quan"; }
-<h1>Seller Center</h1>
-<p class="text-muted">Chọn chức năng ở menu bên trái để quản lý shop, sách, đơn hàng và ví.</p>
+@model SellerDashboardViewModel
+@{
+    ViewData["Title"] = "Tổng quan Seller Center";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h1 class="mb-1">@(Model.Shop?.Name ?? "Seller Center")</h1>
+        <p class="text-muted mb-0">
+            @if (Model.Shop is not null)
+            {
+                <span class="badge @ShopText.Badge(Model.Shop.Status) me-2">@ShopText.Status(Model.Shop.Status)</span>
+            }
+            Quản lý sách, tồn kho, đơn hàng, đổi trả, đánh giá và ví doanh thu của shop.
+        </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-primary" asp-controller="Products" asp-action="Create">+ Thêm sách mới</a>
+        <a class="btn btn-outline-secondary" asp-area="Buyer" asp-controller="Shop" asp-action="Index" asp-route-sellerId="@Model.SellerId">Xem gian hàng công khai</a>
+    </div>
+</div>
+
+@if (TempData["Success"] is string ok) { <div class="alert alert-success" role="status">@ok</div> }
+@if (TempData["Error"] is string err) { <div class="alert alert-danger" role="alert">@err</div> }
+
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+        <div class="card h-100">
+            <div class="card-body">
+                <div class="small text-muted">Sách đang bán / Đang ẩn</div>
+                <div class="fs-4 fw-bold">@Model.PublishedBooks <span class="fs-6 fw-normal text-muted">/ @Model.DraftBooks ẩn</span></div>
+                <div class="small text-muted mt-1">@Model.TotalSkus phiên bản SKU · <a asp-controller="Products" asp-action="Index">Quản lý sách</a></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="card @(Model.AwaitingConfirmationOrders > 0 ? "border-warning" : "") h-100">
+            <div class="card-body">
+                <div class="small text-muted">Đơn chờ xác nhận</div>
+                <div class="fs-4 fw-bold @(Model.AwaitingConfirmationOrders > 0 ? "text-warning-emphasis" : "")">@Model.AwaitingConfirmationOrders</div>
+                <div class="small text-muted mt-1">@Model.ShippingOrders đang giao · @Model.CompletedOrders hoàn tất · <a asp-controller="Orders" asp-action="Index">Xem đơn</a></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="card border-success h-100">
+            <div class="card-body">
+                <div class="small text-muted">Số dư ví khả dụng</div>
+                <div class="fs-4 fw-bold text-success">@OrderFormat.Vnd(Model.AvailableBalance)</div>
+                <div class="small text-muted mt-1">Tổng thu nhập: @OrderFormat.Vnd(Model.TotalEarned) · <a asp-controller="Finance" asp-action="Index">Rút tiền</a></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="card h-100">
+            <div class="card-body">
+                <div class="small text-muted">Đánh giá &amp; Đổi trả</div>
+                <div class="fs-4 fw-bold">
+                    @(Model.AverageRating is double avg ? $"{avg:0.0} ★" : "Chưa có")
+                    <span class="fs-6 fw-normal text-muted">(@Model.ReviewCount)</span>
+                </div>
+                <div class="small text-muted mt-1">
+                    @Model.PendingReturns đổi trả chờ xử lý · <a asp-controller="Returns" asp-action="Index">Đổi trả</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <strong>Cảnh báo tồn kho thấp (≤ @SellerCatalogService.LowStockThreshold)</strong>
+                <a class="small" asp-controller="Products" asp-action="Index" asp-route-lowStockOnly="true">Xem tất cả (@Model.LowStockSkuCount)</a>
+            </div>
+            <div class="card-body p-0">
+                @if (Model.LowStockAlerts.Count == 0)
+                {
+                    <p class="text-muted p-3 mb-0">Tất cả phiên bản sách giấy đều đủ hàng.</p>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th class="ps-3">Sách / Phiên bản</th>
+                                    <th class="text-center">Còn</th>
+                                    <th class="pe-3 text-end">Nhập kho nhanh</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var item in Model.LowStockAlerts)
+                                {
+                                    <tr>
+                                        <td class="ps-3">
+                                            <a class="fw-semibold text-decoration-none" asp-controller="Products" asp-action="Edit" asp-route-id="@item.ProductId">@item.ProductTitle</a>
+                                            <div class="small text-muted">@item.SkuName · @OrderFormat.Vnd(item.Price)</div>
+                                        </td>
+                                        <td class="text-center">
+                                            <span class="badge @(item.Stock == 0 ? "text-bg-danger" : "text-bg-warning")">@item.Stock</span>
+                                        </td>
+                                        <td class="pe-3 text-end">
+                                            <form method="post" asp-controller="Products" asp-action="QuickStock" class="d-inline-flex gap-1 align-items-center">
+                                                <input type="hidden" name="skuId" value="@item.SkuId" />
+                                                <input type="hidden" name="returnUrl" value="@Url.Action("Index", "Home")" />
+                                                <input type="number" name="stock" value="@(item.Stock + 10)" min="0" max="100000" class="form-control form-control-sm" style="width:76px" aria-label="Tồn kho mới cho @item.ProductTitle" />
+                                                <button type="submit" class="btn btn-sm btn-outline-primary">Lưu</button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <strong>Đơn hàng cần xử lý</strong>
+                <a class="small" asp-controller="Orders" asp-action="Index">Tất cả đơn hàng</a>
+            </div>
+            <div class="card-body p-0">
+                @if (Model.PendingOrders.Count == 0)
+                {
+                    <p class="text-muted p-3 mb-0">Hiện không có đơn chờ xác nhận hay đang giao.</p>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th class="ps-3">Mã đơn</th>
+                                    <th>Người nhận</th>
+                                    <th class="text-end">Tổng tiền</th>
+                                    <th>Trạng thái</th>
+                                    <th class="pe-3 text-end"></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var o in Model.PendingOrders)
+                                {
+                                    <tr>
+                                        <td class="ps-3 fw-semibold">@o.Code</td>
+                                        <td>@o.RecipientName</td>
+                                        <td class="text-end">@OrderFormat.Vnd(o.Total)</td>
+                                        <td><span class="badge @OrderStateMachine.BadgeClass(o.Status)">@OrderStateMachine.Label(o.Status)</span></td>
+                                        <td class="pe-3 text-end">
+                                            <a class="btn btn-sm btn-outline-primary" asp-controller="Orders" asp-action="Details" asp-route-id="@o.Id">Xử lý</a>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <strong>Đánh giá gần nhất từ khách hàng</strong>
+                <a class="small" asp-controller="Reviews" asp-action="Index">Xem tất cả (@Model.ReviewCount)</a>
+            </div>
+            <div class="card-body">
+                @if (Model.RecentReviews.Count == 0)
+                {
+                    <p class="text-muted mb-0">Chưa có đánh giá nào cho các đầu sách của shop.</p>
+                }
+                else
+                {
+                    <div class="row g-3">
+                        @foreach (var r in Model.RecentReviews)
+                        {
+                            <div class="col-md-6">
+                                <div class="border rounded p-3 h-100">
+                                    <div class="d-flex justify-content-between align-items-center mb-1">
+                                        <a class="fw-semibold text-decoration-none" asp-controller="Products" asp-action="Edit" asp-route-id="@r.ProductId">@r.ProductTitle</a>
+                                        <span class="text-warning">@RatingDisplay.Stars(r.Rating)</span>
+                                    </div>
+                                    <p class="small mb-1">@(string.IsNullOrWhiteSpace(r.Comment) ? "(Không có nhận xét)" : r.Comment)</p>
+                                    <div class="small text-muted">@r.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>

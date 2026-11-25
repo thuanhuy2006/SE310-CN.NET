@@ -1,0 +1,192 @@
+@model SellerProductsIndexViewModel
+@{
+    ViewData["Title"] = "Quản lý sách & SKU";
+    var f = Model.Filter;
+    var r = Model.Result;
+    var currentUrl = Context.Request.Path + Context.Request.QueryString;
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h1 class="mb-0">Quản lý sách &amp; SKU</h1>
+        <p class="text-muted small mb-0">Thêm sách mới, chỉnh sửa giá bán, cập nhật tồn kho và bật/tắt hiển thị trên gian hàng.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-sm @(f.Published == true ? "btn-success" : "btn-outline-success")" asp-action="Index" asp-route-published="true">
+            Đang bán (@r.PublishedCount)
+        </a>
+        <a class="btn btn-sm @(f.Published == false ? "btn-secondary" : "btn-outline-secondary")" asp-action="Index" asp-route-published="false">
+            Đang ẩn (@r.DraftCount)
+        </a>
+        <a class="btn btn-sm @(f.LowStockOnly ? "btn-warning" : "btn-outline-warning")" asp-action="Index" asp-route-lowStockOnly="true">
+            Sắp hết hàng (@r.LowStockSkuCount)
+        </a>
+        <a class="btn btn-primary btn-sm" asp-action="Create">+ Thêm sách mới</a>
+    </div>
+</div>
+
+@if (TempData["Success"] is string ok) { <div class="alert alert-success" role="status">@ok</div> }
+@if (TempData["Error"] is string err) { <div class="alert alert-danger" role="alert">@err</div> }
+
+<form method="get" asp-action="Index" class="row g-2 align-items-end mb-3" role="search">
+    <div class="col-md-3">
+        <label class="form-label" for="q">Tìm theo tên sách / SKU</label>
+        <input id="q" name="q" value="@f.Q" class="form-control" placeholder="Hỗ trợ tìm không dấu..." />
+    </div>
+    <div class="col-md-3">
+        <label class="form-label" for="categoryId">Thể loại</label>
+        <select id="categoryId" name="categoryId" class="form-select" asp-items="Model.CategoryOptions"></select>
+    </div>
+    <div class="col-md-2">
+        <label class="form-label" for="published">Trạng thái</label>
+        <select id="published" name="published" class="form-select">
+            <option value="">Tất cả</option>
+            <option value="true" selected="@(f.Published == true)">Đang bán</option>
+            <option value="false" selected="@(f.Published == false)">Đang ẩn</option>
+        </select>
+    </div>
+    <div class="col-md-2">
+        <label class="form-label" for="format">Định dạng</label>
+        <select id="format" name="format" class="form-select">
+            <option value="">Tất cả</option>
+            <option value="@BookFormat.Physical" selected="@(f.Format == BookFormat.Physical)">Sách giấy</option>
+            <option value="@BookFormat.Ebook" selected="@(f.Format == BookFormat.Ebook)">Ebook</option>
+        </select>
+    </div>
+    <div class="col-md-2 d-flex gap-1">
+        <button class="btn btn-primary flex-grow-1" type="submit">Lọc</button>
+        <a class="btn btn-outline-secondary" asp-action="Index">Xóa</a>
+    </div>
+</form>
+
+@if (r.Rows.Count == 0)
+{
+    <div class="alert alert-light border d-flex justify-content-between align-items-center">
+        <span>Chưa có đầu sách nào phù hợp với bộ lọc hiện tại.</span>
+        <a class="btn btn-sm btn-primary" asp-action="Create">+ Thêm sách đầu tiên</a>
+    </div>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <caption>@r.TotalCount đầu sách · trang @r.Page/@r.PageCount</caption>
+            <thead>
+                <tr>
+                    <th scope="col">Tên sách &amp; Thể loại</th>
+                    <th scope="col">Các phiên bản SKU (Giá &amp; Tồn kho)</th>
+                    <th scope="col">Trạng thái</th>
+                    <th scope="col" class="text-end">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var book in r.Rows)
+                {
+                    <tr>
+                        <td style="min-width:220px">
+                            <a class="fw-semibold text-decoration-none" asp-action="Edit" asp-route-id="@book.Id">@book.Title</a>
+                            <div class="small text-muted">
+                                @book.CategoryName
+                                @if (book.IsFeatured)
+                                {
+                                    <span class="badge text-bg-info ms-1">Nổi bật</span>
+                                }
+                            </div>
+                        </td>
+                        <td style="min-width:340px">
+                            @if (book.Skus.Count == 0)
+                            {
+                                <span class="text-danger small">Chưa có phiên bản SKU nào</span>
+                            }
+                            else
+                            {
+                                <div class="d-flex flex-column gap-2">
+                                    @foreach (var sku in book.Skus)
+                                    {
+                                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 border rounded px-2 py-1 bg-light">
+                                            <div>
+                                                <span class="badge @(sku.Format == BookFormat.Ebook ? "text-bg-info" : "text-bg-secondary") me-1">
+                                                    @(sku.Format == BookFormat.Ebook ? "Ebook" : "Sách giấy")
+                                                </span>
+                                                <strong class="small">@sku.Name</strong>
+                                                <span class="small text-primary fw-semibold ms-2">@OrderFormat.Vnd(sku.Price)</span>
+                                            </div>
+                                            <div>
+                                                @if (sku.Format == BookFormat.Ebook)
+                                                {
+                                                    <span class="small text-muted">Kho: Không giới hạn</span>
+                                                }
+                                                else
+                                                {
+                                                    <form method="post" asp-action="QuickStock" class="d-inline-flex align-items-center gap-1">
+                                                        <input type="hidden" name="skuId" value="@sku.Id" />
+                                                        <input type="hidden" name="returnUrl" value="@currentUrl" />
+                                                        <span class="small text-muted">Kho:</span>
+                                                        <input type="number" name="stock" value="@(sku.Stock ?? 0)" min="0" max="100000"
+                                                               class="form-control form-control-sm @((sku.Stock ?? 0) <= SellerCatalogService.LowStockThreshold ? "border-warning" : "")"
+                                                               style="width:74px" aria-label="Tồn kho @book.Title - @sku.Name" />
+                                                        <button type="submit" class="btn btn-sm btn-outline-secondary">Lưu</button>
+                                                    </form>
+                                                }
+                                            </div>
+                                        </div>
+                                    }
+                                </div>
+                            }
+                        </td>
+                        <td>
+                            @if (book.IsPublished)
+                            {
+                                <span class="badge text-bg-success">Đang bán</span>
+                            }
+                            else
+                            {
+                                <span class="badge text-bg-secondary">Đang ẩn</span>
+                            }
+                            @if (book.HasLowStock)
+                            {
+                                <div><span class="badge text-bg-warning mt-1">Sắp hết kho</span></div>
+                            }
+                        </td>
+                        <td class="text-end text-nowrap">
+                            <div class="d-inline-flex gap-1">
+                                <a class="btn btn-sm btn-outline-primary" asp-action="Edit" asp-route-id="@book.Id">Sửa / SKU</a>
+                                <form method="post" asp-action="TogglePublish" class="d-inline">
+                                    <input type="hidden" name="id" value="@book.Id" />
+                                    <input type="hidden" name="returnUrl" value="@currentUrl" />
+                                    <button type="submit" class="btn btn-sm @(book.IsPublished ? "btn-outline-warning" : "btn-outline-success")">
+                                        @(book.IsPublished ? "Ẩn bán" : "Đăng bán")
+                                    </button>
+                                </form>
+                                @if (book.CanHardDelete)
+                                {
+                                    <form method="post" asp-action="Delete" class="d-inline" onsubmit="return confirm('Xóa hẳn sách này cùng các phiên bản SKU?');">
+                                        <input type="hidden" name="id" value="@book.Id" />
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">Xóa</button>
+                                    </form>
+                                }
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    @if (r.PageCount > 1)
+    {
+        <nav aria-label="Phân trang sách">
+            <ul class="pagination pagination-sm">
+                @for (var p = 1; p <= r.PageCount; p++)
+                {
+                    <li class="page-item @(p == r.Page ? "active" : "")">
+                        <a class="page-link" asp-action="Index"
+                           asp-route-q="@f.Q" asp-route-categoryId="@f.CategoryId"
+                           asp-route-published="@f.Published" asp-route-format="@f.Format"
+                           asp-route-lowStockOnly="@f.LowStockOnly" asp-route-page="@p">@p</a>
+                    </li>
+                }
+            </ul>
+        </nav>
+    }
+}

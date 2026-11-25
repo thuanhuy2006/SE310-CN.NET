@@ -1,0 +1,102 @@
+@model SellerShopProfileViewModel
+@{
+    ViewData["Title"] = "Hồ sơ shop";
+    var shop = Model.Shop;
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="mb-0">Hồ sơ shop</h1>
+    <a class="btn btn-outline-secondary btn-sm" asp-area="Buyer" asp-controller="Shop" asp-action="Index" asp-route-sellerId="@Model.SellerId">Xem gian hàng công khai</a>
+</div>
+
+@if (TempData["Success"] is string ok) { <div class="alert alert-success" role="status">@ok</div> }
+@if (TempData["Error"] is string err) { <div class="alert alert-danger" role="alert">@err</div> }
+
+@if (shop is null)
+{
+    <div class="alert alert-info">
+        Bạn chưa có hồ sơ shop chi tiết. <a asp-area="Buyer" asp-controller="ShopRegistration" asp-action="Index">Hoàn tất đăng ký hồ sơ shop</a>.
+    </div>
+}
+else
+{
+    <div class="row g-4">
+        <div class="col-lg-5">
+            <div class="card h-100">
+                <div class="card-header fw-semibold">Trạng thái &amp; Pháp lý</div>
+                <div class="card-body">
+                    <dl class="row mb-0">
+                        <dt class="col-sm-5">Trạng thái</dt>
+                        <dd class="col-sm-7"><span class="badge @ShopText.Badge(shop.Status)">@ShopText.Status(shop.Status)</span></dd>
+
+                        <dt class="col-sm-5">Loại hình</dt>
+                        <dd class="col-sm-7">@ShopText.Business(shop.BusinessType)</dd>
+
+                        <dt class="col-sm-5">Mã số thuế</dt>
+                        <dd class="col-sm-7">@shop.TaxCode</dd>
+
+                        <dt class="col-sm-5">Ngày nộp</dt>
+                        <dd class="col-sm-7">@shop.SubmittedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</dd>
+
+                        @if (shop.ReviewedAt is DateTime reviewed)
+                        {
+                            <dt class="col-sm-5">Ngày duyệt</dt>
+                            <dd class="col-sm-7">@reviewed.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</dd>
+                        }
+                    </dl>
+                    @if (!string.IsNullOrWhiteSpace(shop.ReviewNote))
+                    {
+                        <div class="alert alert-warning mt-3 mb-0 small">
+                            <strong>Ghi chú từ Admin:</strong> @shop.ReviewNote
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-7">
+            <div class="card h-100">
+                <div class="card-header fw-semibold">Cập nhật tên shop &amp; tài khoản nhận chi trả</div>
+                <div class="card-body">
+                    @if (shop.Status == ShopStatus.Approved)
+                    {
+                        <form method="post" asp-action="Index">
+                            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert" style="@(ViewData.ModelState.IsValid ? "display:none" : "")"></div>
+
+                            <div class="mb-3">
+                                <label asp-for="Form.Name" class="form-label"></label>
+                                <input asp-for="Form.Name" class="form-control" maxlength="150" />
+                                <span asp-validation-for="Form.Name" class="text-danger small"></span>
+                            </div>
+                            <div class="row g-3 mb-3">
+                                <div class="col-md-4">
+                                    <label asp-for="Form.BankName" class="form-label"></label>
+                                    <input asp-for="Form.BankName" class="form-control" />
+                                    <span asp-validation-for="Form.BankName" class="text-danger small"></span>
+                                </div>
+                                <div class="col-md-4">
+                                    <label asp-for="Form.BankAccountNumber" class="form-label"></label>
+                                    <input asp-for="Form.BankAccountNumber" class="form-control" inputmode="numeric" />
+                                    <span asp-validation-for="Form.BankAccountNumber" class="text-danger small"></span>
+                                </div>
+                                <div class="col-md-4">
+                                    <label asp-for="Form.BankAccountHolder" class="form-label"></label>
+                                    <input asp-for="Form.BankAccountHolder" class="form-control" />
+                                    <span asp-validation-for="Form.BankAccountHolder" class="text-danger small"></span>
+                                </div>
+                            </div>
+                            <button type="submit" class="btn btn-primary">Lưu thay đổi</button>
+                        </form>
+                    }
+                    else
+                    {
+                        <p class="text-muted">Hồ sơ của bạn hiện chưa ở trạng thái <strong>Đã duyệt</strong>.</p>
+                        <a class="btn btn-outline-primary" asp-area="Buyer" asp-controller="ShopRegistration" asp-action="Index">Mở trang đăng ký / bổ sung hồ sơ</a>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }
