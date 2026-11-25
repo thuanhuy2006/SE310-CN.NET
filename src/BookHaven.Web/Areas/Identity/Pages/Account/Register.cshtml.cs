@@ -30,6 +30,11 @@ public class RegisterModel : PageModel
 
     public class InputModel
     {
+        [Required(ErrorMessage = "Vui lòng nhập họ tên.")]
+        [StringLength(100, ErrorMessage = "Họ tên tối đa {1} ký tự.")]
+        [Display(Name = "Họ tên")]
+        public string FullName { get; set; }
+
         [Required(ErrorMessage = "Vui lòng nhập email.")]
         [EmailAddress(ErrorMessage = "Email không hợp lệ.")]
         [Display(Name = "Email")]
@@ -64,7 +69,7 @@ public class RegisterModel : PageModel
 
         if (!ModelState.IsValid) return Page();
 
-        var user = new ApplicationUser { UserName = Input.Email, Email = Input.Email };
+        var user = new ApplicationUser { UserName = Input.Email, Email = Input.Email, FullName = Input.FullName.Trim() };
         var result = await _userManager.CreateAsync(user, Input.Password);
         if (result.Succeeded)
         {

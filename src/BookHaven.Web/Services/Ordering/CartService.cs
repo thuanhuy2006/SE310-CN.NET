@@ -4,6 +4,7 @@ using BookHaven.Web.Models.Catalog;
 using BookHaven.Web.Models.Ordering;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using BookHaven.Web.Models.Accounts;
 
 namespace BookHaven.Web.Services.Ordering;
 
@@ -43,9 +44,19 @@ public class CartService(ApplicationDbContext db, TimeProvider clock)
             .OrderBy(x => x.Id)
             .Select(x => new
             {
-                x.Id, x.SkuId, x.Quantity, x.IsSelected, x.Sku.Product.Title, SkuName = x.Sku.Name, x.Sku.Format, x.Sku.Price, x.Sku.Stock,
-                x.Sku.Product.IsPublished, x.Sku.Product.SellerId,
-                SellerName = db.Users.Where(u => u.Id == x.Sku.Product.SellerId).Select(u => u.UserName).FirstOrDefault()
+                x.Id,
+                x.SkuId,
+                x.Quantity,
+                x.IsSelected,
+                x.Sku.Product.Title,
+                SkuName = x.Sku.Name,
+                x.Sku.Format,
+                x.Sku.Price,
+                x.Sku.Stock,
+                x.Sku.Product.IsPublished,
+                x.Sku.Product.SellerId,
+                SellerName = db.Shops.Where(s => s.OwnerId == x.Sku.Product.SellerId && s.Status == ShopStatus.Approved).Select(s => s.Name).FirstOrDefault()
+                    ?? db.Users.Where(u => u.Id == x.Sku.Product.SellerId).Select(u => u.UserName).FirstOrDefault()
             })
             .ToListAsync(ct);
         var shops = rows.GroupBy(x => x.SellerId)

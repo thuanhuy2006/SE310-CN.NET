@@ -1,0 +1,63 @@
+@model BookHaven.Web.Models.Accounts.Shop
+@using BookHaven.Web.Models.Accounts
+@{ ViewData["Title"] = "Hồ sơ " + Model.Name; }
+<a asp-action="Index" class="btn btn-link px-0">← Danh sách hồ sơ</a>
+<h1>@Model.Name <span class="badge @ShopText.Badge(Model.Status) align-middle fs-6">@ShopText.Status(Model.Status)</span></h1>
+@if (TempData["Success"] is string ok) { <div class="alert alert-success" role="status">@ok</div> }
+@if (TempData["Error"] is string err) { <div class="alert alert-danger" role="alert">@err</div> }
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <dl class="row">
+            <dt class="col-5">Chủ shop</dt><dd class="col-7">@Model.Owner.FullName (@Model.Owner.Email)</dd>
+            <dt class="col-5">Loại hình</dt><dd class="col-7">@ShopText.Business(Model.BusinessType)</dd>
+            <dt class="col-5">Mã số thuế</dt><dd class="col-7">@Model.TaxCode</dd>
+            <dt class="col-5">Ngân hàng</dt><dd class="col-7">@Model.BankName</dd>
+            <dt class="col-5">Số tài khoản</dt><dd class="col-7">@Model.BankAccountNumber</dd>
+            <dt class="col-5">Chủ tài khoản</dt><dd class="col-7">@Model.BankAccountHolder</dd>
+            <dt class="col-5">Nộp lúc</dt><dd class="col-7">@Model.SubmittedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</dd>
+            <dt class="col-5">Đồng ý điều khoản</dt><dd class="col-7">@Model.TermsAcceptedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</dd>
+            @if (!string.IsNullOrEmpty(Model.ReviewNote))
+            {
+                <dt class="col-5">Lý do lần trước</dt><dd class="col-7">@Model.ReviewNote</dd>
+            }
+        </dl>
+    </div>
+    <div class="col-lg-6">
+        <h2 class="h6">Ảnh giấy tờ</h2>
+        @if (!string.IsNullOrEmpty(Model.DocumentPath))
+        {
+            <a href="@Url.Action("Document", new { id = Model.Id })" target="_blank">
+                <img src="@Url.Action("Document", new { id = Model.Id })" class="img-fluid border rounded" alt="Ảnh giấy tờ của shop @Model.Name" />
+            </a>
+        }
+        else
+        {
+            <p class="text-muted">Không có ảnh (dữ liệu mẫu).</p>
+        }
+    </div>
+</div>
+
+@if (Model.Status == ShopStatus.Pending)
+{
+    <hr />
+    <div class="row g-3">
+        <div class="col-md-4">
+            <form asp-action="Approve" asp-route-id="@Model.Id" method="post">
+                <button type="submit" class="btn btn-success w-100">Duyệt hồ sơ</button>
+            </form>
+        </div>
+        <div class="col-md-4">
+            <form asp-action="RequestMoreInfo" asp-route-id="@Model.Id" method="post">
+                <textarea name="note" class="form-control mb-2" rows="3" maxlength="500" required placeholder="Cần bổ sung gì? (ví dụ: ảnh CCCD bị mờ)"></textarea>
+                <button type="submit" class="btn btn-outline-primary w-100">Yêu cầu bổ sung</button>
+            </form>
+        </div>
+        <div class="col-md-4">
+            <form asp-action="Reject" asp-route-id="@Model.Id" method="post">
+                <textarea name="note" class="form-control mb-2" rows="3" maxlength="500" required placeholder="Lý do từ chối"></textarea>
+                <button type="submit" class="btn btn-outline-danger w-100">Từ chối</button>
+            </form>
+        </div>
+    </div>
+}

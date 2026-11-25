@@ -122,3 +122,7 @@ BUY-02, BUY-03, BUY-04, BUY-06, BUY-12, ADM-09 (Must) và ADM-11 (Should) trên 
   (`NormalizedTitle`, `IsFeatured`, `FeaturedSortOrder`, `CreatedAt` — Thắng mang sang
   `Product` thật khi SEL-02 merge); `Services/Storefront/SellerDisplay.cs` dùng email làm
   tên shop tạm thời (Hiệp thay bằng `Shop.Name` khi SEL-01 merge).
+
+## Tài khoản test (Hiệp)
+
+Chạy ở Development + SQLite, app tự tạo tài khoản test cho từng role (Admin, Buyer, Seller, seller đang chờ duyệt), dùng chung mật khẩu Admin nhập lúc khởi động. Danh sách và mục đích từng tài khoản: [docs/test-accounts.md](docs/test-accounts.md). **Không xóa hoặc đổi email các tài khoản này** trong `Data/AccountsDemoSeed.cs` — cả nhóm dùng chung để kiểm thử.
