@@ -1,11 +1,42 @@
-@{ ViewData["Title"] = "Tài khoản của tôi"; }
+@{
+    ViewData["Title"] = "Tài khoản của tôi";
+    var isSeller = User.IsInRole(Roles.Seller);
+}
 <h1>Tài khoản của tôi</h1>
-<div class="list-group" style="max-width: 480px">
-    <span class="list-group-item text-muted">Sổ địa chỉ (BUY-09, sắp có)</span>
-    <a class="list-group-item list-group-item-action" asp-area="Buyer" asp-controller="ShopRegistration" asp-action="Index">@(User.IsInRole(Roles.Seller) ? "Hồ sơ shop của tôi" : "Mở shop trên BookHaven")</a>
-    <a class="list-group-item list-group-item-action" asp-area="Buyer" asp-controller="Orders" asp-action="Index">Đơn hàng của tôi</a>
-    <a class="list-group-item list-group-item-action" asp-area="Buyer" asp-controller="Returns" asp-action="Index">Đổi trả &amp; khiếu nại</a>
-    <a class="list-group-item list-group-item-action" asp-area="Buyer" asp-controller="Cart" asp-action="Index">Giỏ hàng</a>
-    <a class="list-group-item list-group-item-action" asp-area="Buyer" asp-controller="Reviews" asp-action="Index">Đánh giá của tôi</a>
+<p class="text-muted">Đang đăng nhập bằng <strong>@User.Identity?.Name</strong>.</p>
+
+<div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 g-3">
+    <div class="col"><div class="card h-100"><div class="card-body">
+        <h2 class="h5"><a class="stretched-link" asp-area="Buyer" asp-controller="Orders" asp-action="Index">Đơn hàng của tôi</a></h2>
+        <p class="small text-muted mb-0">Theo dõi trạng thái đơn, thanh toán và vận chuyển.</p>
+    </div></div></div>
+    <div class="col"><div class="card h-100"><div class="card-body">
+        <h2 class="h5"><a class="stretched-link" asp-area="Buyer" asp-controller="Cart" asp-action="Index">Giỏ hàng</a></h2>
+        <p class="small text-muted mb-0">Sách giấy và ebook bạn đang chọn mua.</p>
+    </div></div></div>
+    <div class="col"><div class="card h-100"><div class="card-body">
+        <h2 class="h5"><a class="stretched-link" asp-area="Buyer" asp-controller="Returns" asp-action="Index">Đổi trả &amp; khiếu nại</a></h2>
+        <p class="small text-muted mb-0">Gửi và theo dõi yêu cầu đổi trả sách giấy, khiếu nại ebook.</p>
+    </div></div></div>
+    <div class="col"><div class="card h-100"><div class="card-body">
+        <h2 class="h5"><a class="stretched-link" asp-area="Buyer" asp-controller="Reviews" asp-action="Index">Đánh giá của tôi</a></h2>
+        <p class="small text-muted mb-0">Các đánh giá bạn đã viết cho sách đã mua.</p>
+    </div></div></div>
+    <div class="col"><div class="card h-100"><div class="card-body">
+        <h2 class="h5 text-muted">Sổ địa chỉ <span class="badge text-bg-secondary align-middle">Sắp có</span></h2>
+        <p class="small text-muted mb-0">Lưu nhiều địa chỉ nhận hàng và chọn địa chỉ mặc định.</p>
+    </div></div></div>
+    <div class="col"><div class="card h-100"><div class="card-body">
+        @if (isSeller)
+        {
+            <h2 class="h5"><a class="stretched-link" asp-area="Seller" asp-controller="Home" asp-action="Index">Seller Center</a></h2>
+            <p class="small text-muted mb-0">Quản lý shop, đơn hàng, ví và đổi trả.</p>
+        }
+        else
+        {
+            <h2 class="h5"><a class="stretched-link" asp-area="Buyer" asp-controller="ShopRegistration" asp-action="Index">Mở shop trên BookHaven</a></h2>
+            <p class="small text-muted mb-0">Nộp hồ sơ người bán và theo dõi kết quả duyệt.</p>
+        }
+    </div></div></div>
     @* Thắng: Tủ sách ebook *@
 </div>

@@ -3,36 +3,61 @@
 @{
     ViewData["Title"] = "Duyệt seller";
     var current = ViewBag.Status as ShopStatus?;
+    string Tab(ShopStatus? s) => current == s ? "btn-primary" : "btn-outline-primary";
 }
-<h1>Duyệt seller</h1>
-<ul class="nav nav-tabs mb-3">
-    @foreach (var s in new[] { ShopStatus.Pending, ShopStatus.NeedsMoreInfo, ShopStatus.Approved, ShopStatus.Rejected })
-    {
-        <li class="nav-item"><a class="nav-link @(current == s ? "active" : "")" asp-action="Index" asp-route-status="@s">@ShopText.Status(s)</a></li>
-    }
-    <li class="nav-item"><a class="nav-link @(current is null ? "active" : "")" asp-action="Index" asp-route-all="true">Tất cả</a></li>
-</ul>
 
-@if (Model.Count == 0)
-{
-    <p class="text-muted">Không có hồ sơ nào.</p>
-}
-else
-{
-    <div class="table-responsive"><table class="table align-middle">
-        <thead><tr><th>Tên shop</th><th>Chủ shop</th><th>Loại hình</th><th>Nộp lúc</th><th>Trạng thái</th><th></th></tr></thead>
-        <tbody>
-        @foreach (var shop in Model)
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h1 class="h3 mb-1">Duyệt hồ sơ seller</h1>
+        <p class="text-muted mb-0">Hồ sơ mở shop do người dùng gửi. Admin duyệt, yêu cầu bổ sung hoặc từ chối kèm lý do.</p>
+    </div>
+    <div class="btn-group btn-group-sm" role="group" aria-label="Lọc theo trạng thái">
+        @foreach (var s in new[] { ShopStatus.Pending, ShopStatus.NeedsMoreInfo, ShopStatus.Approved, ShopStatus.Rejected })
         {
-            <tr>
-                <td>@shop.Name</td>
-                <td>@shop.Owner.Email</td>
-                <td>@ShopText.Business(shop.BusinessType)</td>
-                <td>@shop.SubmittedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
-                <td><span class="badge @ShopText.Badge(shop.Status)">@ShopText.Status(shop.Status)</span></td>
-                <td><a class="btn btn-sm btn-outline-primary" asp-action="Details" asp-route-id="@shop.Id">Xem</a></td>
-            </tr>
+            <a class="btn @Tab(s)" aria-current="@(current == s ? "page" : null)" asp-action="Index" asp-route-status="@s">@ShopText.Status(s)</a>
         }
-        </tbody>
-    </table></div>
-}
+        <a class="btn @Tab(null)" aria-current="@(current is null ? "page" : null)" asp-action="Index" asp-route-all="true">Tất cả</a>
+    </div>
+</div>
+
+<div class="card">
+    @if (Model.Count == 0)
+    {
+        <div class="card-body text-muted">Không có hồ sơ nào trong bộ lọc này.</div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table mb-0 align-middle">
+                <thead>
+                    <tr>
+                        <th>Tên shop</th>
+                        <th>Chủ shop</th>
+                        <th>Loại hình</th>
+                        <th>Nộp lúc</th>
+                        <th>Trạng thái</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                @foreach (var shop in Model)
+                {
+                    <tr>
+                        <td class="fw-semibold">@shop.Name</td>
+                        <td>@shop.Owner.Email</td>
+                        <td>@ShopText.Business(shop.BusinessType)</td>
+                        <td>@shop.SubmittedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                        <td><span class="badge @ShopText.Badge(shop.Status)">@ShopText.Status(shop.Status)</span></td>
+                        <td class="text-end">
+                            <a class="btn btn-sm @(shop.Status == ShopStatus.Pending ? "btn-primary" : "btn-outline-primary")"
+                               asp-action="Details" asp-route-id="@shop.Id">
+                                @(shop.Status == ShopStatus.Pending ? "Xét duyệt" : "Xem")
+                            </a>
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

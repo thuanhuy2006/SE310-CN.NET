@@ -1,6 +1,18 @@
 @page
-@{ ViewData["Title"] = "Không có quyền truy cập"; }
+@{
+    Layout = "_LoginLayout";
+    ViewData["Title"] = "Không có quyền truy cập";
+}
 
-<h1 class="h3 text-danger">Bạn không có quyền truy cập trang này</h1>
-<p>Trang này chỉ dành cho tài khoản có vai trò phù hợp (Người mua, Người bán hoặc Quản trị).</p>
-<a class="btn btn-outline-primary" asp-area="" asp-controller="Home" asp-action="Index">Về trang chủ</a>
+<main class="login-panel" aria-labelledby="denied-title">
+    <p class="login-brand"><span class="login-mark" aria-hidden="true"></span> Foliom <small>BOOKHAVEN</small></p>
+    <h1 id="denied-title">Không có quyền truy cập</h1>
+    <p class="login-intro">Trang này chỉ dành cho tài khoản có vai trò phù hợp (Người mua, Người bán hoặc Quản trị).</p>
+    @if (User.Identity?.IsAuthenticated == true)
+    {
+        <p class="login-intro">Bạn đang đăng nhập bằng <strong>@User.Identity.Name</strong>.</p>
+    }
+
+    <p class="login-links">Cần dùng tài khoản khác? <a asp-page="./Logout">Đăng xuất</a> rồi đăng nhập lại.</p>
+    <a class="login-back" href="/shop/">← Quay lại cửa hàng</a>
+</main>
