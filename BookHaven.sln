@@ -17,6 +17,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BookHaven.Finance.Checks", 
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BookHaven.Storefront.Checks", "tests\BookHaven.Storefront.Checks\BookHaven.Storefront.Checks.csproj", "{F453F1CE-593C-45DE-BEAE-BB93B985E25A}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BookHaven.Accounts.Checks", "tests\BookHaven.Accounts.Checks\BookHaven.Accounts.Checks.csproj", "{B61537B5-113A-49EC-B9AE-759BA5AB0471}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -87,6 +89,18 @@ Global
 		{F453F1CE-593C-45DE-BEAE-BB93B985E25A}.Release|x64.Build.0 = Release|Any CPU
 		{F453F1CE-593C-45DE-BEAE-BB93B985E25A}.Release|x86.ActiveCfg = Release|Any CPU
 		{F453F1CE-593C-45DE-BEAE-BB93B985E25A}.Release|x86.Build.0 = Release|Any CPU
+		{B61537B5-113A-49EC-B9AE-759BA5AB0471}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B61537B5-113A-49EC-B9AE-759BA5AB0471}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B61537B5-113A-49EC-B9AE-759BA5AB0471}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{B61537B5-113A-49EC-B9AE-759BA5AB0471}.Debug|x64.Build.0 = Debug|Any CPU
+		{B61537B5-113A-49EC-B9AE-759BA5AB0471}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{B61537B5-113A-49EC-B9AE-759BA5AB0471}.Debug|x86.Build.0 = Debug|Any CPU
+		{B61537B5-113A-49EC-B9AE-759BA5AB0471}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B61537B5-113A-49EC-B9AE-759BA5AB0471}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B61537B5-113A-49EC-B9AE-759BA5AB0471}.Release|x64.ActiveCfg = Release|Any CPU
+		{B61537B5-113A-49EC-B9AE-759BA5AB0471}.Release|x64.Build.0 = Release|Any CPU
+		{B61537B5-113A-49EC-B9AE-759BA5AB0471}.Release|x86.ActiveCfg = Release|Any CPU
+		{B61537B5-113A-49EC-B9AE-759BA5AB0471}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -97,5 +111,6 @@ Global
 		{9368F2AB-D9F5-4480-A633-C0F9F17A0847} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{26576CE3-83E6-4674-8D79-FBACB5B50E00} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{F453F1CE-593C-45DE-BEAE-BB93B985E25A} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
+		{B61537B5-113A-49EC-B9AE-759BA5AB0471} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 	EndGlobalSection
 EndGlobal
