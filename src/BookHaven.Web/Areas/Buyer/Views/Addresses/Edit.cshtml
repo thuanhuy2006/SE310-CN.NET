@@ -1,0 +1,89 @@
+@model AddressEditViewModel
+@{
+    var isNew = Model.Id is null;
+    string? fc = Model.FromCheckout ? "true" : null;
+    ViewData["Title"] = isNew ? "Thêm địa chỉ" : "Sửa địa chỉ";
+}
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a asp-action="Index" asp-route-fromCheckout="@fc">Sổ địa chỉ</a></li>
+        <li class="breadcrumb-item active" aria-current="page">@ViewData["Title"]</li>
+    </ol>
+</nav>
+<h1>@ViewData["Title"]</h1>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <form method="post" asp-action="@(isNew ? "Create" : "Edit")" asp-route-id="@Model.Id">
+            <input type="hidden" name="fromCheckout" value="@Model.FromCheckout.ToString()" />
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert" style="@(ViewData.ModelState.IsValid ? "display:none" : "")"></div>
+
+            <fieldset class="card mb-3"><div class="card-body">
+                <legend class="h5">Người nhận</legend>
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label asp-for="Form.RecipientName" class="form-label"></label>
+                        <input asp-for="Form.RecipientName" class="form-control" maxlength="100" autocomplete="name" />
+                        <span asp-validation-for="Form.RecipientName" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="Form.Phone" class="form-label"></label>
+                        <input asp-for="Form.Phone" class="form-control" inputmode="tel" autocomplete="tel" />
+                        <span asp-validation-for="Form.Phone" class="text-danger small"></span>
+                    </div>
+                </div>
+            </div></fieldset>
+
+            <fieldset class="card mb-3"><div class="card-body">
+                <legend class="h5">Địa chỉ</legend>
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label asp-for="Form.Province" class="form-label"></label>
+                        <input asp-for="Form.Province" class="form-control" maxlength="60" autocomplete="address-level1" placeholder="Ví dụ: TP. Hồ Chí Minh" />
+                        <span asp-validation-for="Form.Province" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="Form.Ward" class="form-label"></label>
+                        <input asp-for="Form.Ward" class="form-control" maxlength="60" autocomplete="address-level2" placeholder="Ví dụ: Phường Bến Thành" />
+                        <span asp-validation-for="Form.Ward" class="text-danger small"></span>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label asp-for="Form.Street" class="form-label"></label>
+                    <input asp-for="Form.Street" class="form-control" maxlength="150" autocomplete="street-address" placeholder="Ví dụ: 12 Lê Lợi" />
+                    <span asp-validation-for="Form.Street" class="text-danger small"></span>
+                </div>
+                @if (Model.IsCurrentDefault)
+                {
+                    <p class="small text-muted mb-0">Đây là địa chỉ mặc định. Muốn đổi, hãy đặt một địa chỉ khác làm mặc định.</p>
+                    <input type="hidden" name="Form.IsDefault" value="true" />
+                }
+                else
+                {
+                    <div class="form-check mb-0">
+                        <input class="form-check-input" asp-for="Form.IsDefault" />
+                        <label class="form-check-label" asp-for="Form.IsDefault"></label>
+                    </div>
+                }
+            </div></fieldset>
+
+            <div class="d-flex flex-wrap gap-2">
+                <button type="submit" class="btn btn-primary">@(Model.FromCheckout ? "Lưu và giao đến địa chỉ này" : "Lưu địa chỉ")</button>
+                <a class="btn btn-link" asp-action="Index" asp-route-fromCheckout="@fc">Hủy</a>
+            </div>
+        </form>
+    </div>
+
+    <aside class="col-lg-5">
+        <div class="card"><div class="card-body">
+            <h2 class="h5">Lưu ý khi nhập địa chỉ</h2>
+            <ul class="small mb-0">
+                <li>Từ 01/7/2025 địa giới hành chính còn 2 cấp: chỉ cần <strong>Tỉnh/Thành phố</strong> và <strong>Phường/Xã/Đặc khu</strong>, không ghi Quận/Huyện.</li>
+                <li>Địa chỉ đầu tiên bạn lưu tự động là địa chỉ mặc định.</li>
+                <li>Địa chỉ mặc định được điền sẵn ở trang thanh toán; bạn vẫn sửa được trước khi đặt hàng.</li>
+            </ul>
+        </div></div>
+    </aside>
+</div>
+
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

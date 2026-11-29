@@ -10,7 +10,8 @@ public static class AccountsModuleExtensions
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<ShopDocumentStore>();      // SEL-01
         services.AddScoped<ShopProfileService>();        // SEL-01 + ADM-01
-        // Bước 4: sổ địa chỉ · Bước 5: thông báo
+        services.AddScoped<IAddressService, AddressService>();   // BUY-09
+        // Bước 5: thông báo
         return services;
     }
-}
+}

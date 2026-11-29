@@ -9,6 +9,7 @@ namespace BookHaven.Web.Data;
 /// Dữ liệu tài khoản demo (Hiệp) — CHỈ chạy ở Development + SQLite (xem Program.cs).
 /// 1. Tạo shop đã duyệt cho 2 seller demo mà OrderingDemoSeed (Quý) tạo sẵn và đặt mật khẩu cho họ.
 /// 2. Tạo các tài khoản test theo role, dùng chung mật khẩu Admin nhập lúc khởi động (BootstrapAdmin:Password).
+/// 3. BUY-09: 1 địa chỉ mặc định mẫu cho buyer@ và buyer.test@ để thử điền sẵn ở trang thanh toán.
 ///
 /// ⚠ Cả nhóm dùng các tài khoản này để kiểm thử (danh sách: docs/test-accounts.md).
 ///   Đừng xóa hoặc đổi email ở đây; muốn thêm tài khoản thì thêm dòng mới và cập nhật docs/test-accounts.md.
@@ -55,6 +56,13 @@ public static class AccountsDemoSeed
             await EnsureShopAsync(db, pending.Id, "Shop Chờ Duyệt Test", ShopStatus.Pending, now);
         }
 
+        // 3. BUY-09: địa chỉ mặc định mẫu cho 2 tài khoản người mua
+        foreach (var email in new[] { OrderingDemoSeed.BuyerEmail, TestBuyerEmail })
+        {
+            var buyer = await users.FindByEmailAsync(email);
+            if (buyer is not null) await EnsureAddressAsync(db, buyer.Id, string.IsNullOrWhiteSpace(buyer.FullName) ? "Người mua Demo" : buyer.FullName, now);
+        }
+
         await db.SaveChangesAsync();
     }
 
@@ -81,6 +89,17 @@ public static class AccountsDemoSeed
             BankName = "Ngân hàng mẫu", BankAccountNumber = "0000000000", BankAccountHolder = name.ToUpperInvariant(),
             Status = status, TermsAcceptedAt = now, SubmittedAt = now, CreatedAt = now,
             ReviewedAt = status == ShopStatus.Approved ? now : null
+        });
+    }
+
+    private static async Task EnsureAddressAsync(ApplicationDbContext db, string userId, string recipient, DateTime now)
+    {
+        if (await db.Addresses.AnyAsync(a => a.UserId == userId) || db.Addresses.Local.Any(a => a.UserId == userId)) return;
+        db.Addresses.Add(new Address
+        {
+            UserId = userId, RecipientName = recipient, Phone = "0901234567",
+            Province = "TP. Hồ Chí Minh", Ward = "Phường Bến Thành", Street = "12 Lê Lợi",
+            IsDefault = true, CreatedAt = now, UpdatedAt = now
         });
     }
 

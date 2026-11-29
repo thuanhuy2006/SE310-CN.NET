@@ -10,6 +10,7 @@
         <div class="col-lg-7">
             <fieldset class="card mb-3"><div class="card-body">
                 <legend class="h5">Địa chỉ nhận hàng</legend>
+                <p class="small"><a asp-controller="Addresses" asp-action="Index" asp-route-fromCheckout="true">Chọn từ sổ địa chỉ</a></p>@* BUY-09 (Hiệp) *@
                 <div class="mb-3"><label asp-for="Form.RecipientName" class="form-label"></label><input asp-for="Form.RecipientName" class="form-control" maxlength="100" autocomplete="name" /><span asp-validation-for="Form.RecipientName" class="text-danger"></span></div>
                 <div class="mb-3"><label asp-for="Form.Phone" class="form-label"></label><input asp-for="Form.Phone" class="form-control" inputmode="tel" autocomplete="tel" /><span asp-validation-for="Form.Phone" class="text-danger"></span></div>
                 <div class="mb-3"><label asp-for="Form.Address" class="form-label"></label><textarea asp-for="Form.Address" class="form-control" rows="2" maxlength="300" autocomplete="street-address"></textarea><span asp-validation-for="Form.Address" class="text-danger"></span></div>
