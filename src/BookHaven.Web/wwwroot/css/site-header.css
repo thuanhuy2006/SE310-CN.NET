@@ -1,0 +1,189 @@
+/* UI-01 (Hiệp): header dùng chung, style theo thanh menu trên của trang /shop/. */
+.bh-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .75rem 1.25rem;
+    padding-bottom: 1rem;
+    margin-bottom: 1.35rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+.bh-header a { text-decoration: none; }
+
+.bh-brand { display: flex; align-items: center; gap: .6rem; color: #faf8f5; }
+.bh-brand:hover { color: #faf8f5; }
+.bh-brand-mark { width: 1.05rem; height: 1.35rem; border: 1px solid #f4d4a1; border-left-width: .28rem; border-radius: .15rem; }
+.bh-brand-name { display: flex; flex-direction: column; font: 700 1.45rem/1 'Noto Serif', Georgia, serif; }
+.bh-brand-name small { margin-top: .28rem; font: 700 .56rem/1 'Plus Jakarta Sans', system-ui, sans-serif; letter-spacing: .2em; color: #f4d4a1; }
+
+.bh-search { position: relative; flex: 1 1 15rem; max-width: 24rem; margin: 0; }
+.bh-search svg {
+    position: absolute;
+    left: .9rem;
+    top: 50%;
+    width: 1rem;
+    height: 1rem;
+    transform: translateY(-50%);
+    fill: none;
+    stroke: rgba(255, 255, 255, 0.7);
+    stroke-width: 2;
+    pointer-events: none;
+}
+.bh-search input {
+    width: 100%;
+    min-height: 2.75rem;
+    padding: .55rem 1rem .55rem 2.5rem;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.28);
+    color: #fff;
+    font: inherit;
+    font-size: .88rem;
+}
+.bh-search input::placeholder { color: rgba(255, 255, 255, 0.62); }
+.bh-search input:focus { border-color: rgba(255, 255, 255, 0.45); background: rgba(0, 0, 0, 0.4); }
+
+.bh-nav { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; }
+
+.bh-link {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    min-height: 2.75rem;
+    padding: 0 .85rem;
+    border-radius: 999px;
+    color: rgba(250, 245, 235, 0.88);
+    font-size: .9rem;
+    font-weight: 500;
+}
+.bh-link:hover, .bh-link.is-active { color: #fff; background: rgba(255, 255, 255, 0.14); }
+
+.bh-badge {
+    min-width: 1.15rem;
+    height: 1.15rem;
+    padding: 0 .3rem;
+    border-radius: .6rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: #f4d4a1;
+    color: #1b1712;
+    font-size: .7rem;
+    font-weight: 700;
+}
+
+/* Chuông thông báo (bản tối, chỉ có biểu tượng) */
+.bh-icon-btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 50%;
+    color: #faf8f5;
+}
+.bh-icon-btn:hover { color: #fff; background: rgba(255, 255, 255, 0.14); }
+.bh-icon-count {
+    position: absolute;
+    top: .3rem;
+    right: .2rem;
+    min-width: 1.05rem;
+    height: 1.05rem;
+    padding: 0 .22rem;
+    border-radius: .55rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #c62f35;
+    color: #fff;
+    font-size: .62rem;
+    font-weight: 700;
+}
+
+.bh-portal {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0 1rem;
+    border: 1px solid rgba(244, 212, 161, 0.45);
+    border-radius: 999px;
+    background: rgba(244, 212, 161, 0.14);
+    color: #f4d4a1;
+    font-size: .86rem;
+    font-weight: 600;
+}
+.bh-portal:hover { background: #f4d4a1; color: #1b1712; }
+
+.bh-account {
+    display: inline-flex;
+    align-items: center;
+    gap: .5rem;
+    min-height: 2.75rem;
+    padding: 0 .75rem 0 .35rem;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    color: #faf8f5;
+    font: inherit;
+    font-size: .9rem;
+    font-weight: 600;
+}
+.bh-account:hover, .bh-account[aria-expanded="true"] { border-color: #f4d4a1; color: #fff; }
+.bh-avatar {
+    width: 1.95rem;
+    height: 1.95rem;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #f4d4a1;
+    color: #1b1712;
+    font-size: .78rem;
+    font-weight: 700;
+}
+
+.bh-menu {
+    --bs-dropdown-min-width: 17rem;
+    --bs-dropdown-bg: #2b2622;
+    --bs-dropdown-border-color: rgba(255, 255, 255, 0.2);
+    --bs-dropdown-border-radius: 1.1rem;
+    --bs-dropdown-link-color: #faf8f5;
+    --bs-dropdown-link-hover-color: #fff;
+    --bs-dropdown-link-hover-bg: rgba(255, 255, 255, 0.1);
+    --bs-dropdown-link-active-color: #221910;
+    --bs-dropdown-link-active-bg: #f6e3c4;
+    --bs-dropdown-divider-bg: rgba(255, 255, 255, 0.14);
+    padding: .5rem;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+.bh-menu .dropdown-item { display: flex; align-items: center; min-height: 2.6rem; border-radius: .75rem; font-size: .9rem; }
+.bh-menu .bh-danger { color: #ffb4a8; }
+.bh-menu .bh-danger:hover { color: #ffd2ca; }
+.bh-menu-head {
+    padding: .45rem .75rem .65rem;
+    margin-bottom: .35rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    color: rgba(250, 245, 235, 0.78);
+    font-size: .8rem;
+    overflow-wrap: anywhere;
+}
+.bh-menu-head strong { color: #faf8f5; font-size: .88rem; }
+
+.bh-pill-primary {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0 1.15rem;
+    border-radius: 999px;
+    background: #faf8f5;
+    color: #141210;
+    font-size: .9rem;
+    font-weight: 600;
+}
+.bh-pill-primary:hover { background: #fde6b8; color: #141210; }
+
+@media (max-width: 767.98px) {
+    .bh-search { max-width: none; flex-basis: 100%; order: 3; }
+    .bh-nav { margin-left: 0; width: 100%; order: 4; }
+}
