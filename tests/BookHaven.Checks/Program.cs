@@ -156,4 +156,43 @@ var draftId = await catalog.CreateAsync(sellerA.Id, new SellerProductCreateForm 
 await catalog.DeleteProductAsync(sellerA.Id, draftId);
 SCheck(await catalog.GetAsync(sellerA.Id, draftId) is null, "Hard delete unused product");
 
+// 10. UI-02 (Hiệp): thông tin sách SEL-02 (tác giả, NXB, năm, số trang, ISBN, mô tả), ảnh bìa
+var detailedId = await catalog.CreateAsync(sellerA.Id, new SellerProductCreateForm
+{
+    Title = "Số đỏ",
+    CategoryId = catNovel.Id,
+    IsPublished = true,
+    Details = new SellerBookDetails
+    {
+        Author = "  Vũ Trọng Phụng ",
+        Publisher = "NXB Văn học",
+        PublishYear = 2020,
+        PageCount = 284,
+        Isbn = "978-0-306-40615-7",
+        Description = "Tiểu thuyết trào phúng."
+    },
+    IncludePhysical = true, PhysicalSkuName = "Bìa mềm", PhysicalPrice = 89_000, PhysicalStock = 5
+});
+var detailed = await db.Products.AsNoTracking().SingleAsync(p => p.Id == detailedId);
+SCheck(detailed.Author == "Vũ Trọng Phụng" && detailed.NormalizedAuthor == "vu trong phung", "Author trimmed + NormalizedAuthor for accent-insensitive search");
+SCheck(detailed.Isbn == "9780306406157", "ISBN stored without hyphens");
+SCheck(detailed.PublishYear == 2020 && detailed.PageCount == 284 && detailed.Publisher == "NXB Văn học", "Publisher, year, page count saved");
+SCheck(SellerCatalogService.NormalizeIsbn("0-306-40615-2") == "0306406152", "Valid ISBN-10 accepted");
+await SReject(() => catalog.CreateAsync(sellerA.Id, new SellerProductCreateForm
+{
+    Title = "ISBN sai", CategoryId = catLit.Id, Details = new SellerBookDetails { Isbn = "978-0-306-40615-8" },
+    IncludePhysical = true, PhysicalSkuName = "Bìa mềm", PhysicalPrice = 50_000, PhysicalStock = 1
+}));
+await SReject(() => catalog.CreateAsync(sellerA.Id, new SellerProductCreateForm
+{
+    Title = "Năm sai", CategoryId = catLit.Id, Details = new SellerBookDetails { PublishYear = DateTime.UtcNow.Year + 5 },
+    IncludePhysical = true, PhysicalSkuName = "Bìa mềm", PhysicalPrice = 50_000, PhysicalStock = 1
+}));
+await catalog.UpdateAsync(sellerA.Id, new SellerProductEditForm { Id = detailedId, Title = "Số đỏ", CategoryId = catNovel.Id, IsPublished = true });
+SCheck((await db.Products.AsNoTracking().SingleAsync(p => p.Id == detailedId)).Author is null, "Clearing details on edit");
+SCheck(await catalog.SetCoverAsync(sellerA.Id, detailedId, "/uploads/covers/a.jpg") is null, "Set first cover returns no old path");
+SCheck(await catalog.SetCoverAsync(sellerA.Id, detailedId, "/uploads/covers/b.jpg") == "/uploads/covers/a.jpg", "Replace cover returns old path");
+await SReject(() => catalog.SetCoverAsync(sellerB.Id, detailedId, "/uploads/covers/hack.jpg"));
+SCheck((await catalog.GetAsync(sellerA.Id, detailedId))!.CoverImagePath == "/uploads/covers/b.jpg", "Other seller cannot change cover");
+
 Console.WriteLine($"PASS: {sellerChecks} seller catalog & SKU checks (SEL-02).");

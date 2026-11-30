@@ -8,7 +8,7 @@
     <a class="btn btn-outline-secondary btn-sm" asp-action="Index">← Danh sách sách</a>
 </div>
 
-<form method="post" asp-action="Create" style="max-width: 780px">
+<form method="post" asp-action="Create" enctype="multipart/form-data" style="max-width: 780px">
     <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert" style="@(ViewData.ModelState.IsValid ? "display:none" : "")"></div>
 
     <div class="card mb-3">
@@ -37,7 +37,23 @@
     </div>
 
     <div class="card mb-3">
-        <div class="card-header fw-semibold">2. Phiên bản bán ban đầu (chọn ít nhất 1)</div>
+        <div class="card-header fw-semibold">2. Thông tin sách (SEL-02)</div>
+        <div class="card-body">
+            <partial name="_BookDetailsFields" for="Form.Details" />
+        </div>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-header fw-semibold">3. Ảnh bìa (tùy chọn)</div>
+        <div class="card-body">
+            <label for="coverFile" class="form-label">Tải ảnh bìa</label>
+            <input id="coverFile" name="coverFile" type="file" class="form-control" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" aria-describedby="coverHelp" />
+            <div id="coverHelp" class="form-text">JPG, PNG hoặc WEBP, tối đa 2 MB, nên theo tỉ lệ 2:3. Chưa có ảnh thì cửa hàng tự vẽ bìa theo tên sách.</div>
+        </div>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-header fw-semibold">4. Phiên bản bán ban đầu (chọn ít nhất 1)</div>
         <div class="card-body">
             <div class="border rounded p-3 mb-3">
                 <div class="form-check mb-2">

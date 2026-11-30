@@ -31,7 +31,7 @@ public sealed class SellerProductEditViewModel
 }
 
 /// <summary>SEL-02: Quản lý sách, phiên bản SKU, giá bán và tồn kho của Seller.</summary>
-public class ProductsController(ApplicationDbContext db, ISellerCatalogService catalog) : SellerBaseController
+public class ProductsController(ApplicationDbContext db, ISellerCatalogService catalog, IBookCoverStore covers) : SellerBaseController
 {
     private string CurrentSellerId => User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
 
@@ -61,7 +61,8 @@ public class ProductsController(ApplicationDbContext db, ISellerCatalogService c
     }
 
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create([Bind(Prefix = "Form")] SellerProductCreateForm form, CancellationToken ct)
+    [RequestSizeLimit(BookCoverStore.MaxFileSizeBytes + 1024 * 1024)]
+    public async Task<IActionResult> Create([Bind(Prefix = "Form")] SellerProductCreateForm form, IFormFile? coverFile, CancellationToken ct)
     {
         if (!form.IncludePhysical)
         {
@@ -77,14 +78,21 @@ public class ProductsController(ApplicationDbContext db, ISellerCatalogService c
 
         if (ModelState.IsValid)
         {
+            string? savedCover = null;
             try
             {
+                // UI-02: kiểm tra + lưu ảnh bìa trước, để ảnh sai thì không tạo sách.
+                if (coverFile is { Length: > 0 })
+                    savedCover = await covers.SaveAsync(BookCoverUpload.From(coverFile), ct);
                 var id = await catalog.CreateAsync(CurrentSellerId, form, ct);
+                if (savedCover is not null)
+                    await catalog.SetCoverAsync(CurrentSellerId, id, savedCover, ct);
                 TempData["Success"] = $"Đã thêm sách \"{form.Title.Trim()}\" thành công.";
                 return RedirectToAction(nameof(Edit), new { id });
             }
             catch (ValidationException ex)
             {
+                covers.Delete(savedCover);
                 ModelState.AddModelError(string.Empty, ex.Message);
             }
         }
@@ -112,7 +120,16 @@ public class ProductsController(ApplicationDbContext db, ISellerCatalogService c
                 Id = detail.Id,
                 Title = detail.Title,
                 CategoryId = detail.CategoryId,
-                IsPublished = detail.IsPublished
+                IsPublished = detail.IsPublished,
+                Details = new SellerBookDetails
+                {
+                    Author = detail.Author,
+                    Publisher = detail.Publisher,
+                    PublishYear = detail.PublishYear,
+                    PageCount = detail.PageCount,
+                    Isbn = detail.Isbn,
+                    Description = detail.Description
+                }
             },
             NewSku = new SellerSkuForm(),
             CategoryOptions = BuildRequiredCategoryOptions(categories, detail.CategoryId)
@@ -120,18 +137,28 @@ public class ProductsController(ApplicationDbContext db, ISellerCatalogService c
     }
 
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit([Bind(Prefix = "Form")] SellerProductEditForm form, CancellationToken ct)
+    [RequestSizeLimit(BookCoverStore.MaxFileSizeBytes + 1024 * 1024)]
+    public async Task<IActionResult> Edit([Bind(Prefix = "Form")] SellerProductEditForm form, IFormFile? coverFile, CancellationToken ct)
     {
         if (ModelState.IsValid)
         {
+            string? savedCover = null;
             try
             {
+                if (coverFile is { Length: > 0 })
+                    savedCover = await covers.SaveAsync(BookCoverUpload.From(coverFile), ct);
                 await catalog.UpdateAsync(CurrentSellerId, form, ct);
+                // UI-02: ảnh mới thay ảnh cũ; hoặc seller chọn "Xóa ảnh bìa". Tệp cũ chỉ bị xóa sau khi lưu xong.
+                if (savedCover is not null)
+                    covers.Delete(await catalog.SetCoverAsync(CurrentSellerId, form.Id, savedCover, ct));
+                else if (form.RemoveCover)
+                    covers.Delete(await catalog.SetCoverAsync(CurrentSellerId, form.Id, null, ct));
                 TempData["Success"] = $"Đã lưu thay đổi cho sách \"{form.Title.Trim()}\".";
                 return RedirectToAction(nameof(Edit), new { id = form.Id });
             }
             catch (ValidationException ex)
             {
+                covers.Delete(savedCover);
                 ModelState.AddModelError(string.Empty, ex.Message);
             }
         }
@@ -170,7 +197,9 @@ public class ProductsController(ApplicationDbContext db, ISellerCatalogService c
     {
         try
         {
+            var cover = (await catalog.GetAsync(CurrentSellerId, id, ct))?.CoverImagePath;
             await catalog.DeleteProductAsync(CurrentSellerId, id, ct);
+            covers.Delete(cover);   // UI-02: dọn ảnh bìa của sách đã xóa
             TempData["Success"] = "Đã xóa sách thành công.";
             return RedirectToAction(nameof(Index));
         }
