@@ -1,0 +1,122 @@
+/* UI-02 (Hiệp): thẻ sách dùng chung (_ProductCard), style theo mockup / trang /shop/. */
+.bh-book-card {
+    position: relative;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: .5rem;
+    padding: 1rem .9rem .9rem;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 1.4rem;
+    background: linear-gradient(180deg, rgba(24, 24, 28, 0.9) 0%, rgba(12, 12, 15, 0.97) 100%);
+    color: #faf8f5;
+    transition: border-color .2s ease;
+}
+.bh-book-card:hover { border-color: rgba(255, 255, 255, 0.26); }
+
+.bh-book-cover-wrap { display: flex; justify-content: center; margin-bottom: .35rem; }
+.bh-book-cover {
+    width: 6.5rem;
+    height: 9.4rem;
+    border-radius: 3px 7px 7px 3px;
+    object-fit: cover;
+    box-shadow: -5px 0 0 rgba(0, 0, 0, 0.35) inset, 0 16px 26px rgba(0, 0, 0, 0.55), 4px 4px 0 #e9e2d6;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+}
+.bh-cover-drawn {
+    box-sizing: border-box;
+    padding: .85rem .6rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: center;
+    text-align: center;
+    overflow: hidden;
+}
+.bh-cover-kicker { font-size: .42rem; letter-spacing: .16em; color: rgba(255, 255, 255, 0.75); overflow-wrap: anywhere; }
+.bh-cover-title { font: 700 .78rem/1.25 'Noto Serif', Georgia, serif; overflow-wrap: anywhere; }
+.bh-cover-0 { background: linear-gradient(160deg, #7a2e2e, #3b1414); }
+.bh-cover-1 { background: linear-gradient(160deg, #4a2d5c, #1f1128); }
+.bh-cover-2 { background: linear-gradient(160deg, #2f4a3a, #142019); }
+.bh-cover-3 { background: linear-gradient(160deg, #3b2a1e, #17100b); }
+.bh-cover-4 { background: linear-gradient(160deg, #1f3b5c, #0d1a2b); }
+.bh-cover-5 { background: linear-gradient(160deg, #5c4a1f, #261d0b); }
+.bh-cover-6 { background: linear-gradient(160deg, #2c5246, #10211b); }
+.bh-cover-7 { background: linear-gradient(160deg, #6b3a4f, #2b1520); }
+
+.bh-book-tag {
+    align-self: flex-start;
+    padding: .15rem .6rem;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 999px;
+    color: rgba(250, 245, 235, 0.86);
+    font-size: .7rem;
+    font-weight: 600;
+}
+.foliom .bh-book-title { margin: 0; font: 700 1rem/1.3 'Noto Serif', Georgia, serif; overflow-wrap: anywhere; }
+.bh-book-author { margin: 0; color: rgba(255, 255, 255, 0.8); font-size: .82rem; }
+.bh-book-meta { margin: 0; color: rgba(255, 255, 255, 0.78); font-size: .78rem; }
+.bh-book-meta a { color: rgba(250, 245, 235, 0.92); }
+.bh-stars { color: #f4d4a1; letter-spacing: 1px; }
+.bh-book-formats { margin: 0; color: rgba(255, 255, 255, 0.75); font-size: .75rem; }
+.bh-book-soldout { color: #ffc2b6; font-weight: 600; }
+
+.bh-book-foot { margin-top: auto; padding-top: .35rem; display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+.bh-book-foot form { margin: 0; }
+.bh-book-price { color: #f4d4a1; font-size: .92rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.bh-add-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.5rem;
+    padding: 0 1rem;
+    border: 1px solid #faf8f5;
+    border-radius: 999px;
+    background: #faf8f5;
+    color: #141210;
+    font: inherit;
+    font-size: .84rem;
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+}
+.bh-add-btn::-webkit-details-marker { display: none; }
+.bh-add-btn:hover { background: #fde6b8; border-color: #fde6b8; }
+.bh-add-btn:disabled { opacity: .5; cursor: not-allowed; }
+
+.bh-add { position: relative; }
+.bh-add-menu {
+    position: absolute;
+    z-index: 10;
+    right: 0;
+    bottom: calc(100% + .4rem);
+    width: min(16rem, 80vw);
+    padding: .45rem;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 1rem;
+    background: #2b2622;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+}
+.bh-add-head { margin: .2rem .5rem .4rem; color: rgba(250, 245, 235, 0.78); font-size: .72rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.bh-add-option {
+    width: 100%;
+    min-height: 2.75rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: .6rem;
+    padding: .35rem .6rem;
+    border: 0;
+    border-radius: .7rem;
+    background: transparent;
+    color: #faf8f5;
+    font: inherit;
+    font-size: .84rem;
+    text-align: left;
+    cursor: pointer;
+}
+.bh-add-option small { display: block; color: rgba(250, 245, 235, 0.72); font-size: .72rem; }
+.bh-add-option strong { color: #f4d4a1; white-space: nowrap; }
+.bh-add-option:hover { background: rgba(255, 255, 255, 0.1); }
+.bh-add-option:disabled { opacity: .5; cursor: not-allowed; }

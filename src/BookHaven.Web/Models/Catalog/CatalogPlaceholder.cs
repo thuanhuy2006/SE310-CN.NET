@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Microsoft.EntityFrameworkCore;
 
 namespace BookHaven.Web.Models.Catalog;
 
@@ -10,6 +11,11 @@ namespace BookHaven.Web.Models.Catalog;
 // Tài (BUY-02/03/04/06, ADM-09) thêm 4 cột cho storefront/tìm kiếm — giữ lại khi SEL-02 merge:
 //   NormalizedTitle (tìm không dấu, xem Services/Storefront/VietnameseSearch — set lại mỗi khi Title đổi)
 //   IsFeatured, FeaturedSortOrder (ADM-09 sách nổi bật), CreatedAt (sắp xếp "mới nhất")
+// UI-02 (Hiệp): thêm thông tin sách theo SEL-02 / mục 9 requirement — Author (+ NormalizedAuthor để tìm không dấu),
+//   Publisher, PublishYear, PageCount, Isbn (chỉ chữ số, bỏ dấu gạch), Description, CoverImagePath (ảnh bìa seller tải lên).
+//   Tất cả đều tùy chọn để không làm hỏng dữ liệu/kiểm thử cũ.
+[Index(nameof(NormalizedAuthor))]
+[Index(nameof(Isbn))]
 public class Product
 {
     public int Id { get; set; }
@@ -24,6 +30,22 @@ public class Product
     public bool IsFeatured { get; set; }
     public int FeaturedSortOrder { get; set; }
     public DateTime CreatedAt { get; set; }
+
+    [StringLength(200)]
+    public string? Author { get; set; }
+    [StringLength(200)]
+    public string? NormalizedAuthor { get; set; }
+    [StringLength(200)]
+    public string? Publisher { get; set; }
+    public int? PublishYear { get; set; }
+    public int? PageCount { get; set; }
+    [StringLength(13)]
+    public string? Isbn { get; set; }
+    [StringLength(2000)]
+    public string? Description { get; set; }
+    [StringLength(300)]
+    public string? CoverImagePath { get; set; }
+
     public List<Sku> Skus { get; set; } = [];
 }
 

@@ -1,0 +1,37 @@
+@model SellerBookDetails
+@* UI-02 (Hiệp): các ô thông tin sách theo SEL-02, dùng chung cho Create và Edit.
+   Gọi bằng <partial name="_BookDetailsFields" for="Form.Details" /> để tên ô là Form.Details.Xxx. *@
+<div class="row g-3">
+    <div class="col-md-6">
+        <label asp-for="Author" class="form-label"></label>
+        <input asp-for="Author" class="form-control" maxlength="200" placeholder="VD: Vũ Trọng Phụng" />
+        <span asp-validation-for="Author" class="text-danger small"></span>
+    </div>
+    <div class="col-md-6">
+        <label asp-for="Publisher" class="form-label"></label>
+        <input asp-for="Publisher" class="form-control" maxlength="200" placeholder="VD: NXB Văn học" />
+        <span asp-validation-for="Publisher" class="text-danger small"></span>
+    </div>
+    <div class="col-6 col-md-3">
+        <label asp-for="PublishYear" class="form-label"></label>
+        <input asp-for="PublishYear" type="number" min="1000" max="2100" class="form-control" placeholder="VD: 2020" />
+        <span asp-validation-for="PublishYear" class="text-danger small"></span>
+    </div>
+    <div class="col-6 col-md-3">
+        <label asp-for="PageCount" class="form-label"></label>
+        <input asp-for="PageCount" type="number" min="1" max="20000" class="form-control" placeholder="VD: 284" />
+        <span asp-validation-for="PageCount" class="text-danger small"></span>
+    </div>
+    <div class="col-md-6">
+        <label asp-for="Isbn" class="form-label"></label>
+        <input asp-for="Isbn" class="form-control" maxlength="20" inputmode="numeric" placeholder="VD: 978-604-1-00000-0" aria-describedby="isbnHelp" />
+        <div id="isbnHelp" class="form-text">ISBN-10 hoặc ISBN-13, có thể gõ kèm dấu gạch. Hệ thống kiểm tra số cuối.</div>
+        <span asp-validation-for="Isbn" class="text-danger small"></span>
+    </div>
+    <div class="col-12">
+        <label asp-for="Description" class="form-label"></label>
+        <textarea asp-for="Description" class="form-control" rows="4" maxlength="2000" aria-describedby="descHelp"></textarea>
+        <div id="descHelp" class="form-text">Tối đa 2.000 ký tự. Hiện ở mục "Giới thiệu sách" trên trang chi tiết.</div>
+        <span asp-validation-for="Description" class="text-danger small"></span>
+    </div>
+</div>

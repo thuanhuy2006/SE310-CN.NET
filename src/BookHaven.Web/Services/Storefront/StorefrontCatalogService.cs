@@ -26,7 +26,8 @@ public record ProductCard(
     int ProductId, string Title, string SellerId, string SellerLabel,
     int CategoryId, string CategoryName, long MinPrice, bool HasPhysical, bool HasEbook,
     bool AnyInStock, double? AvgRating, int ReviewCount, DateTime CreatedAt,
-    IReadOnlyList<SkuOption> Skus);
+    IReadOnlyList<SkuOption> Skus,
+    string? Author = null, string? CoverUrl = null);   // UI-02 (Hiệp): tác giả + ảnh bìa cho thẻ sách
 
 public record PagedResult<T>(IReadOnlyList<T> Items, int Page, int PageSize, int TotalCount)
 {
@@ -147,7 +148,8 @@ public class StorefrontCatalogService(ApplicationDbContext db, IReviewService re
                 p.Skus.Any(s => s.Format == BookFormat.Ebook),
                 p.Skus.Any(s => s.Stock is null || s.Stock > 0),
                 rating.Avg, rating.Count, p.CreatedAt,
-                p.Skus.Select(s => new SkuOption(s.Id, s.Name, s.Format, s.Price, s.Stock)).ToList());
+                p.Skus.Select(s => new SkuOption(s.Id, s.Name, s.Format, s.Price, s.Stock)).ToList(),
+                p.Author, p.CoverImagePath);
         }).ToList();
     }
 }

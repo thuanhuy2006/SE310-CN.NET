@@ -60,7 +60,42 @@ public sealed record SellerProductDetail(
     bool IsFeatured,
     DateTime CreatedAt,
     IReadOnlyList<SellerSkuSummary> Skus,
-    int TotalOrderItems);
+    int TotalOrderItems,
+    string? Author = null,
+    string? Publisher = null,
+    int? PublishYear = null,
+    int? PageCount = null,
+    string? Isbn = null,
+    string? Description = null,
+    string? CoverImagePath = null);
+
+/// <summary>UI-02 (Hiệp): thông tin sách theo SEL-02, dùng chung cho form tạo và form sửa (partial _BookDetailsFields).</summary>
+public sealed class SellerBookDetails
+{
+    [StringLength(200, ErrorMessage = "Tên tác giả tối đa 200 ký tự.")]
+    [Display(Name = "Tác giả")]
+    public string? Author { get; set; }
+
+    [StringLength(200, ErrorMessage = "Tên nhà xuất bản tối đa 200 ký tự.")]
+    [Display(Name = "Nhà xuất bản")]
+    public string? Publisher { get; set; }
+
+    [Range(1000, 2100, ErrorMessage = "Năm xuất bản không hợp lệ.")]
+    [Display(Name = "Năm xuất bản")]
+    public int? PublishYear { get; set; }
+
+    [Range(1, 20_000, ErrorMessage = "Số trang từ 1 đến 20.000.")]
+    [Display(Name = "Số trang")]
+    public int? PageCount { get; set; }
+
+    [StringLength(20, ErrorMessage = "ISBN tối đa 20 ký tự.")]
+    [Display(Name = "ISBN")]
+    public string? Isbn { get; set; }
+
+    [StringLength(2000, ErrorMessage = "Mô tả tối đa 2.000 ký tự.")]
+    [Display(Name = "Mô tả")]
+    public string? Description { get; set; }
+}
 
 public sealed class SellerProductCreateForm
 {
@@ -75,6 +110,9 @@ public sealed class SellerProductCreateForm
 
     [Display(Name = "Đăng bán ngay sau khi tạo")]
     public bool IsPublished { get; set; } = true;
+
+    /// <summary>UI-02: thông tin sách (tác giả, NXB, năm, số trang, ISBN, mô tả).</summary>
+    public SellerBookDetails Details { get; set; } = new();
 
     // SKU 1: Bản sách giấy (tùy chọn, nhưng cần ít nhất 1 trong 2 bản giấy hoặc Ebook)
     [Display(Name = "Có bán sách giấy")]
@@ -120,6 +158,12 @@ public sealed class SellerProductEditForm
 
     [Display(Name = "Hiển thị bán trên sàn")]
     public bool IsPublished { get; set; }
+
+    /// <summary>UI-02: thông tin sách (tác giả, NXB, năm, số trang, ISBN, mô tả).</summary>
+    public SellerBookDetails Details { get; set; } = new();
+
+    [Display(Name = "Xóa ảnh bìa hiện tại")]
+    public bool RemoveCover { get; set; }
 }
 
 public sealed class SellerSkuForm
@@ -153,6 +197,8 @@ public interface ISellerCatalogService
     Task UpdateSkuAsync(string sellerId, int productId, int skuId, SellerSkuForm form, CancellationToken ct = default);
     Task QuickUpdateStockAsync(string sellerId, int skuId, int stock, CancellationToken ct = default);
     Task DeleteSkuAsync(string sellerId, int productId, int skuId, CancellationToken ct = default);
+    /// <summary>UI-02: gán (hoặc xóa khi null) ảnh bìa; trả về đường dẫn ảnh cũ để controller xóa tệp.</summary>
+    Task<string?> SetCoverAsync(string sellerId, int productId, string? coverImagePath, CancellationToken ct = default);
 }
 
 /// <summary>SEL-02: Quản lý sách, phiên bản SKU, giá bán, tồn kho và trạng thái đăng bán của Seller.</summary>
@@ -285,7 +331,14 @@ public sealed class SellerCatalogService(ApplicationDbContext db, TimeProvider c
             product.IsFeatured,
             product.CreatedAt,
             skus,
-            skus.Sum(s => s.OrderCount));
+            skus.Sum(s => s.OrderCount),
+            product.Author,
+            product.Publisher,
+            product.PublishYear,
+            product.PageCount,
+            product.Isbn,
+            product.Description,
+            product.CoverImagePath);
     }
 
     public async Task<int> CreateAsync(string sellerId, SellerProductCreateForm form, CancellationToken ct = default)
@@ -322,6 +375,7 @@ public sealed class SellerCatalogService(ApplicationDbContext db, TimeProvider c
             CreatedAt = Now,
             Skus = skus
         };
+        ApplyDetails(product, form.Details);
 
         db.Products.Add(product);
         await db.SaveChangesAsync(ct);
@@ -344,6 +398,7 @@ public sealed class SellerCatalogService(ApplicationDbContext db, TimeProvider c
         product.NormalizedTitle = VietnameseSearch.Normalize(title);
         product.CategoryId = form.CategoryId;
         product.IsPublished = form.IsPublished;
+        ApplyDetails(product, form.Details);
         await db.SaveChangesAsync(ct);
     }
 
@@ -461,6 +516,73 @@ public sealed class SellerCatalogService(ApplicationDbContext db, TimeProvider c
 
         db.Skus.Remove(sku);
         await db.SaveChangesAsync(ct);
+    }
+
+    public async Task<string?> SetCoverAsync(string sellerId, int productId, string? coverImagePath, CancellationToken ct = default)
+    {
+        var product = await db.Products.SingleOrDefaultAsync(p => p.Id == productId && p.SellerId == sellerId, ct)
+            ?? throw new ValidationException("Không tìm thấy sách trong shop của bạn.");
+        var old = product.CoverImagePath;
+        product.CoverImagePath = string.IsNullOrWhiteSpace(coverImagePath) ? null : coverImagePath;
+        await db.SaveChangesAsync(ct);
+        return old;
+    }
+
+    // ===== UI-02 (Hiệp): kiểm tra thông tin sách theo SEL-02 =====
+    private void ApplyDetails(Product product, SellerBookDetails? form)
+    {
+        form ??= new SellerBookDetails();
+        var author = OptionalText(form.Author, 200, "Tên tác giả");
+        product.Author = author;
+        product.NormalizedAuthor = author is null ? null : VietnameseSearch.Normalize(author);
+        product.Publisher = OptionalText(form.Publisher, 200, "Tên nhà xuất bản");
+        product.Description = OptionalText(form.Description, 2000, "Mô tả");
+        product.Isbn = NormalizeIsbn(form.Isbn);
+
+        var maxYear = Now.Year + 1;
+        if (form.PublishYear is int year && (year < 1000 || year > maxYear))
+            throw new ValidationException($"Năm xuất bản phải từ 1000 đến {maxYear}.");
+        product.PublishYear = form.PublishYear;
+
+        if (form.PageCount is int pages && pages is < 1 or > 20_000)
+            throw new ValidationException("Số trang phải từ 1 đến 20.000.");
+        product.PageCount = form.PageCount;
+    }
+
+    private static string? OptionalText(string? raw, int maxLength, string fieldName)
+    {
+        var text = (raw ?? "").Trim().Normalize();
+        if (text.Length == 0) return null;
+        if (text.Length > maxLength)
+            throw new ValidationException($"{fieldName} tối đa {maxLength:N0} ký tự.");
+        return text;
+    }
+
+    /// <summary>Bỏ dấu gạch/khoảng trắng, kiểm tra số kiểm tra của ISBN-10 hoặc ISBN-13. Trả về null nếu bỏ trống.</summary>
+    public static string? NormalizeIsbn(string? raw)
+    {
+        var isbn = new string((raw ?? "").Where(c => !char.IsWhiteSpace(c) && c != '-').ToArray()).ToUpperInvariant();
+        if (isbn.Length == 0) return null;
+        if (!IsValidIsbn(isbn))
+            throw new ValidationException("ISBN không hợp lệ (cần ISBN-10 hoặc ISBN-13 đúng số kiểm tra).");
+        return isbn;
+    }
+
+    private static bool IsValidIsbn(string isbn)
+    {
+        if (isbn.Length == 13 && isbn.All(char.IsAsciiDigit))
+        {
+            var sum = 0;
+            for (var i = 0; i < 12; i++) sum += (isbn[i] - '0') * (i % 2 == 0 ? 1 : 3);
+            return (10 - sum % 10) % 10 == isbn[12] - '0';
+        }
+        if (isbn.Length == 10 && isbn[..9].All(char.IsAsciiDigit) && (char.IsAsciiDigit(isbn[9]) || isbn[9] == 'X'))
+        {
+            var sum = 0;
+            for (var i = 0; i < 10; i++) sum += (isbn[i] == 'X' ? 10 : isbn[i] - '0') * (10 - i);
+            return sum % 11 == 0;
+        }
+        return false;
     }
 
     private async Task EnsureCategoryExistsAsync(int categoryId, CancellationToken ct)
