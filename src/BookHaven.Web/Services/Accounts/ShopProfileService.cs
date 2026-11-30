@@ -68,7 +68,7 @@ public class SellerShopUpdateForm
 
 /// <summary>SEL-01 (người bán nộp hồ sơ) + ADM-01 (Admin duyệt / yêu cầu bổ sung / từ chối).</summary>
 public class ShopProfileService(ApplicationDbContext db, UserManager<ApplicationUser> users,
-    ShopDocumentStore documents, TimeProvider clock, ILogger<ShopProfileService> logger)
+    ShopDocumentStore documents, NotificationCenter notifier, TimeProvider clock, ILogger<ShopProfileService> logger)
 {
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
 
@@ -122,7 +122,11 @@ public class ShopProfileService(ApplicationDbContext db, UserManager<Application
         await db.SaveChangesAsync(ct);
         documents.Delete(oldDocument);   // nộp lại kèm ảnh mới thì xóa ảnh cũ
         logger.LogInformation("Tài khoản {UserId} nộp hồ sơ shop {ShopId}", ownerId, shop.Id);
-        // Bước 5 (BUY-13): gửi thông báo cho Admin
+        // BUY-13: báo cho Admin có hồ sơ chờ duyệt
+        var shopId = shop.Id;
+        await notifier.TryAsync(c => c.NotifyAdminsAsync(NotificationType.AdminShopSubmitted, shopId, "Hồ sơ shop mới chờ duyệt",
+            $"Shop \"{name}\" vừa {(isNew ? "nộp" : "nộp lại")} hồ sơ người bán.", $"/Admin/SellerApprovals/Details/{shopId}", ct),
+            "hồ sơ shop mới");
     }
 
     /// <summary>Cập nhật tên shop và tài khoản ngân hàng cho shop đã duyệt trong Seller Center.</summary>
@@ -139,12 +143,35 @@ public class ShopProfileService(ApplicationDbContext db, UserManager<Application
         if (await db.Shops.AnyAsync(s => s.OwnerId != ownerId && s.Name == name, ct))
             throw new ValidationException("Tên shop đã có người dùng, vui lòng chọn tên khác.");
 
+        var bankName = form.BankName.Trim();
+        var accountNumber = form.BankAccountNumber.Trim();
+        var accountHolder = form.BankAccountHolder.Trim().ToUpperInvariant();
+        var bankChanged = shop.BankName != bankName || shop.BankAccountNumber != accountNumber || shop.BankAccountHolder != accountHolder;
+        var oldBank = $"{shop.BankName} ••{Tail(shop.BankAccountNumber)}";
+
         shop.Name = name;
-        shop.BankName = form.BankName.Trim();
-        shop.BankAccountNumber = form.BankAccountNumber.Trim();
-        shop.BankAccountHolder = form.BankAccountHolder.Trim().ToUpperInvariant();
+        shop.BankName = bankName;
+        shop.BankAccountNumber = accountNumber;
+        shop.BankAccountHolder = accountHolder;
         await db.SaveChangesAsync(ct);
         logger.LogInformation("Seller {UserId} cập nhật thông tin shop {ShopId}", ownerId, shop.Id);
+
+        // BUY-13 + NFR-08: đổi tài khoản nhận tiền không cần duyệt lại, nên báo Admin và gửi cảnh báo cho chủ shop
+        if (bankChanged)
+        {
+            logger.LogWarning("Shop {ShopId} đổi tài khoản nhận tiền từ {Old} sang {BankName} ••{Tail}", shop.Id, oldBank, bankName, Tail(accountNumber));
+            var newBank = $"{bankName} ••{Tail(accountNumber)}";
+            await notifier.TryAsync(async c =>
+            {
+                await c.NotifyAdminsAsync(NotificationType.AdminShopBankChanged, shop.Id, "Seller đổi tài khoản nhận tiền",
+                    $"Shop \"{shop.Name}\" đổi tài khoản nhận tiền từ {oldBank} sang {newBank}. Kiểm tra trước khi duyệt chi trả.",
+                    $"/Admin/SellerApprovals/Details/{shop.Id}", ct);
+                await c.NotifyAsync(new NotificationRequest(ownerId, NotificationType.ShopBankChanged, shop.Id,
+                    "Tài khoản nhận tiền vừa được thay đổi",
+                    $"Tài khoản nhận tiền của shop đã đổi sang {newBank}. Nếu không phải bạn thực hiện, hãy đổi mật khẩu và liên hệ Admin ngay.",
+                    "/Seller/ShopProfile") { SendEmail = true }, ct);
+            }, "đổi tài khoản nhận tiền");
+        }
     }
 
     // ===== ADM-01 =====
@@ -177,7 +204,11 @@ public class ShopProfileService(ApplicationDbContext db, UserManager<Application
                 throw new InvalidOperationException(string.Join("; ", result.Errors.Select(e => e.Description)));
         }
         logger.LogInformation("Admin {AdminId} duyệt shop {ShopId}", adminId, id);
-        // Bước 5 (BUY-13): thông báo cho chủ shop
+        // BUY-13: báo kết quả cho chủ shop (web + email)
+        await notifier.TryAsync(c => c.NotifyAsync(new NotificationRequest(shop.OwnerId, NotificationType.ShopReviewed, shop.Id,
+            "Shop đã được duyệt",
+            $"Chúc mừng! Shop \"{shop.Name}\" đã được duyệt. Bạn có thể vào Seller Center để đăng sách và nhận đơn.",
+            "/Buyer/ShopRegistration") { SendEmail = true }, ct), "duyệt shop");
     }
 
     public Task RequestMoreInfoAsync(int id, string adminId, string? note, CancellationToken ct = default) =>
@@ -201,8 +232,15 @@ public class ShopProfileService(ApplicationDbContext db, UserManager<Application
         shop.ReviewedAt = Now;
         await db.SaveChangesAsync(ct);
         logger.LogInformation("Admin {AdminId} chuyển shop {ShopId} sang {Status}", adminId, id, status);
-        // Bước 5 (BUY-13): thông báo cho chủ shop kèm lý do
+        // BUY-13: báo kết quả cho chủ shop kèm lý do (web + email)
+        var (title, message) = status == ShopStatus.NeedsMoreInfo
+            ? ("Hồ sơ shop cần bổ sung", $"Admin yêu cầu bổ sung hồ sơ shop \"{shop.Name}\": {note}")
+            : ("Hồ sơ shop bị từ chối", $"Hồ sơ shop \"{shop.Name}\" bị từ chối. Lý do: {note}. Bạn có thể sửa và gửi lại.");
+        await notifier.TryAsync(c => c.NotifyAsync(new NotificationRequest(shop.OwnerId, NotificationType.ShopReviewed, shop.Id,
+            title, message, "/Buyer/ShopRegistration") { SendEmail = true }, ct), "kết quả duyệt shop");
     }
+
+    private static string Tail(string? number) => string.IsNullOrEmpty(number) ? "" : number[^Math.Min(4, number.Length)..];
 
     private async Task<Shop> LoadPendingAsync(int id, CancellationToken ct) =>
         await db.Shops.SingleOrDefaultAsync(s => s.Id == id, ct) is { Status: ShopStatus.Pending } shop

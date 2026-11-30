@@ -30,6 +30,7 @@
                 }
                 @if (User.Identity?.IsAuthenticated == true)
                 {
+                    @await Component.InvokeAsync("NotificationBell") @* BUY-13 (Hiệp): chuông thông báo *@
                     <a asp-area="Identity" asp-page="/Account/Manage/Index">Tài khoản</a>
                     <form asp-area="Identity" asp-page="/Account/Logout" asp-route-returnUrl="/shop/" method="post">
                         <button class="btn btn-outline-secondary btn-sm" type="submit">Đăng xuất</button>

@@ -8,6 +8,7 @@ public partial class ApplicationDbContext
 {
     public DbSet<Shop> Shops => Set<Shop>();
     public DbSet<Address> Addresses => Set<Address>();   // BUY-09
+    public DbSet<Notification> Notifications => Set<Notification>();   // BUY-13
 
     private void ConfigureAccounts(ModelBuilder builder)
     {
@@ -24,5 +25,12 @@ public partial class ApplicationDbContext
         var address = builder.Entity<Address>();
         address.HasIndex(x => new { x.UserId, x.IsDefault });
         address.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+
+        // BUY-13: thông báo web. Index phục vụ chuông (đếm chưa đọc) và trang danh sách (mới nhất trước).
+        var notification = builder.Entity<Notification>();
+        notification.HasIndex(x => new { x.UserId, x.IsRead });
+        notification.HasIndex(x => new { x.UserId, x.CreatedAt });
+        notification.Property(x => x.Type).HasConversion<string>().HasMaxLength(40);
+        notification.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
     }
 }
