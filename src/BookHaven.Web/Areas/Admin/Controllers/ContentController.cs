@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BookHaven.Web.Areas.Admin.Controllers;
 
-public record FeaturedProductRow(int ProductId, string Title, string SellerLabel, bool IsFeatured, int FeaturedSortOrder);
+public record FeaturedProductRow(int ProductId, string Title, string SellerLabel, bool IsFeatured, int FeaturedSortOrder, string? CoverUrl = null);   // UI-05: + ảnh bìa
 public record FeaturedPageViewModel(IReadOnlyList<FeaturedProductRow> Items, int Page, int TotalPages);
 
 public class StaticPageEditForm
@@ -33,9 +33,10 @@ public class ContentController(IContentAdminService content, ApplicationDbContex
             .Skip((page - 1) * FeaturedPageSize).Take(FeaturedPageSize)
             .ToListAsync(ct);
         var sellerIds = pageItems.Select(p => p.SellerId).Distinct().ToList();
-        var sellerEmails = await db.Users.AsNoTracking().Where(u => sellerIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.Email, ct);
+        // UI-05 (Hiệp): tên shop đã duyệt (nếu có) thay cho phần trước @ của email, giống thẻ sách ngoài cửa hàng.
+        var sellerNames = await SellerDisplay.LoadNamesAsync(db, sellerIds, ct);
         var rows = pageItems.Select(p => new FeaturedProductRow(p.Id, p.Title,
-            SellerDisplay.ResolveName(sellerEmails.GetValueOrDefault(p.SellerId)), p.IsFeatured, p.FeaturedSortOrder)).ToList();
+            sellerNames.GetValueOrDefault(p.SellerId, "Người bán"), p.IsFeatured, p.FeaturedSortOrder, p.CoverImagePath)).ToList();
         var totalPages = totalCount == 0 ? 0 : (int)Math.Ceiling(totalCount / (double)FeaturedPageSize);
         return View(new FeaturedPageViewModel(rows, page, totalPages));
     }

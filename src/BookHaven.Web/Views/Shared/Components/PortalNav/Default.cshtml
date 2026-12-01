@@ -1,0 +1,21 @@
+@model BookHaven.Web.Infrastructure.PortalNavModel
+@{
+    var area = Model.Portal == "admin" ? "Admin" : "Seller";
+}
+<nav class="bh-portal-nav" aria-label="@(Model.Portal == "admin" ? "Menu quản trị" : "Menu Seller Center")">
+    <p class="bh-eyebrow">@Model.Eyebrow</p>
+    <p class="bh-portal-nav-title">@Model.Heading</p>
+    <ul>
+        @foreach (var item in Model.Items)
+        {
+            <li>
+                <a class="@(item.Active ? "is-active" : "")" aria-current="@(item.Active ? "page" : null)"
+                   asp-area="@area" asp-controller="@item.Controller" asp-action="@item.Action">@item.Label</a>
+            </li>
+        }
+    </ul>
+    @if (Model.PublicShopSellerId is string sellerId)
+    {
+        <a class="bh-portal-nav-foot" asp-area="Buyer" asp-controller="Shop" asp-action="Index" asp-route-sellerId="@sellerId">Xem gian hàng công khai</a>
+    }
+</nav>

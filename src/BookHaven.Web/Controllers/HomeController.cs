@@ -22,7 +22,7 @@ public class HomeController(IHomepageService homepage, IContentAdminService cont
         return View(new HomeIndexViewModel(home, cartView));
     }
 
-    /// <summary>Giữ route cũ trong footer _Layout.cshtml, trỏ sang trang chính sách bảo mật do Admin biên tập.</summary>
+    /// <summary>Giữ route cũ (footer cửa hàng vẫn link tới), trỏ sang trang chính sách bảo mật do Admin biên tập.</summary>
     public IActionResult Privacy() => RedirectToActionPermanent(nameof(Policy), new { slug = "bao-mat" });
 
     public async Task<IActionResult> Policy(string slug, CancellationToken ct)

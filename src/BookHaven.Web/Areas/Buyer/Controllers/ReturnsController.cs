@@ -124,7 +124,7 @@ public class ReturnsController(
         var deadline = deliveredAt + orderingOptions.Value.ReturnWindow;
         if (clock.GetUtcNow().UtcDateTime > deadline)
         {
-            TempData["Error"] = "Đơn hàng đã quá thời hạn yêu cầu đổi trả theo quy định (BR-06).";
+            TempData["Error"] = "Đơn hàng đã quá thời hạn yêu cầu đổi trả theo quy định.";
             return RedirectToAction(nameof(Index));
         }
 

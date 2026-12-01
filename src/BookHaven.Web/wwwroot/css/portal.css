@@ -1,0 +1,158 @@
+/* UI-05 (Hiệp): Seller Center + Quản trị theo giao diện tối (mockup hình 7–11).
+   Khung + menu bên + ghi đè màu thành phần Bootstrap — chỉ áp trong .bh-portal-shell để không ảnh hưởng trang cửa hàng. */
+
+/* ---------- Nút Seller Center / Quản trị trên header: sáng khi đang ở khu tương ứng ---------- */
+.bh-portal.is-active { background: #f4d4a1; border-color: #f4d4a1; color: #1b1712; }
+
+/* ---------- Khung: menu bên + nội dung ---------- */
+.bh-portal-shell { display: grid; grid-template-columns: minmax(12rem, 14.5rem) minmax(0, 1fr); gap: 1.5rem; align-items: start; }
+.bh-portal-content { min-width: 0; }
+
+.bh-portal-nav {
+    position: sticky;
+    top: 1rem;
+    padding: 1.1rem .75rem 1rem;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 1.4rem;
+    background: linear-gradient(180deg, rgba(36, 34, 36, 0.92) 0%, rgba(18, 17, 19, 0.96) 100%);
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+}
+.bh-portal-nav .bh-eyebrow { padding: 0 .6rem; }
+.bh-portal-nav-title { margin: .3rem 0 .9rem; padding: 0 .6rem; font: 700 1.2rem/1.25 'Noto Serif', Georgia, serif; color: #faf8f5; }
+.bh-portal-nav ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .2rem; }
+.bh-portal-nav ul a {
+    display: flex;
+    align-items: center;
+    min-height: 2.6rem;
+    padding: 0 .8rem;
+    border-radius: .85rem;
+    color: rgba(250, 245, 235, 0.86);
+    font-size: .88rem;
+    font-weight: 500;
+    text-decoration: none;
+}
+.bh-portal-nav ul a:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
+.bh-portal-nav ul a.is-active { background: #faf8f5; color: #141210; font-weight: 700; }
+.bh-portal-nav-foot {
+    display: block;
+    margin-top: .9rem;
+    padding: .9rem .6rem 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+    color: #f4d4a1;
+    font-size: .84rem;
+    font-weight: 600;
+}
+
+@media (max-width: 991.98px) {
+    .bh-portal-shell { grid-template-columns: minmax(0, 1fr); }
+    .bh-portal-nav { position: static; }
+    .bh-portal-nav ul { flex-direction: row; flex-wrap: wrap; }
+    .bh-portal-nav ul a { min-height: 2.4rem; }
+}
+
+/* ---------- Đầu trang + ô số liệu (Tổng quan, Đơn hàng toàn sàn...) ---------- */
+.bh-portal-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: .9rem; margin-bottom: 1.25rem; }
+.bh-portal-head h1 { margin: .25rem 0 .2rem; font-size: clamp(1.6rem, 3.5vw, 2.2rem); }
+.bh-portal-head p { margin: 0; color: rgba(250, 245, 235, 0.78); font-size: .88rem; }
+.bh-portal-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+
+.bh-stat {
+    height: 100%;
+    padding: 1rem 1.1rem;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 1.1rem;
+    background: linear-gradient(180deg, rgba(24, 24, 28, 0.9) 0%, rgba(12, 12, 15, 0.97) 100%);
+}
+.bh-stat.is-warn { border-color: rgba(244, 212, 161, 0.55); }
+.bh-stat-label { margin: 0; color: rgba(250, 245, 235, 0.72); font-size: .78rem; }
+.bh-stat-value { margin: .2rem 0; font-size: 1.75rem; font-weight: 700; line-height: 1.2; color: #faf8f5; }
+.bh-stat-value small { font-size: .85rem; font-weight: 500; color: rgba(250, 245, 235, 0.7); }
+.bh-stat-value.is-gold { color: #f4d4a1; }
+.bh-stat-value.is-good { color: #9be3b4; }
+.bh-stat-note { margin: 0; color: rgba(250, 245, 235, 0.72); font-size: .78rem; }
+
+/* ---------- Ghi đè màu Bootstrap cho các view hiện có ---------- */
+.bh-portal-shell .card {
+    --bs-card-bg: transparent;
+    --bs-card-cap-bg: transparent;
+    --bs-card-border-color: rgba(255, 255, 255, 0.12);
+    background: linear-gradient(180deg, rgba(24, 24, 28, 0.88) 0%, rgba(12, 12, 15, 0.95) 100%);
+    border-radius: 1.25rem;
+}
+.bh-portal-shell .card-header { border-bottom-color: rgba(255, 255, 255, 0.1); padding: .9rem 1.1rem; }
+.bh-portal-shell .card-header strong, .bh-portal-shell .card-title { font-family: 'Noto Serif', Georgia, serif; }
+.bh-portal-shell .card.border-success, .bh-portal-shell .card.border-warning, .bh-portal-shell .card.border-danger { border-color: rgba(244, 212, 161, 0.5) !important; }
+
+.bh-portal-shell .table {
+    --bs-table-bg: transparent;
+    --bs-table-color: #faf5e9;
+    --bs-table-border-color: rgba(255, 255, 255, 0.1);
+    --bs-table-striped-bg: rgba(255, 255, 255, 0.035);
+    --bs-table-hover-bg: rgba(255, 255, 255, 0.06);
+    --bs-table-hover-color: #fff;
+    margin-bottom: 0;
+}
+.bh-portal-shell .table > thead th {
+    color: rgba(244, 212, 161, 0.9);
+    font-size: .7rem;
+    font-weight: 700;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    border-bottom-color: rgba(255, 255, 255, 0.16);
+}
+.bh-portal-shell .table-light, .bh-portal-shell .table > thead.table-light th { --bs-table-bg: rgba(255, 255, 255, 0.05); --bs-table-color: #faf5e9; }
+.bh-portal-shell .table-responsive {
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 1.1rem;
+    background: rgba(10, 10, 12, 0.55);
+}
+.bh-portal-shell .card .table-responsive { border: 0; border-radius: 0; background: transparent; }
+
+.bh-portal-shell .bg-light, .bh-portal-shell .bg-white { background-color: rgba(255, 255, 255, 0.06) !important; color: #faf5e9; }
+.bh-portal-shell .text-dark { color: #faf5e9 !important; }
+.bh-portal-shell .text-muted { color: rgba(250, 245, 235, 0.7) !important; }
+.bh-portal-shell .text-success { color: #9be3b4 !important; }
+.bh-portal-shell .text-warning, .bh-portal-shell .text-warning-emphasis { color: #f4d4a1 !important; }
+.bh-portal-shell .border, .bh-portal-shell .border-top, .bh-portal-shell .border-bottom { border-color: rgba(255, 255, 255, 0.12) !important; }
+.bh-portal-shell .rounded { border-radius: 1rem !important; }
+
+.bh-portal-shell .list-group { --bs-list-group-bg: transparent; --bs-list-group-color: #faf5e9; --bs-list-group-border-color: rgba(255, 255, 255, 0.1); --bs-list-group-action-hover-bg: rgba(255, 255, 255, 0.06); --bs-list-group-action-hover-color: #fff; }
+.bh-portal-shell .alert { border-radius: 1rem; }
+.bh-portal-shell .alert-light, .bh-portal-shell .alert-secondary { --bs-alert-bg: rgba(255, 255, 255, 0.06); --bs-alert-color: #faf5e9; --bs-alert-border-color: rgba(255, 255, 255, 0.14); }
+.bh-portal-shell .badge { font-weight: 600; letter-spacing: .02em; }
+.bh-portal-shell .text-bg-light { background-color: rgba(255, 255, 255, 0.16) !important; color: #faf5e9 !important; }
+.bh-portal-shell .text-bg-warning { background-color: #f4d4a1 !important; color: #1b1712 !important; }
+
+.bh-portal-shell .btn { border-radius: 999px; font-weight: 600; }
+.bh-portal-shell .btn-success { --bs-btn-bg: #3f8f5f; --bs-btn-border-color: #3f8f5f; --bs-btn-hover-bg: #4aa56e; --bs-btn-hover-border-color: #4aa56e; }
+.bh-portal-shell .btn-outline-success { --bs-btn-color: #9be3b4; --bs-btn-border-color: #5fae7f; --bs-btn-hover-bg: #3f8f5f; --bs-btn-hover-border-color: #3f8f5f; --bs-btn-hover-color: #fff; }
+.bh-portal-shell .btn-link { --bs-btn-color: #f4d4a1; --bs-btn-hover-color: #ffedcd; }
+.bh-portal-shell .form-label, .bh-portal-shell label { color: rgba(250, 245, 235, 0.88); }
+.bh-portal-shell .form-text { color: rgba(250, 245, 235, 0.65); }
+.bh-portal-shell .form-control, .bh-portal-shell .form-select { border-color: rgba(255, 255, 255, 0.18); border-radius: .8rem; }
+.bh-portal-shell .form-control::placeholder { color: rgba(250, 245, 235, 0.45); }
+.bh-portal-shell .form-control[type="date"] { color-scheme: dark; }
+.bh-portal-shell .nav-tabs { --bs-nav-tabs-border-color: rgba(255, 255, 255, 0.14); --bs-nav-tabs-link-active-bg: rgba(255, 255, 255, 0.08); --bs-nav-tabs-link-active-color: #fff; --bs-nav-tabs-link-active-border-color: rgba(255, 255, 255, 0.18); }
+.bh-portal-shell .page-link { --bs-pagination-bg: transparent; --bs-pagination-border-color: rgba(255, 255, 255, 0.18); --bs-pagination-color: #f4d4a1; --bs-pagination-active-bg: #faf8f5; --bs-pagination-active-color: #141210; --bs-pagination-active-border-color: #faf8f5; }
+.bh-portal-shell h1 { font-size: clamp(1.6rem, 3.5vw, 2.2rem); }
+
+/* ---------- Trang Thông báo: 1 kiểu chung cho cửa hàng / Seller Center / Quản trị ---------- */
+.bh-notification-list { display: flex; flex-direction: column; gap: .5rem; }
+.bh-notification form, form.bh-notification { margin: 0; }
+.bh-notification {
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 1rem;
+    background: rgba(255, 255, 255, 0.05);
+    overflow: hidden;
+}
+.bh-notification.is-unread { border-color: rgba(244, 212, 161, 0.55); box-shadow: inset 4px 0 0 #f4d4a1; }
+.bh-notification button { display: block; width: 100%; padding: .9rem 1.1rem; border: 0; background: transparent; color: #faf5e9; text-align: left; font: inherit; }
+.bh-notification button:hover { background: rgba(255, 255, 255, 0.06); }
+.bh-notification.is-unread button > span:first-child { font-weight: 700; }
+.bh-notifications .pagination { --bs-pagination-bg: transparent; --bs-pagination-border-color: rgba(255, 255, 255, 0.18); --bs-pagination-color: #f4d4a1; --bs-pagination-disabled-bg: transparent; --bs-pagination-disabled-color: rgba(250, 245, 235, 0.6); }
+
+/* Bảng trong khu quản lý: không bẻ chữ từng ký tự (foliom.css cho cột đầu overflow-wrap:anywhere) — bảng hẹp thì cuộn ngang trong .table-responsive. */
+.bh-portal-shell .table th, .bh-portal-shell .table td,
+.bh-portal-shell .table th:first-child, .bh-portal-shell .table td:first-child { overflow-wrap: normal; word-break: normal; }
+.bh-portal-shell .table > tbody > tr > th:first-child a { white-space: nowrap; }
+.bh-portal-shell .badge { white-space: nowrap; }
