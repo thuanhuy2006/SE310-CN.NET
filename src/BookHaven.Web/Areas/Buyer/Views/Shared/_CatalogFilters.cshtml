@@ -1,44 +1,55 @@
 @using BookHaven.Web.Services.Storefront
 @model CatalogFilterViewModel
-<form method="get" asp-area="Buyer" asp-controller="@Model.Controller" asp-action="Index" class="row g-2 align-items-end mb-3">
+@* UI-03 (Hiệp): bộ lọc dùng chung cho Tìm sách (Catalog) và trang shop (Shop), style theo mockup. *@
+@{
+    var q = Model.Query;
+    var prefix = Model.Controller.ToLowerInvariant();
+}
+<form method="get" asp-area="Buyer" asp-controller="@Model.Controller" asp-action="Index" class="bh-filter" aria-label="Bộ lọc tìm sách">
     @if (Model.SellerId is not null)
     {
         <input type="hidden" name="sellerId" value="@Model.SellerId" />
     }
-    <div class="col-12 col-md-4">
-        <label class="form-label small mb-1" for="filter-q">Tìm sách</label>
-        <input id="filter-q" name="q" value="@Model.Query.Q" class="form-control" placeholder="Nhập tên sách (không cần dấu)..." />
-    </div>
-    <div class="col-6 col-md-2">
-        <label class="form-label small mb-1" for="filter-category">Thể loại</label>
-        <select id="filter-category" name="categoryId" class="form-select" asp-items="Model.CategoryOptions"></select>
-    </div>
-    <div class="col-6 col-md-2">
-        <label class="form-label small mb-1" for="filter-format">Định dạng</label>
-        <select id="filter-format" name="format" class="form-select">
+    <label class="bh-field bh-field--wide" for="@prefix-q">Tên sách, tác giả hoặc ISBN
+        <input id="@prefix-q" name="q" type="search" value="@q.Q" class="bh-input" placeholder="Ví dụ: so do, Tô Hoài, 978…" />
+    </label>
+    <label class="bh-field" for="@prefix-category">Thể loại
+        <select id="@prefix-category" name="categoryId" class="bh-input" asp-items="Model.CategoryOptions"></select>
+    </label>
+    <label class="bh-field" for="@prefix-format">Định dạng
+        <select id="@prefix-format" name="format" class="bh-input">
             <option value="">Tất cả</option>
-            <option value="Physical" selected="@(Model.Query.Format?.ToString() == "Physical")">Sách giấy</option>
-            <option value="Ebook" selected="@(Model.Query.Format?.ToString() == "Ebook")">Ebook</option>
+            <option value="Physical" selected="@(q.Format?.ToString() == "Physical")">Sách giấy</option>
+            <option value="Ebook" selected="@(q.Format?.ToString() == "Ebook")">Ebook</option>
         </select>
-    </div>
-    <div class="col-6 col-md-2">
-        <label class="form-label small mb-1" for="filter-min">Giá từ (đ)</label>
-        <input id="filter-min" name="minPrice" type="number" min="0" step="1000" value="@Model.Query.MinPrice" class="form-control" />
-    </div>
-    <div class="col-6 col-md-2">
-        <label class="form-label small mb-1" for="filter-max">Giá đến (đ)</label>
-        <input id="filter-max" name="maxPrice" type="number" min="0" step="1000" value="@Model.Query.MaxPrice" class="form-control" />
-    </div>
-    <div class="col-8 col-md-3">
-        <label class="form-label small mb-1" for="filter-sort">Sắp xếp</label>
-        <select id="filter-sort" name="sort" class="form-select">
-            <option value="Relevance" selected="@(Model.Query.Sort.ToString() == "Relevance")">Liên quan nhất</option>
-            <option value="Newest" selected="@(Model.Query.Sort.ToString() == "Newest")">Mới nhất</option>
-            <option value="PriceAsc" selected="@(Model.Query.Sort.ToString() == "PriceAsc")">Giá tăng dần</option>
-            <option value="PriceDesc" selected="@(Model.Query.Sort.ToString() == "PriceDesc")">Giá giảm dần</option>
+    </label>
+    <label class="bh-field" for="@prefix-min">Giá từ (₫)
+        <input id="@prefix-min" name="minPrice" type="number" min="0" step="1000" value="@q.MinPrice" class="bh-input" placeholder="0" />
+    </label>
+    <label class="bh-field" for="@prefix-max">Giá đến (₫)
+        <input id="@prefix-max" name="maxPrice" type="number" min="0" step="1000" value="@q.MaxPrice" class="bh-input" placeholder="500000" />
+    </label>
+    <label class="bh-field" for="@prefix-author">Tác giả
+        <input id="@prefix-author" name="author" value="@q.Author" maxlength="200" class="bh-input" placeholder="Ví dụ: Tô Hoài" />
+    </label>
+    <label class="bh-field" for="@prefix-publisher">Nhà xuất bản
+        <input id="@prefix-publisher" name="publisher" value="@q.Publisher" maxlength="200" class="bh-input" placeholder="Ví dụ: NXB Trẻ" />
+    </label>
+    <label class="bh-field" for="@prefix-rating">Đánh giá
+        <select id="@prefix-rating" name="minRating" class="bh-input">
+            <option value="">Mọi mức sao</option>
+            <option value="4" selected="@(q.MinRating == 4)">Từ 4★ trở lên</option>
+            <option value="3" selected="@(q.MinRating == 3)">Từ 3★ trở lên</option>
         </select>
-    </div>
-    <div class="col-4 col-md-2">
-        <button type="submit" class="btn btn-primary w-100">Lọc</button>
-    </div>
+    </label>
+    <label class="bh-field" for="@prefix-sort">Sắp xếp
+        <select id="@prefix-sort" name="sort" class="bh-input">
+            <option value="Relevance" selected="@(q.Sort == StorefrontSort.Relevance)">Liên quan nhất</option>
+            <option value="BestSelling" selected="@(q.Sort == StorefrontSort.BestSelling)">Bán chạy</option>
+            <option value="Newest" selected="@(q.Sort == StorefrontSort.Newest)">Mới nhất</option>
+            <option value="PriceAsc" selected="@(q.Sort == StorefrontSort.PriceAsc)">Giá thấp → cao</option>
+            <option value="PriceDesc" selected="@(q.Sort == StorefrontSort.PriceDesc)">Giá cao → thấp</option>
+        </select>
+    </label>
+    <button type="submit" class="bh-pill bh-pill--gold bh-field--wide">Lọc kết quả</button>
 </form>

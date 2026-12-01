@@ -34,7 +34,7 @@
                     <tr>
                         <td class="fw-semibold">@o.Code</td>
                         <td>@Model.SellerNames.GetValueOrDefault(o.SellerId, "Người bán")</td>
-                        <td>@(o.IsEbookOnly ? "Ebook (BR-17)" : "Sách giấy (BR-06/07)")</td>
+                        <td>@(o.IsEbookOnly ? "Ebook" : "Sách giấy")</td>
                         <td class="text-end">@OrderFormat.Vnd(o.Total)</td>
                         <td>@OrderFormat.Time(deadline)</td>
                         <td class="text-end">

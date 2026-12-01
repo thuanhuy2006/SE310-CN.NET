@@ -12,7 +12,6 @@ public static class StorefrontServiceCollectionExtensions
         services.AddScoped<IStorefrontCatalogService, StorefrontCatalogService>();
         services.AddScoped<IHomepageService, HomepageService>();
         services.AddScoped<IShopService, ShopService>();
-        services.AddScoped<IBannerImageStore, BannerImageStore>();
         services.AddScoped<IContentAdminService, ContentAdminService>();
         services.AddScoped<IDashboardService, DashboardService>();
         return services;

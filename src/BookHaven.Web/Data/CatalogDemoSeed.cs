@@ -67,6 +67,7 @@ public static class CatalogDemoSeed
             {
                 product.Author = edition.Author;
                 product.Publisher = DemoEditions.Publisher;
+                product.NormalizedPublisher = VietnameseSearch.Normalize(DemoEditions.Publisher);
                 product.Description = edition.Description;
                 product.CoverImagePath ??= edition.CoverUrl;
             }

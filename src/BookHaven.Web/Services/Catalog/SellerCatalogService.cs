@@ -536,6 +536,7 @@ public sealed class SellerCatalogService(ApplicationDbContext db, TimeProvider c
         product.Author = author;
         product.NormalizedAuthor = author is null ? null : VietnameseSearch.Normalize(author);
         product.Publisher = OptionalText(form.Publisher, 200, "Tên nhà xuất bản");
+        product.NormalizedPublisher = product.Publisher is null ? null : VietnameseSearch.Normalize(product.Publisher);
         product.Description = OptionalText(form.Description, 2000, "Mô tả");
         product.Isbn = NormalizeIsbn(form.Isbn);
 

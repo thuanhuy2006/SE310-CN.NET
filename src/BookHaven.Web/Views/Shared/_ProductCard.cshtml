@@ -5,10 +5,9 @@
 @*
     UI-02 (Hiệp): thẻ sách dùng chung (trang chủ, Tìm sách, trang shop) theo mockup:
     1 sách = 1 thẻ, có ảnh bìa (hoặc bìa vẽ sẵn theo tên sách), tác giả, shop, đánh giá, định dạng, giá thấp nhất và nút "+ Giỏ".
-    Sách có nhiều phiên bản: "+ Giỏ" mở danh sách phiên bản để chọn. PR UI-04 sẽ thêm link sang trang chi tiết sách.
+    Sách có nhiều phiên bản: "+ Giỏ" mở danh sách phiên bản để chọn (partial _AddToCart, UI-03). PR UI-04 sẽ thêm link sang trang chi tiết sách.
 *@
 @{
-    var returnUrl = Context.Request.Path + Context.Request.QueryString;
     var formats = string.Join(" · ", new[] { Model.HasPhysical ? "Sách giấy" : null, Model.HasEbook ? "Ebook" : null }.Where(x => x is not null));
     var priceFrom = Model.Skus.Select(s => s.Price).Distinct().Count() > 1;
     var coverTone = Model.ProductId % 8;
@@ -64,38 +63,7 @@
         <div class="bh-book-foot">
             <span class="bh-book-price">@(Model.MinPrice > 0 ? (priceFrom ? "từ " : "") + OrderFormat.Vnd(Model.MinPrice) : "Liên hệ")</span>
 
-            @if (Model.Skus.Count == 1)
-            {
-                var sku = Model.Skus[0];
-                <form asp-area="Buyer" asp-controller="Cart" asp-action="Add" method="post">
-                    <input type="hidden" name="skuId" value="@sku.SkuId" />
-                    <input type="hidden" name="quantity" value="1" />
-                    <input type="hidden" name="returnUrl" value="@returnUrl" />
-                    <button class="bh-add-btn" type="submit" disabled="@(sku.Stock == 0)"
-                            aria-label="Thêm @Model.Title (@sku.Name) vào giỏ">+ Giỏ</button>
-                </form>
-            }
-            else if (Model.Skus.Count > 1)
-            {
-                <details class="bh-add">
-                    <summary class="bh-add-btn" aria-label="Chọn phiên bản @Model.Title để thêm vào giỏ">+ Giỏ</summary>
-                    <div class="bh-add-menu">
-                        <p class="bh-add-head">Chọn phiên bản</p>
-                        @foreach (var sku in Model.Skus.OrderBy(s => s.Format).ThenBy(s => s.Price))
-                        {
-                            <form asp-area="Buyer" asp-controller="Cart" asp-action="Add" method="post">
-                                <input type="hidden" name="skuId" value="@sku.SkuId" />
-                                <input type="hidden" name="quantity" value="1" />
-                                <input type="hidden" name="returnUrl" value="@returnUrl" />
-                                <button class="bh-add-option" type="submit" disabled="@(sku.Stock == 0)">
-                                    <span>@sku.Name <small>@OrderFormat.Format(sku.Format)@(sku.Stock == 0 ? " · hết hàng" : "")</small></span>
-                                    <strong>@OrderFormat.Vnd(sku.Price)</strong>
-                                </button>
-                            </form>
-                        }
-                    </div>
-                </details>
-            }
+            <partial name="_AddToCart" model="new AddToCartButton(Model)" />
         </div>
     </article>
 </div>

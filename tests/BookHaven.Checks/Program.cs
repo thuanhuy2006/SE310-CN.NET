@@ -177,6 +177,7 @@ var detailed = await db.Products.AsNoTracking().SingleAsync(p => p.Id == detaile
 SCheck(detailed.Author == "Vũ Trọng Phụng" && detailed.NormalizedAuthor == "vu trong phung", "Author trimmed + NormalizedAuthor for accent-insensitive search");
 SCheck(detailed.Isbn == "9780306406157", "ISBN stored without hyphens");
 SCheck(detailed.PublishYear == 2020 && detailed.PageCount == 284 && detailed.Publisher == "NXB Văn học", "Publisher, year, page count saved");
+SCheck(detailed.NormalizedPublisher == "nxb van hoc", "UI-03: NormalizedPublisher for accent-insensitive publisher filter");
 SCheck(SellerCatalogService.NormalizeIsbn("0-306-40615-2") == "0306406152", "Valid ISBN-10 accepted");
 await SReject(() => catalog.CreateAsync(sellerA.Id, new SellerProductCreateForm
 {

@@ -1,29 +1,37 @@
 using BookHaven.Web.Data;
 using BookHaven.Web.Models;
-using BookHaven.Web.Models.Storefront;
 using Microsoft.EntityFrameworkCore;
 
 namespace BookHaven.Web.Services.Storefront;
 
+/// <summary>
+/// UI-03 (Hiệp): trang chủ mới — hero lấy từ sách nổi bật (bỏ banner), khối "Danh mục sách" lọc theo thể loại + sắp xếp.
+/// Categories: thể loại cha rồi đến thể loại con (dùng cho các nút lọc).
+/// </summary>
 public record HomepageViewModel(
-    IReadOnlyList<Banner> Banners,
     IReadOnlyList<ProductCard> Featured,
-    IReadOnlyList<Category> TopCategories);
+    IReadOnlyList<Category> Categories,
+    IReadOnlyList<ProductCard> Books,
+    int TotalBooks,
+    int? CategoryId,
+    StorefrontSort Sort);
 
-/// <summary>BUY-02: trang chủ — banner, sách nổi bật, danh mục nhanh (ADM-09 quản trị nội dung).</summary>
+/// <summary>BUY-02: trang chủ — sách nổi bật (ADM-09), danh mục, sách theo thể loại.</summary>
 public interface IHomepageService
 {
-    Task<HomepageViewModel> GetAsync(CancellationToken ct = default);
+    Task<HomepageViewModel> GetAsync(int? categoryId = null, StorefrontSort sort = StorefrontSort.Newest, CancellationToken ct = default);
 }
 
 public class HomepageService(ApplicationDbContext db, IStorefrontCatalogService catalog) : IHomepageService
 {
-    private const int FeaturedLimit = 8;
+    private const int FeaturedLimit = 6;
+    public const int HomeBookLimit = 8;
+    /// <summary>Các kiểu sắp xếp cho khối "Danh mục sách" ở trang chủ.</summary>
+    public static readonly StorefrontSort[] HomeSorts = [StorefrontSort.Newest, StorefrontSort.BestSelling, StorefrontSort.PriceAsc];
 
-    public async Task<HomepageViewModel> GetAsync(CancellationToken ct = default)
+    public async Task<HomepageViewModel> GetAsync(int? categoryId = null, StorefrontSort sort = StorefrontSort.Newest, CancellationToken ct = default)
     {
-        var banners = await db.Banners.AsNoTracking().Where(b => b.IsActive)
-            .OrderBy(b => b.DisplayOrder).ThenBy(b => b.Id).ToListAsync(ct);
+        if (!HomeSorts.Contains(sort)) sort = StorefrontSort.Newest;
 
         var featuredIds = await db.Products.AsNoTracking()
             .Where(p => p.IsPublished && p.IsFeatured)
@@ -35,9 +43,13 @@ public class HomepageService(ApplicationDbContext db, IStorefrontCatalogService 
         // GetByIdsAsync giữ đúng thứ tự FeaturedSortOrder và không bị giới hạn bởi phân trang của SearchAsync.
         var featured = await catalog.GetByIdsAsync(featuredIds, ct);
 
-        var topCategories = await db.Categories.AsNoTracking()
-            .Where(c => c.ParentId == null).OrderBy(c => c.Name).ToListAsync(ct);
+        var all = await db.Categories.AsNoTracking().ToListAsync(ct);
+        var categories = all.Where(c => c.ParentId == null).OrderBy(c => c.Name)
+            .SelectMany(top => new[] { top }.Concat(all.Where(c => c.ParentId == top.Id).OrderBy(c => c.Name)))
+            .ToList();
+        if (categoryId is int id && all.All(c => c.Id != id)) categoryId = null;
 
-        return new HomepageViewModel(banners, featured, topCategories);
+        var books = await catalog.SearchAsync(new StorefrontSearchQuery { CategoryId = categoryId, Sort = sort, Page = 1 }, ct);
+        return new HomepageViewModel(featured, categories, books.Items.Take(HomeBookLimit).ToList(), books.TotalCount, categoryId, sort);
     }
 }

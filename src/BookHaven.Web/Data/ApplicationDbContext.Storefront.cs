@@ -10,7 +10,6 @@ namespace BookHaven.Web.Data;
 public partial class ApplicationDbContext
 {
     public DbSet<Review> Reviews => Set<Review>();
-    public DbSet<Banner> Banners => Set<Banner>();
     public DbSet<StaticPage> StaticPages => Set<StaticPage>();
 
     private void ConfigureStorefront(ModelBuilder builder)
@@ -21,9 +20,6 @@ public partial class ApplicationDbContext
         review.HasIndex(x => x.SellerId);
         review.HasOne<Order>().WithMany().HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Restrict);
         review.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.BuyerId).OnDelete(DeleteBehavior.Restrict);
-
-        var banner = builder.Entity<Banner>();
-        banner.HasIndex(x => new { x.IsActive, x.DisplayOrder });
 
         var page = builder.Entity<StaticPage>();
         page.HasIndex(x => x.Slug).IsUnique();
