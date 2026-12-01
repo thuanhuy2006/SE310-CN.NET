@@ -1,55 +1,83 @@
 @model FeaturedPageViewModel
+@* UI-05 (Hiệp): vẽ lại theo mockup hình 11 — bảng sách có bìa nhỏ, trạng thái, ô thứ tự; nút Lưu / Bỏ nổi bật / Đặt nổi bật. *@
 @{
     ViewData["Title"] = "Sách nổi bật";
 }
-<h1>Sách nổi bật</h1>
-<p class="text-muted">Chọn sách hiển thị ở mục "Sách nổi bật" trên trang chủ; số thứ tự nhỏ hơn hiển thị trước.</p>
+<div class="bh-portal-head">
+    <div>
+        <p class="bh-eyebrow">Quản trị · Nội dung trang chủ</p>
+        <h1>Sách nổi bật</h1>
+        <p>Sách được chọn sẽ chạy trong hero và mục "Sách nổi bật" ở trang chủ. Số thứ tự nhỏ hiện trước.</p>
+    </div>
+</div>
 @if (TempData["Success"] is string success) { <div class="alert alert-success" role="status">@success</div> }
 @if (TempData["Error"] is string error) { <div class="alert alert-danger" role="alert">@error</div> }
-@if (Model.Items.Count == 0)
-{
-    <p>Chưa có sách nào đang bán.</p>
-}
-else
-{
-    <div class="table-responsive"><table class="table align-middle">
-        <thead><tr><th>Sách</th><th>Người bán</th><th>Trạng thái</th><th style="width:16rem">Thao tác</th></tr></thead>
-        <tbody>
-        @foreach (var product in Model.Items)
-        {
-            <tr class="@(product.IsFeatured ? "table-success" : "")">
-                <td>@product.Title</td>
-                <td>@product.SellerLabel</td>
-                <td>@(product.IsFeatured ? $"Nổi bật (thứ tự {product.FeaturedSortOrder})" : "—")</td>
-                <td>
-                    <div class="d-flex gap-2">
-                        <form asp-action="ToggleFeatured" method="post" class="d-flex gap-1">
-                            <input type="hidden" name="productId" value="@product.ProductId" />
-                            <input type="hidden" name="isFeatured" value="true" />
-                            <input name="sortOrder" type="number" value="@product.FeaturedSortOrder" class="form-control form-control-sm" style="width:4.5rem" title="Thứ tự" />
-                            <button type="submit" class="btn btn-sm btn-primary">Đặt</button>
-                        </form>
-                        <form asp-action="ToggleFeatured" method="post">
-                            <input type="hidden" name="productId" value="@product.ProductId" />
-                            <input type="hidden" name="isFeatured" value="false" />
-                            <input type="hidden" name="sortOrder" value="0" />
-                            <button type="submit" class="btn btn-sm btn-outline-secondary">Bỏ</button>
-                        </form>
-                    </div>
-                </td>
-            </tr>
-        }
-        </tbody>
-    </table></div>
-    @if (Model.TotalPages > 1)
+
+<div class="card">
+    @if (Model.Items.Count == 0)
     {
-        <nav aria-label="Phân trang">
-            <ul class="pagination flex-wrap">
-                @for (var p = 1; p <= Model.TotalPages; p++)
-                {
-                    <li class="page-item @(p == Model.Page ? "active" : "")"><a class="page-link" asp-action="Featured" asp-route-page="@p">@p</a></li>
-                }
-            </ul>
-        </nav>
+        <div class="card-body text-muted">Chưa có sách nào đang bán.</div>
     }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table align-middle">
+                <thead><tr><th class="ps-3">Sách</th><th>Người bán</th><th>Trạng thái</th><th>Thứ tự</th><th class="pe-3 text-end">Thao tác</th></tr></thead>
+                <tbody>
+                @foreach (var product in Model.Items)
+                {
+                    var formId = $"featured-{product.ProductId}";
+                    <tr>
+                        <td class="ps-3">
+                            <span class="d-flex align-items-center gap-3">
+                                @if (!string.IsNullOrEmpty(product.CoverUrl))
+                                {
+                                    <img src="@product.CoverUrl" alt="" width="34" height="48" class="rounded-1 flex-shrink-0" style="object-fit:cover" />
+                                }
+                                else
+                                {
+                                    <span class="bh-cover-drawn bh-cover-@(product.ProductId % 8) rounded-1 flex-shrink-0" style="width:34px;height:48px" aria-hidden="true"></span>
+                                }
+                                <span class="fw-semibold">@product.Title</span>
+                            </span>
+                        </td>
+                        <td>@product.SellerLabel</td>
+                        <td>@if (product.IsFeatured) { <span class="badge text-bg-warning">Nổi bật</span> } else { <span class="text-muted">—</span> }</td>
+                        <td>
+                            <label class="visually-hidden" for="@formId-order">Thứ tự của @product.Title</label>
+                            <input id="@formId-order" form="@formId" name="sortOrder" type="number" value="@product.FeaturedSortOrder" class="form-control form-control-sm" style="width:4.5rem" />
+                        </td>
+                        <td class="pe-3 text-end text-nowrap">
+                            <form id="@formId" asp-action="ToggleFeatured" method="post" class="d-inline">
+                                <input type="hidden" name="productId" value="@product.ProductId" />
+                                <input type="hidden" name="isFeatured" value="true" />
+                                <button type="submit" class="btn btn-sm @(product.IsFeatured ? "btn-primary" : "btn-outline-primary")">@(product.IsFeatured ? "Lưu" : "Đặt nổi bật")</button>
+                            </form>
+                            @if (product.IsFeatured)
+                            {
+                                <form asp-action="ToggleFeatured" method="post" class="d-inline">
+                                    <input type="hidden" name="productId" value="@product.ProductId" />
+                                    <input type="hidden" name="isFeatured" value="false" />
+                                    <input type="hidden" name="sortOrder" value="0" />
+                                    <button type="submit" class="btn btn-sm btn-outline-secondary">Bỏ nổi bật</button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+@if (Model.TotalPages > 1)
+{
+    <nav aria-label="Phân trang" class="mt-3">
+        <ul class="pagination flex-wrap">
+            @for (var p = 1; p <= Model.TotalPages; p++)
+            {
+                <li class="page-item @(p == Model.Page ? "active" : "")"><a class="page-link" asp-action="Featured" asp-route-page="@p">@p</a></li>
+            }
+        </ul>
+    </nav>
 }

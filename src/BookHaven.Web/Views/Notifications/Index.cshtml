@@ -13,15 +13,18 @@
     var totalPages = (int)ViewBag.TotalPages;
     var hasUnread = Model.Any(n => !n.IsRead);
 }
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+@* UI-05 (Hiệp): 3 layout (cửa hàng / Seller Center / Quản trị) đều tối nên trang này dùng 1 kiểu chung (.bh-notifications trong portal.css). *@
+<div class="bh-notifications">
+<div class="bh-portal-head">
     <div>
-        <h1 class="@(portal is null ? "" : "h3") mb-1">Thông báo</h1>
-        <p class="text-muted mb-0">Cập nhật về đơn hàng, hồ sơ shop và tài khoản của bạn.</p>
+        <p class="bh-eyebrow">@(portal switch { "seller" => "Seller Center", "admin" => "Quản trị", _ => "Tài khoản" })</p>
+        <h1>Thông báo</h1>
+        <p>Cập nhật về đơn hàng, hồ sơ shop và tài khoản của bạn.</p>
     </div>
     @if (hasUnread)
     {
         <form method="post" asp-action="MarkAllRead" asp-route-portal="@portal">
-            <button type="submit" class="btn btn-outline-primary btn-sm">Đánh dấu tất cả đã đọc</button>
+            <button type="submit" class="bh-pill">Đánh dấu tất cả đã đọc</button>
         </form>
     }
 </div>
@@ -29,20 +32,20 @@
 
 @if (Model.Count == 0)
 {
-    <div class="card"><div class="card-body text-muted">Bạn chưa có thông báo nào.</div></div>
+    <div class="bh-panel bh-muted">Bạn chưa có thông báo nào.</div>
 }
 else
 {
-    <div class="list-group mb-3">
+    <div class="bh-notification-list mb-3">
         @foreach (var n in Model)
         {
-            <form method="post" asp-action="Open" asp-route-id="@n.Id" asp-route-portal="@portal" class="list-group-item p-0 @(n.IsRead ? "" : "border-start border-4 border-primary")">
-                <button type="submit" class="btn w-100 text-start p-3 rounded-0 @(n.IsRead ? "" : "fw-semibold")">
+            <form method="post" asp-action="Open" asp-route-id="@n.Id" asp-route-portal="@portal" class="bh-notification @(n.IsRead ? "" : "is-unread")">
+                <button type="submit">
                     <span class="d-flex justify-content-between align-items-start gap-2">
                         <span>@n.Title</span>
-                        <small class="text-muted fw-normal text-nowrap">@OrderFormat.Time(n.CreatedAt)</small>
+                        <small class="bh-muted text-nowrap">@OrderFormat.Time(n.CreatedAt)</small>
                     </span>
-                    <span class="d-block small text-muted fw-normal mt-1">@n.Message</span>
+                    <span class="d-block small bh-muted mt-1">@n.Message</span>
                     @if (!n.IsRead) { <span class="visually-hidden">(chưa đọc)</span> }
                 </button>
             </form>
@@ -64,3 +67,4 @@ else
         </nav>
     }
 }
+</div>
