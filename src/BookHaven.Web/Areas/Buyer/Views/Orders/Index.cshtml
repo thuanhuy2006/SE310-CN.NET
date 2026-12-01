@@ -16,7 +16,7 @@
 {
     <div class="card card-body mb-3">
         <p>Chưa có đơn hàng nào@(Model.Status is null ? "" : " ở trạng thái này").</p>
-        @if (Model.Status is null) { <a class="align-self-start" href="/shop/">Khám phá cửa hàng</a> }
+        @if (Model.Status is null) { <a class="align-self-start" href="~/">Khám phá cửa hàng</a> }
         else { <a class="align-self-start" asp-action="Index">Xem tất cả đơn mua</a> }
     </div>
 }

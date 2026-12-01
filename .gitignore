@@ -297,7 +297,6 @@ FakesAssemblies/
 # Node.js Tools for Visual Studio
 .ntvs_analysis.dat
 node_modules/
-/src/BookHaven.Web/wwwroot/shop/
 # UI-02: ảnh bìa seller tải lên lúc chạy (không commit)
 /src/BookHaven.Web/wwwroot/uploads/covers/
 

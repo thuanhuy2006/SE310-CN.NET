@@ -5,35 +5,38 @@
 @*
     UI-02 (Hiệp): thẻ sách dùng chung (trang chủ, Tìm sách, trang shop) theo mockup:
     1 sách = 1 thẻ, có ảnh bìa (hoặc bìa vẽ sẵn theo tên sách), tác giả, shop, đánh giá, định dạng, giá thấp nhất và nút "+ Giỏ".
-    Sách có nhiều phiên bản: "+ Giỏ" mở danh sách phiên bản để chọn (partial _AddToCart, UI-03). PR UI-04 sẽ thêm link sang trang chi tiết sách.
+    Sách có nhiều phiên bản: "+ Giỏ" mở danh sách phiên bản để chọn (partial _AddToCart, UI-03). UI-04: tên sách + bìa mở trang chi tiết sách.
 *@
 @{
     var formats = string.Join(" · ", new[] { Model.HasPhysical ? "Sách giấy" : null, Model.HasEbook ? "Ebook" : null }.Where(x => x is not null));
     var priceFrom = Model.Skus.Select(s => s.Price).Distinct().Count() > 1;
     var coverTone = Model.ProductId % 8;
+    var slug = BookLinks.Slug(Model.Title);
 }
 <div class="col">
     <article class="bh-book-card">
         <div class="bh-book-cover-wrap">
-            @if (!string.IsNullOrEmpty(Model.CoverUrl))
-            {
-                <img class="bh-book-cover" src="@Model.CoverUrl" alt="Bìa sách @Model.Title" width="104" height="150" loading="lazy" />
-            }
-            else
-            {
-                <div class="bh-book-cover bh-cover-drawn bh-cover-@coverTone" aria-hidden="true">
-                    <span class="bh-cover-kicker">BOOKHAVEN EDITION</span>
-                    <span class="bh-cover-title">@Model.Title</span>
-                    <span class="bh-cover-kicker">@Model.CategoryName.ToUpperInvariant()</span>
-                </div>
-            }
+            <a asp-route="@BookLinks.RouteName" asp-route-slug="@slug" asp-route-id="@Model.ProductId" tabindex="-1" aria-hidden="true">
+                @if (!string.IsNullOrEmpty(Model.CoverUrl))
+                {
+                    <img class="bh-book-cover" src="@Model.CoverUrl" alt="Bìa sách @Model.Title" width="104" height="150" loading="lazy" />
+                }
+                else
+                {
+                    <div class="bh-book-cover bh-cover-drawn bh-cover-@coverTone" aria-hidden="true">
+                        <span class="bh-cover-kicker">BOOKHAVEN EDITION</span>
+                        <span class="bh-cover-title">@Model.Title</span>
+                        <span class="bh-cover-kicker">@Model.CategoryName.ToUpperInvariant()</span>
+                    </div>
+                }
+            </a>
         </div>
 
         @if (!string.IsNullOrEmpty(Model.CategoryName))
         {
             <span class="bh-book-tag">@Model.CategoryName</span>
         }
-        <h3 class="bh-book-title">@Model.Title</h3>
+        <h3 class="bh-book-title"><a asp-route="@BookLinks.RouteName" asp-route-slug="@slug" asp-route-id="@Model.ProductId">@Model.Title</a></h3>
         @if (!string.IsNullOrEmpty(Model.Author))
         {
             <p class="bh-book-author">@Model.Author</p>

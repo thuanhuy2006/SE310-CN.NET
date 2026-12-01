@@ -1,6 +1,6 @@
 /*
    UI-01 (Hiệp): font có đủ dấu tiếng Việt, dùng chung cho mọi layout.
-   Lấy từ ClientApp/src/assets/fonts (trang /shop/), chép sang wwwroot/fonts.
+   Lấy từ trang React cũ (đã xóa ở UI-04), chép sang wwwroot/fonts; giấy phép OFL nằm cạnh file font (wwwroot/fonts/*-OFL.txt).
    Noto Serif và Plus Jakarta Sans dùng giấy phép SIL Open Font License 1.1.
    Georgia không có dấu chồng của tiếng Việt, nên chữ như "Số đỏ" bị vỡ dấu.
 */

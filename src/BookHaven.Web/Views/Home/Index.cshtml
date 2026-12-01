@@ -57,6 +57,7 @@
                             </p>
                             <div class="bh-hero-actions">
                                 <partial name="_AddToCart" model="new AddToCartButton(book, Large: true)" />
+                                <a class="bh-pill" asp-route="@BookLinks.RouteName" asp-route-slug="@BookLinks.Slug(book.Title)" asp-route-id="@book.ProductId">Xem chi tiết</a>
                             </div>
                         </div>
                         <div class="bh-hero-cover-wrap" aria-hidden="true">
@@ -169,7 +170,7 @@
                     @foreach (var line in lines.Take(4))
                     {
                         <li class="bh-cart-line">
-                            <span class="bh-cart-title">@line.Title</span>
+                            <span class="bh-cart-title"><a asp-route="@BookLinks.RouteName" asp-route-slug="@BookLinks.Slug(line.Title)" asp-route-id="@line.ProductId">@line.Title</a></span>
                             <span class="bh-cart-sku">@line.SkuName · SL @line.Quantity@(line.IsSelected ? "" : " · chưa chọn")</span>
                             <span class="bh-cart-price">@OrderFormat.Vnd(line.LineTotal)</span>
                         </li>

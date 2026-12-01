@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using BookHaven.Web.Data;
+using BookHaven.Web.Models.Catalog;
 using BookHaven.Web.Models.Storefront;
 using Microsoft.EntityFrameworkCore;
 
@@ -8,6 +9,8 @@ namespace BookHaven.Web.Services.Storefront;
 public record ReviewableItem(int OrderId, int ProductId, string ProductTitle, DateTime DeliveredAt);
 public record ReviewRecord(int Id, int ProductId, string ProductTitle, int Rating, string? Comment, DateTime CreatedAt);
 public record ReviewAggregate(double? Avg, int Count);
+/// <summary>UI-04 (BUY-05): 1 đánh giá hiển thị công khai ở trang chi tiết sách — tên người mua đã che bớt.</summary>
+public record ProductReview(string BuyerName, int Rating, string? Comment, DateTime CreatedAt, IReadOnlyList<BookFormat> PurchasedFormats);
 
 /// <summary>BUY-12: đánh giá sản phẩm. BR-13: chỉ người mua đã nhận hàng, 1 lần/sản phẩm/đơn.</summary>
 public interface IReviewService
@@ -19,6 +22,8 @@ public interface IReviewService
     Task<ReviewAggregate> GetAverageRatingAsync(int productId, CancellationToken ct = default);
     /// <summary>Truy vấn gộp cho danh sách sản phẩm (trang chủ/tìm kiếm/shop) — tránh N+1.</summary>
     Task<IReadOnlyDictionary<int, ReviewAggregate>> GetAverageRatingsAsync(IEnumerable<int> productIds, CancellationToken ct = default);
+    /// <summary>UI-04 (Hiệp, BUY-05): đánh giá của 1 sách cho trang chi tiết, mới nhất trước, có phân trang.</summary>
+    Task<PagedResult<ProductReview>> GetProductReviewsAsync(int productId, int page = 1, CancellationToken ct = default);
 }
 
 public class ReviewService(ApplicationDbContext db, TimeProvider clock) : IReviewService
@@ -104,5 +109,43 @@ public class ReviewService(ApplicationDbContext db, TimeProvider clock) : IRevie
             .GroupBy(r => r.ProductId)
             .Select(g => new { ProductId = g.Key, Avg = g.Average(x => (double)x.Rating), Count = g.Count() })
             .ToDictionaryAsync(x => x.ProductId, x => new ReviewAggregate(x.Avg, x.Count), ct);
+    }
+
+    public const int ProductReviewPageSize = 5;
+
+    public async Task<PagedResult<ProductReview>> GetProductReviewsAsync(int productId, int page = 1, CancellationToken ct = default)
+    {
+        var reviews = db.Reviews.AsNoTracking().Where(r => r.ProductId == productId);
+        var total = await reviews.CountAsync(ct);
+        var pageCount = Math.Max(1, (int)Math.Ceiling(total / (double)ProductReviewPageSize));
+        page = Math.Clamp(page, 1, pageCount);
+        var rows = await reviews
+            .OrderByDescending(r => r.CreatedAt).ThenByDescending(r => r.Id)
+            .Skip((page - 1) * ProductReviewPageSize).Take(ProductReviewPageSize)
+            .ToListAsync(ct);
+        // 2 truy vấn gộp cho cả trang (không N+1): tên người mua + định dạng đã mua trong đơn được đánh giá.
+        var buyerIds = rows.Select(r => r.BuyerId).Distinct().ToList();
+        var buyers = await db.Users.AsNoTracking().Where(u => buyerIds.Contains(u.Id))
+            .ToDictionaryAsync(u => u.Id, u => string.IsNullOrWhiteSpace(u.FullName) ? u.Email?.Split('@')[0] : u.FullName, ct);
+        var orderIds = rows.Select(r => r.OrderId).Distinct().ToList();
+        var formats = (await db.OrderItems.AsNoTracking()
+                .Where(i => orderIds.Contains(i.OrderId) && i.ProductId == productId)
+                .Select(i => new { i.OrderId, i.Format }).ToListAsync(ct))
+            .GroupBy(x => x.OrderId)
+            .ToDictionary(g => g.Key, g => (IReadOnlyList<BookFormat>)g.Select(x => x.Format).Distinct().Order().ToList());
+        var items = rows.Select(r => new ProductReview(
+            MaskName(buyers.GetValueOrDefault(r.BuyerId)), r.Rating, r.Comment, r.CreatedAt,
+            formats.GetValueOrDefault(r.OrderId) ?? [])).ToList();
+        return new PagedResult<ProductReview>(items, page, ProductReviewPageSize, total);
+    }
+
+    /// <summary>Che bớt tên người mua: "Nguyễn Văn An" → "Nguyễn V. A.", "buyer" → "b***r".</summary>
+    public static string MaskName(string? name)
+    {
+        var words = (name ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (words.Length == 0) return "Người mua";
+        if (words.Length > 1) return words[0] + " " + string.Join(" ", words.Skip(1).Select(w => char.ToUpperInvariant(w[0]) + "."));
+        var w0 = words[0];
+        return w0.Length <= 2 ? w0[0] + "***" : w0[0] + "***" + w0[^1];
     }
 }

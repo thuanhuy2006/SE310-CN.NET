@@ -25,6 +25,7 @@
     var onSearch = area == "Buyer" && controller == "Catalog";
     var onCart = area == "Buyer" && controller == "Cart";
     var onOrders = area == "Buyer" && controller == "Orders";
+    var onLibrary = area == "Buyer" && controller == "Library";
     string? Current(bool on) => on ? "page" : null;
     string ActiveClass(bool on) => on ? "bh-link is-active" : "bh-link";
 }
@@ -45,8 +46,7 @@
         <a class="@ActiveClass(onSearch)" aria-current="@Current(onSearch)" asp-area="Buyer" asp-controller="Catalog" asp-action="Index">Tìm sách</a>
         @if (isBuyer)
         {
-            @* Tạm mở Tủ ebook ở trang /shop/; PR UI-04 chuyển sang trang Razor. *@
-            <a class="bh-link" href="/shop/">Tủ ebook</a>
+            <a class="@ActiveClass(onLibrary)" aria-current="@Current(onLibrary)" asp-area="Buyer" asp-controller="Library" asp-action="Index">Tủ ebook</a>
             <a class="@ActiveClass(onCart)" aria-current="@Current(onCart)" asp-area="Buyer" asp-controller="Cart" asp-action="Index"
                aria-label="@(cartCount > 0 ? $"Giỏ hàng, {cartCount} sản phẩm" : "Giỏ hàng")">
                 Giỏ hàng
