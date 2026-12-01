@@ -1,0 +1,64 @@
+@using BookHaven.Web.Models.Catalog
+@using BookHaven.Web.Services.Storefront
+@using BookHaven.Web.Services.Ordering
+@model AddToCartButton
+@*
+    UI-03 (Hiệp): nút thêm vào giỏ dùng chung cho thẻ sách (_ProductCard) và hero trang chủ.
+    1 phiên bản → bấm là thêm; nhiều phiên bản → mở danh sách để chọn. Large = nút to ở hero ("Thêm vào giỏ · giá").
+*@
+@{
+    var card = Model.Card;
+    var returnUrl = Context.Request.Path + Context.Request.QueryString;
+    var priceFrom = card.Skus.Select(s => s.Price).Distinct().Count() > 1;
+    var priceText = (priceFrom ? "từ " : "") + OrderFormat.Vnd(card.MinPrice);
+    var btnClass = Model.Large ? "bh-add-btn bh-add-btn--large" : "bh-add-btn";
+}
+@if (card.Skus.Count == 1)
+{
+    var sku = card.Skus[0];
+    <form asp-area="Buyer" asp-controller="Cart" asp-action="Add" method="post">
+        <input type="hidden" name="skuId" value="@sku.SkuId" />
+        <input type="hidden" name="quantity" value="1" />
+        <input type="hidden" name="returnUrl" value="@returnUrl" />
+        <button class="@btnClass" type="submit" disabled="@(sku.Stock == 0)" aria-label="Thêm @card.Title (@sku.Name) vào giỏ">
+            @if (Model.Large)
+            {
+                <span>Thêm vào giỏ · <span class="bh-add-price">@OrderFormat.Vnd(sku.Price)</span></span>
+            }
+            else
+            {
+                <span>+ Giỏ</span>
+            }
+        </button>
+    </form>
+}
+else if (card.Skus.Count > 1)
+{
+    <details class="bh-add @(Model.Large ? "bh-add--start" : "")">
+        <summary class="@btnClass" aria-label="Chọn phiên bản @card.Title để thêm vào giỏ">
+            @if (Model.Large)
+            {
+                <span>Thêm vào giỏ · <span class="bh-add-price">@priceText</span></span>
+            }
+            else
+            {
+                <span>+ Giỏ</span>
+            }
+        </summary>
+        <div class="bh-add-menu">
+            <p class="bh-add-head">Chọn phiên bản</p>
+            @foreach (var sku in card.Skus.OrderBy(s => s.Format).ThenBy(s => s.Price))
+            {
+                <form asp-area="Buyer" asp-controller="Cart" asp-action="Add" method="post">
+                    <input type="hidden" name="skuId" value="@sku.SkuId" />
+                    <input type="hidden" name="quantity" value="1" />
+                    <input type="hidden" name="returnUrl" value="@returnUrl" />
+                    <button class="bh-add-option" type="submit" disabled="@(sku.Stock == 0)">
+                        <span>@sku.Name <small>@OrderFormat.Format(sku.Format)@(sku.Stock == 0 ? " · hết hàng" : "")</small></span>
+                        <strong>@OrderFormat.Vnd(sku.Price)</strong>
+                    </button>
+                </form>
+            }
+        </div>
+    </details>
+}

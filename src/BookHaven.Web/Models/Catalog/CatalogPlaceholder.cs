@@ -13,6 +13,7 @@ namespace BookHaven.Web.Models.Catalog;
 //   IsFeatured, FeaturedSortOrder (ADM-09 sách nổi bật), CreatedAt (sắp xếp "mới nhất")
 // UI-02 (Hiệp): thêm thông tin sách theo SEL-02 / mục 9 requirement — Author (+ NormalizedAuthor để tìm không dấu),
 //   Publisher, PublishYear, PageCount, Isbn (chỉ chữ số, bỏ dấu gạch), Description, CoverImagePath (ảnh bìa seller tải lên).
+//   UI-03 (Hiệp): + NormalizedPublisher để lọc NXB không dấu (BUY-04) — set lại mỗi khi Publisher đổi.
 //   Tất cả đều tùy chọn để không làm hỏng dữ liệu/kiểm thử cũ.
 [Index(nameof(NormalizedAuthor))]
 [Index(nameof(Isbn))]
@@ -37,6 +38,8 @@ public class Product
     public string? NormalizedAuthor { get; set; }
     [StringLength(200)]
     public string? Publisher { get; set; }
+    [StringLength(200)]
+    public string? NormalizedPublisher { get; set; }
     public int? PublishYear { get; set; }
     public int? PageCount { get; set; }
     [StringLength(13)]

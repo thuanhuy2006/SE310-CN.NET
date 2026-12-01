@@ -1,17 +1,46 @@
 @using BookHaven.Web.Services.Storefront
 @model PaginationViewModel
-@if (Model.Result.TotalPages > 1)
+@* UI-03 (Hiệp): phân trang dạng viên tròn (‹ Trước · 1 … 4 5 6 … 12 · Sau ›), giữ nguyên bộ lọc. *@
+@{
+    var total = Model.Result.TotalPages;
+    var current = Model.Result.Page;
+    Dictionary<string, string?> RouteFor(int p)
+    {
+        var route = Model.Query.ToRouteValues();
+        route["page"] = p.ToString();
+        return route;
+    }
+    // Luôn hiện trang đầu, trang cuối và 2 trang quanh trang hiện tại; chỗ trống hiện "…".
+    var pages = Enumerable.Range(1, Math.Max(total, 0))
+        .Where(p => p == 1 || p == total || Math.Abs(p - current) <= 2)
+        .ToList();
+}
+@if (total > 1)
 {
-    <nav aria-label="Phân trang" class="mt-3">
-        <ul class="pagination flex-wrap">
-            @for (var p = 1; p <= Model.Result.TotalPages; p++)
+    <nav class="bh-pager" aria-label="Phân trang">
+        @if (current > 1)
+        {
+            <a class="bh-pill" asp-area="Buyer" asp-controller="@Model.Controller" asp-action="Index" asp-all-route-data="RouteFor(current - 1)" rel="prev">‹ Trước</a>
+        }
+        @for (var i = 0; i < pages.Count; i++)
+        {
+            var p = pages[i];
+            if (i > 0 && p - pages[i - 1] > 1)
             {
-                var route = Model.Query.ToRouteValues();
-                route["page"] = p.ToString();
-                <li class="page-item @(p == Model.Result.Page ? "active" : "")">
-                    <a class="page-link" asp-area="Buyer" asp-controller="@Model.Controller" asp-action="Index" asp-all-route-data="route">@p</a>
-                </li>
+                <span class="bh-pager-gap" aria-hidden="true">…</span>
             }
-        </ul>
+            if (p == current)
+            {
+                <span class="bh-pill bh-pager-num is-current" aria-current="page">@p</span>
+            }
+            else
+            {
+                <a class="bh-pill bh-pager-num" asp-area="Buyer" asp-controller="@Model.Controller" asp-action="Index" asp-all-route-data="RouteFor(p)" aria-label="Trang @p">@p</a>
+            }
+        }
+        @if (current < total)
+        {
+            <a class="bh-pill" asp-area="Buyer" asp-controller="@Model.Controller" asp-action="Index" asp-all-route-data="RouteFor(current + 1)" rel="next">Sau ›</a>
+        }
     </nav>
 }

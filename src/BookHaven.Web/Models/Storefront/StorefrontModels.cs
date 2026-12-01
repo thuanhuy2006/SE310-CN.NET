@@ -24,22 +24,6 @@ public class Review
     public DateTime CreatedAt { get; set; }
 }
 
-/// <summary>ADM-09: banner trang chủ.</summary>
-public class Banner
-{
-    public int Id { get; set; }
-    [Required, StringLength(150)]
-    public string Title { get; set; } = "";
-    [Required, StringLength(300)]
-    public string ImagePath { get; set; } = "";
-    [StringLength(300)]
-    public string? LinkUrl { get; set; }
-    public int DisplayOrder { get; set; }
-    public bool IsActive { get; set; } = true;
-    public DateTime CreatedAt { get; set; }
-    public DateTime UpdatedAt { get; set; }
-}
-
 /// <summary>ADM-09: trang chính sách tĩnh (quy chế hoạt động, đổi trả, bảo mật...), nội dung do Admin biên tập.</summary>
 public class StaticPage
 {

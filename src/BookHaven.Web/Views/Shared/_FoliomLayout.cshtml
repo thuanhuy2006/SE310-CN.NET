@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="~/css/foliom.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/site-header.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/book-card.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/storefront.css" asp-append-version="true" />
 </head>
 <body class="foliom">
     <a class="visually-hidden-focusable foliom-skip" href="#foliom-main">Đến nội dung chính</a>
@@ -18,8 +19,12 @@
             @RenderBody()
         </main>
         <footer class="foliom-footer">
-            <span>Foliom · BookHaven</span>
-            <a asp-area="" asp-controller="Home" asp-action="Privacy">Chính sách bảo mật</a>
+            <span>Foliom · BookHaven — Sàn sách giấy &amp; ebook</span>
+            <span class="bh-footer-links">
+                <a asp-area="" asp-controller="Home" asp-action="Policy" asp-route-slug="quy-che-hoat-dong">Quy chế hoạt động</a>
+                <a asp-area="" asp-controller="Home" asp-action="Policy" asp-route-slug="chinh-sach-doi-tra">Chính sách đổi trả</a>
+                <a asp-area="" asp-controller="Home" asp-action="Privacy">Chính sách bảo mật</a>
+            </span>
         </footer>
     </div>
     <script src="~/lib/jquery/dist/jquery.min.js"></script>

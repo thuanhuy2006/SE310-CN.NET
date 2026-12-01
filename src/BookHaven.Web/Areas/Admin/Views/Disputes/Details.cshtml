@@ -25,7 +25,7 @@
         <div class="card mb-3">
             <div class="card-header fw-semibold">Bên người mua — @Model.BuyerName</div>
             <div class="card-body">
-                <p class="mb-1"><strong>Loại:</strong> @(req.IsEbookComplaint ? "Khiếu nại ebook (BR-17)" : "Đổi trả sách giấy (BR-07)")</p>
+                <p class="mb-1"><strong>Loại:</strong> @(req.IsEbookComplaint ? "Khiếu nại ebook" : "Đổi trả sách giấy")</p>
                 <p class="mb-1"><strong>Lý do:</strong> @ReturnFormat.ReasonLabel(req.ReasonCategory)</p>
                 <p class="mb-2"><strong>Mô tả:</strong> @req.Reason</p>
                 <p class="small text-muted mb-3">Gửi lúc: @OrderFormat.Time(req.CreatedAt) · Giá trị đơn: <strong>@OrderFormat.Vnd(req.RefundAmount)</strong></p>

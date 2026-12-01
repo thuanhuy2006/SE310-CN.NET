@@ -1,26 +1,73 @@
 @using BookHaven.Web.Areas.Buyer.Controllers
+@using BookHaven.Web.Services.Storefront
+@using BookHaven.Web.Services.Ordering
 @model CatalogIndexViewModel
+@*
+    UI-03 (Hiệp): trang Tìm sách theo mockup — 1 ô tìm cho tên sách / tác giả / ISBN, lọc thể loại, định dạng, giá,
+    tác giả, NXB, đánh giá; sắp xếp liên quan / bán chạy / mới / giá; các bộ lọc đang dùng hiện thành "chip" bấm để bỏ.
+*@
 @{
-    Layout = "/Views/Shared/_FoliomLayout.cshtml"; // đồng bộ giao diện Foliom với trang chủ (BUY-02/03/04)
+    Layout = "/Views/Shared/_FoliomLayout.cshtml";
     ViewData["Title"] = "Tìm sách";
-    var filterModel = new CatalogFilterViewModel(Model.Query, Model.CategoryOptions, "Catalog", null);
-    var paginationModel = new PaginationViewModel(Model.Result, Model.Query, "Catalog");
+    var q = Model.Query;
+    var filterModel = new CatalogFilterViewModel(q, Model.CategoryOptions, "Catalog", null);
+    var paginationModel = new PaginationViewModel(Model.Result, q, "Catalog");
+
+    // Chip bộ lọc đang dùng: mỗi chip là link giữ nguyên các bộ lọc khác, bỏ đúng 1 bộ lọc và về trang 1.
+    var active = new List<(string Label, string Key)>();
+    if (!string.IsNullOrWhiteSpace(q.Q)) active.Add(($"Từ khóa: {q.Q}", "q"));
+    if (q.CategoryId is not null)
+    {
+        var categoryName = Model.CategoryOptions.FirstOrDefault(o => o.Value == q.CategoryId.ToString())?.Text.TrimStart('—', ' ');
+        active.Add(($"Thể loại: {categoryName ?? "?"}", "categoryId"));
+    }
+    if (q.Format is not null) active.Add((OrderFormat.Format(q.Format.Value), "format"));
+    if (q.MinPrice is not null) active.Add(($"Từ {OrderFormat.Vnd(q.MinPrice.Value)}", "minPrice"));
+    if (q.MaxPrice is not null) active.Add(($"Đến {OrderFormat.Vnd(q.MaxPrice.Value)}", "maxPrice"));
+    if (!string.IsNullOrWhiteSpace(q.Author)) active.Add(($"Tác giả: {q.Author}", "author"));
+    if (!string.IsNullOrWhiteSpace(q.Publisher)) active.Add(($"NXB: {q.Publisher}", "publisher"));
+    if (q.MinRating is not null) active.Add(($"Từ {q.MinRating}★", "minRating"));
+    Dictionary<string, string?> Without(string key)
+    {
+        var route = q.ToRouteValues();
+        route.Remove(key);
+        route.Remove("page");
+        return route;
+    }
 }
-<h1>Tìm sách</h1>
+<div class="bh-page-head">
+    <p class="bh-eyebrow">Tìm kiếm · lọc · sắp xếp</p>
+    <h1 class="bh-page-title">Tìm sách</h1>
+</div>
 @if (TempData["Success"] is string success) { <div class="alert alert-success" role="status">@success <a asp-controller="Cart" asp-action="Index">Xem giỏ hàng</a></div> }
 @if (TempData["Error"] is string error) { <div class="alert alert-danger" role="alert">@error</div> }
 
 <partial name="_CatalogFilters" model="filterModel" />
 
-<p class="text-muted small">@Model.Result.TotalCount kết quả.</p>
+<div class="bh-results-bar">
+    <p class="mb-0" role="status"><strong>@Model.Result.TotalCount</strong> kết quả · gõ không dấu vẫn tìm được (ví dụ "so do" → "Số đỏ")</p>
+    @if (active.Count > 0)
+    {
+        <div class="bh-chips bh-chips--tight" aria-label="Bộ lọc đang dùng">
+            @foreach (var (label, key) in active)
+            {
+                <a class="bh-chip is-active" asp-area="Buyer" asp-controller="Catalog" asp-action="Index" asp-all-route-data="Without(key)" aria-label="Bỏ bộ lọc @label">@label <span aria-hidden="true">✕</span></a>
+            }
+            <a class="bh-chip" asp-area="Buyer" asp-controller="Catalog" asp-action="Index">Xóa tất cả</a>
+        </div>
+    }
+</div>
 
 @if (Model.Result.Items.Count == 0)
 {
-    <p>Không tìm thấy sách phù hợp.</p>
+    <div class="bh-panel bh-empty">
+        <p class="mb-1">Không tìm thấy sách phù hợp.</p>
+        <p class="bh-muted mb-0">Thử bỏ bớt bộ lọc, hoặc tìm theo tên tác giả / ISBN.</p>
+    </div>
 }
 else
 {
-    <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 g-3">
+    <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-xl-4 g-3">
         @foreach (var card in Model.Result.Items)
         {
             <partial name="_ProductCard" model="card" />

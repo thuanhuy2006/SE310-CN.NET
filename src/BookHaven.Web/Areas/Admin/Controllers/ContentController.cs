@@ -9,17 +9,6 @@ namespace BookHaven.Web.Areas.Admin.Controllers;
 public record FeaturedProductRow(int ProductId, string Title, string SellerLabel, bool IsFeatured, int FeaturedSortOrder);
 public record FeaturedPageViewModel(IReadOnlyList<FeaturedProductRow> Items, int Page, int TotalPages);
 
-public class BannerEditForm
-{
-    public int Id { get; set; }
-    [Required(ErrorMessage = "Nhập tiêu đề banner."), StringLength(150)]
-    public string Title { get; set; } = "";
-    [StringLength(300)]
-    public string? LinkUrl { get; set; }
-    public int DisplayOrder { get; set; }
-    public bool IsActive { get; set; } = true;
-}
-
 public class StaticPageEditForm
 {
     [Required, StringLength(80)]
@@ -29,83 +18,9 @@ public class StaticPageEditForm
     public string Content { get; set; } = "";
 }
 
-/// <summary>ADM-09: banner, sách nổi bật, trang chính sách tĩnh.</summary>
+/// <summary>ADM-09: sách nổi bật, trang chính sách tĩnh. UI-03 (Hiệp): đã bỏ quản lý banner.</summary>
 public class ContentController(IContentAdminService content, ApplicationDbContext db, ILogger<ContentController> logger) : AdminBaseController
 {
-    public async Task<IActionResult> Banners(CancellationToken ct) => View(await content.ListBannersAsync(ct));
-
-    [HttpGet]
-    public IActionResult CreateBanner() => View(new BannerEditForm { IsActive = true });
-
-    [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> CreateBanner(BannerEditForm form, IFormFile? image, CancellationToken ct)
-    {
-        if (image is null) ModelState.AddModelError("", "Vui lòng chọn ảnh banner.");
-        if (ModelState.IsValid)
-        {
-            try
-            {
-                await content.CreateBannerAsync(new BannerForm(form.Title, form.LinkUrl, form.DisplayOrder, form.IsActive),
-                    new BannerImageUpload(image!.FileName, image.ContentType, image.Length, image.OpenReadStream), ct);
-                TempData["Success"] = "Đã thêm banner.";
-                return RedirectToAction(nameof(Banners));
-            }
-            catch (ValidationException ex) { ModelState.AddModelError("", ex.Message); }
-            catch (DbUpdateException ex)
-            {
-                logger.LogWarning(ex, "Banner create failed");
-                ModelState.AddModelError("", "Không thể lưu banner. Thử lại.");
-            }
-        }
-        return View(form);
-    }
-
-    [HttpGet]
-    public async Task<IActionResult> EditBanner(int id, CancellationToken ct)
-    {
-        var banner = (await content.ListBannersAsync(ct)).SingleOrDefault(b => b.Id == id);
-        if (banner is null) return NotFound();
-        return View(new BannerEditForm { Id = banner.Id, Title = banner.Title, LinkUrl = banner.LinkUrl, DisplayOrder = banner.DisplayOrder, IsActive = banner.IsActive });
-    }
-
-    [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> EditBanner(BannerEditForm form, IFormFile? image, CancellationToken ct)
-    {
-        if (ModelState.IsValid)
-        {
-            try
-            {
-                var upload = image is null ? null : new BannerImageUpload(image.FileName, image.ContentType, image.Length, image.OpenReadStream);
-                await content.UpdateBannerAsync(form.Id, new BannerForm(form.Title, form.LinkUrl, form.DisplayOrder, form.IsActive), upload, ct);
-                TempData["Success"] = "Đã lưu banner.";
-                return RedirectToAction(nameof(Banners));
-            }
-            catch (ValidationException ex) { ModelState.AddModelError("", ex.Message); }
-            catch (DbUpdateException ex)
-            {
-                logger.LogWarning(ex, "Banner update failed for {Id}", form.Id);
-                ModelState.AddModelError("", "Không thể lưu banner. Thử lại.");
-            }
-        }
-        return View(form);
-    }
-
-    [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> DeleteBanner(int id, CancellationToken ct)
-    {
-        await content.DeleteBannerAsync(id, ct);
-        TempData["Success"] = "Đã xóa banner.";
-        return RedirectToAction(nameof(Banners));
-    }
-
-    [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> ToggleBanner(int id, bool isActive, CancellationToken ct)
-    {
-        try { await content.SetBannerActiveAsync(id, isActive, ct); }
-        catch (ValidationException ex) { TempData["Error"] = ex.Message; }
-        return RedirectToAction(nameof(Banners));
-    }
-
     private const int FeaturedPageSize = 20;
 
     public async Task<IActionResult> Featured(int page, CancellationToken ct)

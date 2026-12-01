@@ -1,10 +1,11 @@
 using BookHaven.Web.Data;
 using BookHaven.Web.Models.Catalog;
+using BookHaven.Web.Models.Ordering;
 using Microsoft.EntityFrameworkCore;
 
 namespace BookHaven.Web.Services.Storefront;
 
-public enum StorefrontSort { Relevance, PriceAsc, PriceDesc, Newest }
+public enum StorefrontSort { Relevance, PriceAsc, PriceDesc, Newest, BestSelling }   // UI-03: thêm BestSelling (BUY-04 "bán chạy")
 
 /// <summary>BUY-03/04: tham số tìm kiếm + lọc. Bind trực tiếp từ query string ([FromQuery]).</summary>
 public class StorefrontSearchQuery
@@ -14,6 +15,10 @@ public class StorefrontSearchQuery
     public BookFormat? Format { get; set; }
     public long? MinPrice { get; set; }
     public long? MaxPrice { get; set; }
+    /// <summary>UI-03 (BUY-04): lọc theo tác giả (không dấu), nhà xuất bản, đánh giá trung bình tối thiểu (1–5).</summary>
+    public string? Author { get; set; }
+    public string? Publisher { get; set; }
+    public int? MinRating { get; set; }
     public StorefrontSort Sort { get; set; } = StorefrontSort.Relevance;
     public int Page { get; set; } = 1;
     /// <summary>Chỉ ShopController gán (không bind từ form công khai) để giới hạn theo 1 seller.</summary>
@@ -27,7 +32,11 @@ public record ProductCard(
     int CategoryId, string CategoryName, long MinPrice, bool HasPhysical, bool HasEbook,
     bool AnyInStock, double? AvgRating, int ReviewCount, DateTime CreatedAt,
     IReadOnlyList<SkuOption> Skus,
-    string? Author = null, string? CoverUrl = null);   // UI-02 (Hiệp): tác giả + ảnh bìa cho thẻ sách
+    string? Author = null, string? CoverUrl = null,   // UI-02 (Hiệp): tác giả + ảnh bìa cho thẻ sách
+    string? Description = null);                      // UI-03 (Hiệp): mô tả ngắn cho hero trang chủ
+
+/// <summary>UI-03 (Hiệp): model cho partial _AddToCart (nút "+ Giỏ" dùng chung ở thẻ sách và hero trang chủ).</summary>
+public record AddToCartButton(ProductCard Card, bool Large = false);
 
 public record PagedResult<T>(IReadOnlyList<T> Items, int Page, int PageSize, int TotalCount)
 {
@@ -44,6 +53,9 @@ public static class StorefrontSearchQueryExtensions
         ["format"] = q.Format?.ToString(),
         ["minPrice"] = q.MinPrice?.ToString(),
         ["maxPrice"] = q.MaxPrice?.ToString(),
+        ["author"] = q.Author,
+        ["publisher"] = q.Publisher,
+        ["minRating"] = q.MinRating?.ToString(),
         ["sort"] = q.Sort.ToString(),
         ["sellerId"] = q.SellerId
     };
@@ -66,6 +78,9 @@ public class StorefrontCatalogService(ApplicationDbContext db, IReviewService re
 {
     public const int PageSize = 12;
 
+    private static readonly OrderStatus[] SoldStatuses =
+        [OrderStatus.AwaitingConfirmation, OrderStatus.Shipping, OrderStatus.Delivered, OrderStatus.ReturnRequested, OrderStatus.Completed];
+
     public async Task<PagedResult<ProductCard>> SearchAsync(StorefrontSearchQuery query, CancellationToken ct = default)
     {
         var page = query.Page < 1 ? 1 : query.Page;
@@ -74,9 +89,28 @@ public class StorefrontCatalogService(ApplicationDbContext db, IReviewService re
         if (!string.IsNullOrWhiteSpace(query.SellerId))
             products = products.Where(p => p.SellerId == query.SellerId);
 
+        // UI-03 (BUY-03): 1 ô tìm cho tên sách, tác giả (đều không dấu) hoặc ISBN (gõ kèm dấu gạch được).
         var normalizedQ = VietnameseSearch.Normalize(query.Q);
         if (normalizedQ.Length > 0)
-            products = products.Where(p => p.NormalizedTitle.Contains(normalizedQ));
+        {
+            var isbnQ = new string((query.Q ?? "").Where(c => char.IsAsciiDigit(c) || c is 'x' or 'X').ToArray()).ToUpperInvariant();
+            var matchIsbn = isbnQ.Length is 10 or 13;
+            products = products.Where(p => p.NormalizedTitle.Contains(normalizedQ)
+                || (p.NormalizedAuthor != null && p.NormalizedAuthor.Contains(normalizedQ))
+                || (matchIsbn && p.Isbn == isbnQ));
+        }
+
+        var normalizedAuthor = VietnameseSearch.Normalize(query.Author);
+        if (normalizedAuthor.Length > 0)
+            products = products.Where(p => p.NormalizedAuthor != null && p.NormalizedAuthor.Contains(normalizedAuthor));
+
+        // Lọc NXB cũng không dấu, không phân biệt hoa thường (gõ "kim dong" ra "NXB Kim Đồng").
+        var normalizedPublisher = VietnameseSearch.Normalize(query.Publisher);
+        if (normalizedPublisher.Length > 0)
+            products = products.Where(p => p.NormalizedPublisher != null && p.NormalizedPublisher.Contains(normalizedPublisher));
+
+        if (query.MinRating is int minRating and >= 1 and <= 5)
+            products = products.Where(p => db.Reviews.Where(r => r.ProductId == p.Id).Average(r => (double?)r.Rating) >= minRating);
 
         if (query.CategoryId is int categoryId)
         {
@@ -107,6 +141,11 @@ public class StorefrontCatalogService(ApplicationDbContext db, IReviewService re
             StorefrontSort.PriceAsc => products.OrderBy(p => p.Skus.Min(s => s.Price)),
             StorefrontSort.PriceDesc => products.OrderByDescending(p => p.Skus.Min(s => s.Price)),
             StorefrontSort.Newest => products.OrderByDescending(p => p.CreatedAt).ThenByDescending(p => p.Id),
+            // UI-03: bán chạy = tổng số lượng trong các đơn còn hiệu lực (bỏ đơn chờ thanh toán, đã hủy, đã hoàn tiền).
+            StorefrontSort.BestSelling => products
+                .OrderByDescending(p => db.Orders.Where(o => SoldStatuses.Contains(o.Status))
+                    .SelectMany(o => o.Items).Where(i => i.ProductId == p.Id).Sum(i => (int?)i.Quantity) ?? 0)
+                .ThenByDescending(p => p.Id),
             _ => normalizedQ.Length > 0
                 ? products.OrderByDescending(p => p.NormalizedTitle == normalizedQ).ThenByDescending(p => p.Id)
                 : products.OrderByDescending(p => p.Id)
@@ -149,7 +188,7 @@ public class StorefrontCatalogService(ApplicationDbContext db, IReviewService re
                 p.Skus.Any(s => s.Stock is null || s.Stock > 0),
                 rating.Avg, rating.Count, p.CreatedAt,
                 p.Skus.Select(s => new SkuOption(s.Id, s.Name, s.Format, s.Price, s.Stock)).ToList(),
-                p.Author, p.CoverImagePath);
+                p.Author, p.CoverImagePath, p.Description);
         }).ToList();
     }
 }

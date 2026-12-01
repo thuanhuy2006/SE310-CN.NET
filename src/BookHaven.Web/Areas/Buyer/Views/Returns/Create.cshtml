@@ -18,13 +18,13 @@
 @if (order.IsEbookOnly)
 {
     <div class="alert alert-warning">
-        <strong>Quy định khiếu nại ebook (BR-17):</strong> Ebook không hỗ trợ trả hàng vì đổi ý. Bạn chỉ được khiếu nại khi tệp lỗi/không mở được hoặc nội dung sai so với mô tả trong vòng 7 ngày kể từ khi cấp quyền (hạn: <strong>@OrderFormat.Time(Model.Deadline)</strong>). Nếu khiếu nại được chấp nhận, quyền truy cập ebook sẽ bị thu hồi và hoàn tiền.
+        <strong>Quy định khiếu nại ebook:</strong> Ebook không hỗ trợ trả hàng vì đổi ý. Bạn chỉ được khiếu nại khi tệp lỗi/không mở được hoặc nội dung sai so với mô tả trong vòng 7 ngày kể từ khi cấp quyền (hạn: <strong>@OrderFormat.Time(Model.Deadline)</strong>). Nếu khiếu nại được chấp nhận, quyền truy cập ebook sẽ bị thu hồi và hoàn tiền.
     </div>
 }
 else
 {
     <div class="alert alert-info">
-        <strong>Quy định đổi trả sách giấy (BR-06, BR-07):</strong> Chỉ chấp nhận lỗi từ người bán (sai hàng, hư hỏng, hàng giả/lỗi in). Không hỗ trợ đổi ý. Hạn gửi yêu cầu: <strong>@OrderFormat.Time(Model.Deadline)</strong>.
+        <strong>Quy định đổi trả sách giấy:</strong> Chỉ chấp nhận lỗi từ người bán (sai hàng, hư hỏng, hàng giả/lỗi in). Không hỗ trợ đổi ý. Hạn gửi yêu cầu: <strong>@OrderFormat.Time(Model.Deadline)</strong>.
     </div>
 }
 
