@@ -1,0 +1,67 @@
+@using BookHaven.Web.Services.Storefront
+@model LibraryIndexViewModel
+@*
+    UI-04 (Hiệp): Tủ ebook theo mockup (hình 4) — ebook trong các đơn đã giao/hoàn tất của chính người mua.
+    Chưa làm thanh tiến độ đọc (tùy chọn, cần bảng mới).
+*@
+@{
+    ViewData["Title"] = "Tủ ebook";
+}
+<div class="bh-panel-head">
+    <div>
+        <p class="bh-eyebrow">Ebook đã mua</p>
+        <h1 class="bh-page-title">Tủ sách của tôi</h1>
+        <p class="bh-muted mb-0">Ebook xuất hiện ở đây ngay khi đơn thanh toán thành công. Đọc trực tuyến trên mọi thiết bị.</p>
+    </div>
+    @if (Model.Books.Count > 1)
+    {
+        <form method="get" class="bh-inline-sort">
+            <label for="library-sort">Sắp xếp</label>
+            <select id="library-sort" name="sort" class="bh-select" onchange="this.form.requestSubmit()">
+                <option value="@LibrarySort.Recent" selected="@(Model.Sort == LibrarySort.Recent)">Mua gần đây</option>
+                <option value="@LibrarySort.Title" selected="@(Model.Sort == LibrarySort.Title)">Tên sách A → Z</option>
+            </select>
+            <noscript><button type="submit" class="bh-pill">Xếp</button></noscript>
+        </form>
+    }
+</div>
+
+@if (Model.Books.Count == 0)
+{
+    <div class="bh-panel bh-library-empty">
+        <h2 class="bh-panel-title">Bạn chưa có ebook nào</h2>
+        <p class="bh-muted">Ebook đã mua sẽ nằm ở đây để đọc bất cứ lúc nào.</p>
+        <a class="bh-pill bh-pill--gold" asp-area="Buyer" asp-controller="Catalog" asp-action="Index" asp-route-format="Ebook">Tìm sách</a>
+    </div>
+}
+else
+{
+    <ul class="bh-library">
+        @foreach (var book in Model.Books)
+        {
+            <li class="bh-library-item">
+                <a class="bh-library-cover" asp-route="@BookLinks.RouteName" asp-route-slug="@book.Slug" asp-route-id="@book.ProductId" tabindex="-1" aria-hidden="true">
+                    @if (!string.IsNullOrEmpty(book.CoverUrl))
+                    {
+                        <img class="bh-book-cover" src="@book.CoverUrl" alt="" width="84" height="122" loading="lazy" />
+                    }
+                    else
+                    {
+                        <span class="bh-book-cover bh-cover-drawn bh-cover-@(book.ProductId % 8)">
+                            <span class="bh-cover-title">@book.Title</span>
+                        </span>
+                    }
+                </a>
+                <div class="bh-library-body">
+                    <h2 class="bh-book-title">@book.Title</h2>
+                    <p class="bh-book-author">@(string.IsNullOrWhiteSpace(book.Author) ? book.CategoryName : book.Author) · @book.SkuName</p>
+                    <p class="bh-book-meta">Mua ngày @book.PurchasedAt.ToLocalTime().ToString("dd/MM/yyyy") · Đơn @book.OrderCode</p>
+                    <div class="bh-library-actions">
+                        <a class="bh-pill bh-pill--light" asp-area="Buyer" asp-controller="Library" asp-action="Read" asp-route-id="@book.SkuId">Đọc</a>
+                        <a class="bh-pill" asp-route="@BookLinks.RouteName" asp-route-slug="@book.Slug" asp-route-id="@book.ProductId">Xem sách</a>
+                    </div>
+                </div>
+            </li>
+        }
+    </ul>
+}

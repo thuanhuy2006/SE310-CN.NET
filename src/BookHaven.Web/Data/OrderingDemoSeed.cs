@@ -2,6 +2,7 @@ using BookHaven.Web.Common;
 using BookHaven.Web.Models;
 using BookHaven.Web.Models.Accounts;
 using BookHaven.Web.Models.Catalog;
+using BookHaven.Web.Models.Ordering;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -103,6 +104,44 @@ public static class OrderingDemoSeed
         foreach (var edition in DemoEditions.All.Where(edition => !sellerTitles.Contains(edition.Title, StringComparer.OrdinalIgnoreCase)))
             db.Products.Add(Book(edition.Title, literature.Id, sellerB,
                 new Sku { Name = DemoEditions.SkuName, Format = DemoEditions.Format, Price = edition.DemoPrice }));
+        await db.SaveChangesAsync();
+        await SeedOwnedEbooksAsync(db, sellerB);
+    }
+
+    /// <summary>
+    /// UI-04: buyer@ có sẵn 2 ebook đã mua (đơn Hoàn tất) để thử Tủ ebook và trình đọc có watermark.
+    /// Tạo thẳng đơn (không qua CheckoutService), chỉ 1 lần — nhận biết bằng mã đơn cố định.
+    /// </summary>
+    private static async Task SeedOwnedEbooksAsync(ApplicationDbContext db, string sellerId)
+    {
+        const string code = "DEMO-EBOOK-1";
+        var buyerId = await db.Users.Where(u => u.Email == BuyerEmail).Select(u => u.Id).SingleOrDefaultAsync();
+        if (buyerId is null || await db.OrderGroups.AnyAsync(g => g.Code == code)) return;
+        string[] titles = ["A Christmas Carol", "Frankenstein"];
+        var skus = await db.Skus.Include(s => s.Product)
+            .Where(s => s.Product.SellerId == sellerId && s.Format == BookFormat.Ebook && titles.Contains(s.Product.Title))
+            .ToListAsync();
+        if (skus.Count == 0) return;
+
+        var paidAt = DateTime.UtcNow.AddDays(-5);
+        var total = skus.Sum(s => s.Price);
+        var group = new OrderGroup
+        {
+            Code = code, BuyerId = buyerId, PaymentMethod = PaymentMethod.Cod,
+            RecipientName = "Người mua Demo", Phone = "0900000000", Address = "1 Đường Demo, TP.HCM",
+            ItemsTotal = total, ShippingTotal = 0, GrandTotal = total, CreatedAt = paidAt, PaidAt = paidAt
+        };
+        db.Orders.Add(new Order
+        {
+            Code = code + "-A", Group = group, SellerId = sellerId, Status = OrderStatus.Completed, IsEbookOnly = true,
+            ItemsTotal = total, ShippingFee = 0, Total = total, SellerIncome = total,
+            CreatedAt = paidAt, PaidAt = paidAt, ConfirmedAt = paidAt, DeliveredAt = paidAt, CompletedAt = paidAt.AddDays(1), Version = 1,
+            Items = skus.Select(s => new OrderItem
+            {
+                SkuId = s.Id, ProductId = s.ProductId, CategoryId = s.Product.CategoryId, Title = s.Product.Title, SkuName = s.Name,
+                Format = s.Format, UnitPrice = s.Price, Quantity = 1, LineTotal = s.Price
+            }).ToList()
+        });
         await db.SaveChangesAsync();
     }
 

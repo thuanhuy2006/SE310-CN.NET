@@ -392,7 +392,100 @@ await using (var connection = new SqliteConnection("Data Source=:memory:"))
         "Re-running StorefrontDemoSeed against an already-seeded database is a safe no-op");
 }
 
-Console.WriteLine($"PASS: {checks} storefront checks (search/filter, BR-13 reviews, dashboard, content admin, demo seed).");
+// ---------- 7. UI-04 (Hiệp): trang chi tiết sách, Tủ ebook, trình đọc ebook ----------
+Check(BookLinks.Slug("Số đỏ") == "so-do", "Book slug: no tone marks, spaces → dashes");
+Check(BookLinks.Slug("Xứ cát (Dune)") == "xu-cat-dune", "Book slug drops punctuation");
+Check(BookLinks.Slug("Alice’s Adventures in Wonderland") == "alice-s-adventures-in-wonderland", "Book slug: curly apostrophe becomes a dash");
+Check(BookLinks.Slug("???") == "sach", "Book slug never empty");
+Check(BookLinks.FromNormalized("so do") == BookLinks.Slug("Số đỏ"), "Slug from NormalizedTitle equals slug from the original title");
+Check(ReviewService.MaskName("Nguyễn Văn An") == "Nguyễn V. A.", "Reviewer full name masked to initials");
+Check(ReviewService.MaskName("buyer") == "b***r", "Reviewer single-word name masked");
+Check(ReviewService.MaskName(null) == "Người mua", "Missing reviewer name falls back to a generic label");
+
+await using (var connection = new SqliteConnection("Data Source=:memory:"))
+{
+    await connection.OpenAsync();
+    await using var db = await NewDbAsync(connection);
+
+    db.Users.Add(new ApplicationUser { Id = "owner", UserName = "owner@test.local", Email = "owner@test.local", FullName = "Trần Thị Bình" });
+    db.Users.Add(new ApplicationUser { Id = "other", UserName = "other@test.local", Email = "other@test.local" });
+    db.Users.Add(new ApplicationUser { Id = "sellerA", UserName = "sellerA", Email = "sellera@test.local" });
+    var parent = new Category { Name = "Văn học", NormalizedName = "VĂN HỌC", Version = 1 };
+    db.Categories.Add(parent);
+    await db.SaveChangesAsync();
+    var child = new Category { Name = "Tiểu thuyết", NormalizedName = "TIỂU THUYẾT", ParentId = parent.Id, Version = 1 };
+    db.Categories.Add(child);
+    await db.SaveChangesAsync();
+
+    var paper = new Sku { Name = "Bìa mềm", Format = BookFormat.Physical, Price = 89_000, Stock = 20 };
+    var ebook = new Sku { Name = "Ebook PDF", Format = BookFormat.Ebook, Price = 45_000 };
+    var book = new Product
+    {
+        Title = "Số đỏ", NormalizedTitle = "so do", CategoryId = child.Id, SellerId = "sellerA", IsPublished = true, CreatedAt = t0,
+        Author = "Vũ Trọng Phụng", Publisher = "NXB Văn học", PublishYear = 2020, PageCount = 284, Isbn = "9786040000000",
+        Description = "Tiểu thuyết trào phúng.", Skus = [ebook, paper]
+    };
+    var hiddenEbook = new Sku { Name = "Ebook PDF", Format = BookFormat.Ebook, Price = 30_000 };
+    var hidden = new Product { Title = "Bản nháp", NormalizedTitle = "ban nhap", CategoryId = child.Id, SellerId = "sellerA", IsPublished = false, CreatedAt = t0, Skus = [hiddenEbook] };
+    var otherEbook = new Sku { Name = "EPUB", Format = BookFormat.Ebook, Price = 32_000 };
+    var otherBook = new Product { Title = "A Christmas Carol", NormalizedTitle = "a christmas carol", CategoryId = child.Id, SellerId = "sellerA", IsPublished = true, CreatedAt = t0, Skus = [otherEbook] };
+    db.Products.AddRange(book, hidden, otherBook);
+    await db.SaveChangesAsync();
+
+    OrderGroup Group(string buyerId) => new() { Code = Guid.NewGuid().ToString("N")[..12], BuyerId = buyerId, PaymentMethod = PaymentMethod.Cod, RecipientName = "x", Phone = "0900000000", Address = "x", CreatedAt = t0 };
+    Order OrderOf(string buyerId, OrderStatus status, string code, DateTime paidAt, params Sku[] skus) => new()
+    {
+        Code = code, Group = Group(buyerId), SellerId = "sellerA", Status = status, CreatedAt = paidAt, PaidAt = paidAt, Version = 1,
+        DeliveredAt = status is Delivered or Completed or Refunded ? paidAt : null,
+        Items = skus.Select(s => new OrderItem { SkuId = s.Id, ProductId = s.ProductId, CategoryId = child.Id, Title = "x", SkuName = s.Name, Format = s.Format, UnitPrice = s.Price, Quantity = 1, LineTotal = s.Price }).ToList()
+    };
+    var owned = OrderOf("owner", Completed, "DON-OWNED", t0.AddDays(-3), ebook, paper);
+    var ownedAgain = OrderOf("owner", Delivered, "DON-AGAIN", t0.AddDays(-1), ebook);           // mua lại cùng SKU → vẫn 1 dòng
+    var refunded = OrderOf("owner", Refunded, "DON-REFUND", t0.AddDays(-2), otherEbook);         // bị hoàn tiền → không còn trong tủ
+    var pending = OrderOf("owner", AwaitingConfirmation, "DON-PEND", t0, otherEbook);           // chưa giao → chưa có
+    var otherBuyers = OrderOf("other", Completed, "DON-OTHER", t0, otherEbook);
+    db.Orders.AddRange(owned, ownedAgain, refunded, pending, otherBuyers);
+    await db.SaveChangesAsync();
+    db.Reviews.Add(new Review { OrderId = owned.Id, ProductId = book.Id, BuyerId = "owner", SellerId = "sellerA", Rating = 4, Comment = "Hay", CreatedAt = t0 });
+    await db.SaveChangesAsync();
+
+    var reviewService = new ReviewService(db, clock);
+    var details = new BookDetailService(db, reviewService);
+    var detail = await details.GetAsync(book.Id);
+    Check(detail is not null && detail.Slug == "so-do", "Book detail: published book found, canonical slug from NormalizedTitle");
+    Check(detail!.Categories.Select(c => c.Name).SequenceEqual(["Văn học", "Tiểu thuyết"]), "Book detail: breadcrumb has parent then child category");
+    Check(detail.Skus.Count == 2 && detail.Skus[0].Format == BookFormat.Physical && detail.PreviewSkuId == ebook.Id, "Book detail: physical SKUs first, preview opens the ebook SKU");
+    Check(detail.Rating.Count == 1 && detail.Reviews.TotalCount == 1, "Book detail: rating and review list");
+    var review = detail.Reviews.Items.Single();
+    Check(review.BuyerName == "Trần T. B." && review.PurchasedFormats.Count == 2, "Book detail: reviewer name masked, purchased formats from the reviewed order");
+    Check(await details.GetAsync(hidden.Id) is null, "Book detail: unpublished book is not found (404)");
+    Check(await details.GetAsync(999_999) is null, "Book detail: unknown id is not found (404)");
+
+    var library = new EbookLibraryService(db);
+    var shelf = await library.GetLibraryAsync("owner");
+    Check(shelf.Count == 1 && shelf[0].SkuId == ebook.Id, "Library: only ebooks from the buyer's Delivered/Completed orders (refunded, pending, paper excluded)");
+    Check(shelf[0].OrderCode == "DON-AGAIN", "Library: one row per SKU, latest purchase wins");
+    Check((await library.GetLibraryAsync("other")).Select(b => b.SkuId).SequenceEqual([otherEbook.Id]), "Library: another buyer only sees their own ebooks");
+    Check((await library.GetLibraryAsync("nobody")).Count == 0, "Library: buyer without orders has an empty shelf");
+
+    var guest = await library.OpenAsync(ebook.Id, 1, null, null);
+    Check(guest is not null && !guest.HasFullAccess && guest.Watermark is null, "Reader: guest can open the preview without a watermark");
+    Check(guest!.Chapters.Count(c => !c.Locked) == EbookLibraryService.FreePreviewChapters && guest.Paragraphs.Count > 0, "Reader: guest gets the first 2 chapters with text");
+    var guestLocked = await library.OpenAsync(ebook.Id, 3, null, null);
+    Check(guestLocked!.Current.Locked && guestLocked.Paragraphs.Count == 0, "Reader: locked chapter sends no text to a guest");
+    var stranger = await library.OpenAsync(ebook.Id, 4, "other", "other@test.local");
+    Check(!stranger!.HasFullAccess && stranger.Paragraphs.Count == 0, "Reader: buyer who did not buy this SKU still only gets the preview");
+    var refundedReader = await library.OpenAsync(otherEbook.Id, 3, "owner", "owner@test.local");
+    Check(!refundedReader!.HasFullAccess && refundedReader.Paragraphs.Count == 0, "Reader: refunded/pending orders do not grant access");
+    var ownerReader = await library.OpenAsync(ebook.Id, 4, "owner", "owner@test.local");
+    Check(ownerReader!.HasFullAccess && ownerReader.Chapters.All(c => !c.Locked) && ownerReader.Paragraphs.Count > 0, "Reader: owner reads every chapter");
+    Check(ownerReader.Watermark == "owner@test.local · #DON-AGAIN", "Reader: watermark shows the owner's email and order code");
+    Check((await library.OpenAsync(ebook.Id, 99, "owner", null))!.Current.Number == 1, "Reader: unknown chapter falls back to chapter 1");
+    Check(await library.OpenAsync(paper.Id, 1, "owner", null) is null, "Reader: a paper SKU cannot be opened");
+    Check(await library.OpenAsync(hiddenEbook.Id, 1, null, null) is null, "Reader: ebook of an unpublished book is not found");
+}
+
+Console.WriteLine($"PASS: {checks} storefront checks (search/filter, BR-13 reviews, dashboard, content admin, demo seed, book detail, ebook library/reader).");
 
 class ManualClock(DateTime utcNow) : TimeProvider
 {

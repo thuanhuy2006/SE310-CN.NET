@@ -8,7 +8,7 @@ using BookHaven.Web.Models.Accounts;
 
 namespace BookHaven.Web.Services.Ordering;
 
-public record CartLine(int CartItemId, int SkuId, string Title, string SkuName, BookFormat Format, long UnitPrice, int Quantity, int? Stock, bool Available, bool IsSelected)
+public record CartLine(int CartItemId, int SkuId, string Title, string SkuName, BookFormat Format, long UnitPrice, int Quantity, int? Stock, bool Available, bool IsSelected, int ProductId = 0)
 {
     public long LineTotal => UnitPrice * Quantity;
     /// <summary>Dòng còn mua được: sản phẩm đang bán và đủ tồn kho.</summary>
@@ -46,6 +46,7 @@ public class CartService(ApplicationDbContext db, TimeProvider clock)
             {
                 x.Id,
                 x.SkuId,
+                x.Sku.ProductId,
                 x.Quantity,
                 x.IsSelected,
                 x.Sku.Product.Title,
@@ -61,7 +62,7 @@ public class CartService(ApplicationDbContext db, TimeProvider clock)
             .ToListAsync(ct);
         var shops = rows.GroupBy(x => x.SellerId)
             .Select(g => new CartShop(g.Key, g.First().SellerName ?? "Người bán",
-                g.Select(x => new CartLine(x.Id, x.SkuId, x.Title, x.SkuName, x.Format, x.Price, x.Quantity, x.Stock, x.IsPublished, x.IsSelected)).ToList()))
+                g.Select(x => new CartLine(x.Id, x.SkuId, x.Title, x.SkuName, x.Format, x.Price, x.Quantity, x.Stock, x.IsPublished, x.IsSelected, x.ProductId)).ToList()))
             .ToList();
         return new CartView(shops);
     }

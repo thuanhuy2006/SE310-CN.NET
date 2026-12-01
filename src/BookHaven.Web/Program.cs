@@ -39,14 +39,6 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.LoginPath = "/Identity/Account/Login";
     options.AccessDeniedPath = "/Identity/Account/AccessDenied";
     options.Cookie.HttpOnly = true;                                   // JavaScript không đọc được cookie đăng nhập
-    var loginRedirect = options.Events.OnRedirectToLogin;
-    var deniedRedirect = options.Events.OnRedirectToAccessDenied;
-    options.Events.OnRedirectToLogin = context => context.Request.Path.StartsWithSegments("/api/shop")
-        ? Results.Problem(statusCode: 401, title: "Cần đăng nhập.").ExecuteAsync(context.HttpContext)
-        : loginRedirect(context);
-    options.Events.OnRedirectToAccessDenied = context => context.Request.Path.StartsWithSegments("/api/shop")
-        ? Results.Problem(statusCode: 403, title: "Cần tài khoản người mua.").ExecuteAsync(context.HttpContext)
-        : deniedRedirect(context);
 });
 
 // MỚI: tự kiểm tra anti-forgery token cho mọi POST (NFR-06)
@@ -81,19 +73,9 @@ if (!app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 app.UseStaticFiles();      // MỚI: phục vụ ảnh upload lúc chạy (wwwroot/uploads); MapStaticAssets chỉ phục vụ file có sẵn lúc build
 app.UseRouting();
-app.Use(async (context, next) =>
-{
-    if (context.Request.Path.StartsWithSegments("/api/shop")) context.Response.Headers.CacheControl = "no-store";
-    await next(context);
-});
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapStaticAssets();
-app.MapGet("/shop/", () =>
-{
-    var index = Path.Combine(app.Environment.WebRootPath, "shop", "index.html");
-    return File.Exists(index) ? Results.File(index, "text/html; charset=utf-8") : Results.NotFound();
-});
 app.MapControllers();
 app.MapControllerRoute("areas", "{area:exists}/{controller=Home}/{action=Index}/{id?}").WithStaticAssets();
 app.MapControllerRoute("default", "{controller=Home}/{action=Index}/{id?}").WithStaticAssets();

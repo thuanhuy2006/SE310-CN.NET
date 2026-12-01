@@ -16,7 +16,7 @@
 <nav class="navbar navbar-light bg-light border-bottom px-3">
     <a class="navbar-brand fw-semibold" asp-area="Seller" asp-controller="Home" asp-action="Index">BookHaven · Seller Center</a>
     <div class="d-flex align-items-center gap-3 flex-wrap">
-        <a class="text-dark" href="/shop/">Cửa hàng Foliom</a>
+        <a class="text-dark" asp-area="" asp-controller="Home" asp-action="Index">Cửa hàng Foliom</a>
         @if (!string.IsNullOrEmpty(sellerId))
         {
             <a class="text-dark" asp-area="Buyer" asp-controller="Shop" asp-action="Index" asp-route-sellerId="@sellerId">Xem gian hàng công khai</a>
