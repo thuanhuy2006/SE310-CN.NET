@@ -34,7 +34,9 @@ public sealed record SellerProductRow(
     bool IsFeatured,
     DateTime CreatedAt,
     IReadOnlyList<SellerSkuSummary> Skus,
-    int TotalOrderItems)
+    int TotalOrderItems,
+    ModerationStatus ModerationStatus = ModerationStatus.Approved,   // ADM-02
+    string? ModerationNote = null)
 {
     public bool HasLowStock => Skus.Any(s => s.Format == BookFormat.Physical && (s.Stock ?? 0) <= SellerCatalogService.LowStockThreshold);
     public bool CanHardDelete => TotalOrderItems == 0;
@@ -67,7 +69,10 @@ public sealed record SellerProductDetail(
     int? PageCount = null,
     string? Isbn = null,
     string? Description = null,
-    string? CoverImagePath = null);
+    string? CoverImagePath = null,
+    ModerationStatus ModerationStatus = ModerationStatus.Approved,   // ADM-02: trạng thái duyệt + lý do từ chối/gỡ
+    string? ModerationNote = null,
+    DateTime? ReviewedAt = null);
 
 /// <summary>UI-02 (Hiệp): thông tin sách theo SEL-02, dùng chung cho form tạo và form sửa (partial _BookDetailsFields).</summary>
 public sealed class SellerBookDetails
@@ -108,7 +113,7 @@ public sealed class SellerProductCreateForm
     [Display(Name = "Thể loại")]
     public int CategoryId { get; set; }
 
-    [Display(Name = "Đăng bán ngay sau khi tạo")]
+    [Display(Name = "Hiển thị ngay khi được duyệt")]   // ADM-02 / BR-15: sách mới phải chờ Admin duyệt
     public bool IsPublished { get; set; } = true;
 
     /// <summary>UI-02: thông tin sách (tác giả, NXB, năm, số trang, ISBN, mô tả).</summary>
@@ -190,7 +195,8 @@ public interface ISellerCatalogService
     Task<SellerProductListResult> ListAsync(string sellerId, SellerProductFilter filter, CancellationToken ct = default);
     Task<SellerProductDetail?> GetAsync(string sellerId, int productId, CancellationToken ct = default);
     Task<int> CreateAsync(string sellerId, SellerProductCreateForm form, CancellationToken ct = default);
-    Task UpdateAsync(string sellerId, SellerProductEditForm form, CancellationToken ct = default);
+    /// <summary>Trả về true nếu lần lưu này gửi lại sách bị từ chối vào hàng chờ duyệt (ADM-02) — controller báo Admin.</summary>
+    Task<bool> UpdateAsync(string sellerId, SellerProductEditForm form, CancellationToken ct = default);
     Task<bool> TogglePublishAsync(string sellerId, int productId, CancellationToken ct = default);
     Task DeleteProductAsync(string sellerId, int productId, CancellationToken ct = default);
     Task<int> AddSkuAsync(string sellerId, int productId, SellerSkuForm form, CancellationToken ct = default);
@@ -292,7 +298,9 @@ public sealed class SellerCatalogService(ApplicationDbContext db, TimeProvider c
                 p.IsFeatured,
                 p.CreatedAt,
                 skuSummaries,
-                skuSummaries.Sum(s => s.OrderCount));
+                skuSummaries.Sum(s => s.OrderCount),
+                p.ModerationStatus,
+                p.ModerationNote);
         }).ToList();
 
         return new SellerProductListResult(rows, totalCount, publishedCount, draftCount, lowStockSkuCount, page, PageSize);
@@ -338,7 +346,10 @@ public sealed class SellerCatalogService(ApplicationDbContext db, TimeProvider c
             product.PageCount,
             product.Isbn,
             product.Description,
-            product.CoverImagePath);
+            product.CoverImagePath,
+            product.ModerationStatus,
+            product.ModerationNote,
+            product.ReviewedAt);
     }
 
     public async Task<int> CreateAsync(string sellerId, SellerProductCreateForm form, CancellationToken ct = default)
@@ -372,6 +383,7 @@ public sealed class SellerCatalogService(ApplicationDbContext db, TimeProvider c
             CategoryId = form.CategoryId,
             SellerId = sellerId,
             IsPublished = form.IsPublished,
+            ModerationStatus = ModerationStatus.Pending,   // ADM-02 / BR-15: sách mới phải chờ Admin duyệt trước khi hiển thị
             CreatedAt = Now,
             Skus = skus
         };
@@ -382,7 +394,7 @@ public sealed class SellerCatalogService(ApplicationDbContext db, TimeProvider c
         return product.Id;
     }
 
-    public async Task UpdateAsync(string sellerId, SellerProductEditForm form, CancellationToken ct = default)
+    public async Task<bool> UpdateAsync(string sellerId, SellerProductEditForm form, CancellationToken ct = default)
     {
         var title = ValidateTitle(form.Title);
         await EnsureCategoryExistsAsync(form.CategoryId, ct);
@@ -393,13 +405,30 @@ public sealed class SellerCatalogService(ApplicationDbContext db, TimeProvider c
 
         if (form.IsPublished && product.Skus.Count == 0)
             throw new ValidationException("Cần ít nhất 1 phiên bản SKU trước khi đăng bán.");
+        EnsureNotRemoved(product, form.IsPublished);
 
         product.Title = title;
         product.NormalizedTitle = VietnameseSearch.Normalize(title);
         product.CategoryId = form.CategoryId;
         product.IsPublished = form.IsPublished;
         ApplyDetails(product, form.Details);
+        // ADM-02: sách bị từ chối, seller sửa xong thì tự gửi duyệt lại. Sách đã duyệt sửa thông tin thì không phải duyệt lại
+        // (BR-15 chỉ bắt buộc với sách mới); sách đang chờ thì vẫn chờ.
+        var resubmitted = product.ModerationStatus == ModerationStatus.Rejected;
+        if (resubmitted)
+        {
+            product.SendToReview();
+            product.ModerationNote = null;
+        }
         await db.SaveChangesAsync(ct);
+        return resubmitted;
+    }
+
+    /// <summary>ADM-02: sách bị Admin gỡ thì seller không tự bật hiển thị lại được.</summary>
+    private static void EnsureNotRemoved(Product product, bool wantsPublished)
+    {
+        if (product.ModerationStatus == ModerationStatus.Removed && wantsPublished && !product.IsPublished)
+            throw new ValidationException("Sách đã bị quản trị viên gỡ khỏi sàn nên không thể bật hiển thị lại.");
     }
 
     public async Task<bool> TogglePublishAsync(string sellerId, int productId, CancellationToken ct = default)
@@ -410,6 +439,7 @@ public sealed class SellerCatalogService(ApplicationDbContext db, TimeProvider c
 
         if (!product.IsPublished && product.Skus.Count == 0)
             throw new ValidationException("Không thể đăng bán sách chưa có phiên bản SKU nào.");
+        EnsureNotRemoved(product, !product.IsPublished);
 
         product.IsPublished = !product.IsPublished;
         await db.SaveChangesAsync(ct);

@@ -54,7 +54,7 @@ public class CartService(ApplicationDbContext db, TimeProvider clock)
                 x.Sku.Format,
                 x.Sku.Price,
                 x.Sku.Stock,
-                x.Sku.Product.IsPublished,
+                IsPublished = x.Sku.Product.IsPublished && x.Sku.Product.ModerationStatus == ModerationStatus.Approved,   // ADM-02: bị gỡ / chưa duyệt → không mua được
                 x.Sku.Product.SellerId,
                 SellerName = db.Shops.Where(s => s.OwnerId == x.Sku.Product.SellerId && s.Status == ShopStatus.Approved).Select(s => s.Name).FirstOrDefault()
                     ?? db.Users.Where(u => u.Id == x.Sku.Product.SellerId).Select(u => u.UserName).FirstOrDefault()
@@ -113,7 +113,7 @@ public class CartService(ApplicationDbContext db, TimeProvider clock)
     private async Task<Sku> LoadBuyableSkuAsync(string buyerId, int skuId, CancellationToken ct)
     {
         var sku = await db.Skus.Include(x => x.Product).SingleOrDefaultAsync(x => x.Id == skuId, ct);
-        if (sku is null || !sku.Product.IsPublished) throw new ValidationException("Sản phẩm không tồn tại hoặc đã ngừng bán.");
+        if (sku is null || !sku.Product.IsVisible()) throw new ValidationException("Sản phẩm không tồn tại hoặc đã ngừng bán.");   // ADM-02
         if (sku.Product.SellerId == buyerId) throw new ValidationException("Không thể mua sản phẩm của chính shop mình.");
         return sku;
     }

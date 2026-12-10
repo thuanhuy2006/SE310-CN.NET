@@ -5,6 +5,10 @@ using BookHaven.Web.Models.Accounts;
 using BookHaven.Web.Models.Catalog;
 using BookHaven.Web.Models.Ordering;
 using BookHaven.Web.Services.Catalog;
+using BookHaven.Web.Services.Integration;
+using BookHaven.Web.Services.Ordering;
+using BookHaven.Web.Services.Storefront;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
@@ -197,3 +201,98 @@ await SReject(() => catalog.SetCoverAsync(sellerB.Id, detailedId, "/uploads/cove
 SCheck((await catalog.GetAsync(sellerA.Id, detailedId))!.CoverImagePath == "/uploads/covers/b.jpg", "Other seller cannot change cover");
 
 Console.WriteLine($"PASS: {sellerChecks} seller catalog & SKU checks (SEL-02).");
+
+// ===== ADM-02 / BR-15: kiểm duyệt sách =====
+var modChecks = 0;
+void MCheck(bool ok, string message) { if (!ok) throw new Exception("ADM-02: " + message); modChecks++; }
+async Task MReject(Func<Task> action, string message)
+{
+    try { await action(); }
+    catch (ValidationException) { modChecks++; return; }
+    throw new Exception("ADM-02 expected rejection: " + message);
+}
+var admin = new ApplicationUser { Id = "admin-1", UserName = "admin@test.local", NormalizedUserName = "ADMIN@TEST.LOCAL", Email = "admin@test.local", NormalizedEmail = "ADMIN@TEST.LOCAL" };
+db.Users.Add(admin);
+await db.SaveChangesAsync();
+
+var moderation = new ProductModerationService(db, TimeProvider.System);
+var storefront = new StorefrontCatalogService(db, new ReviewService(db, TimeProvider.System));
+var bookDetails = new BookDetailService(db, new ReviewService(db, TimeProvider.System));
+var cartService = new CartService(db, TimeProvider.System);
+var checkout = new CheckoutService(db, cartService, new FeeService(db, TimeProvider.System), new FakeShippingService(),
+    new FakeNotificationService(NullLogger<FakeNotificationService>.Instance), TimeProvider.System, NullLogger<CheckoutService>.Instance);
+async Task<bool> InSearch(int productId) => (await storefront.SearchAsync(new StorefrontSearchQuery { Q = "kiem duyet" })).Items.Any(c => c.ProductId == productId);
+
+// Dữ liệu cũ (tạo thẳng, không qua seller) mặc định Approved — seed và các bộ kiểm tra cũ không đổi.
+MCheck(new Product().ModerationStatus == ModerationStatus.Approved, "Default status in code is Approved");
+
+// 1. Sách seller mới tạo: Pending, không hiện ở tìm kiếm / chi tiết, không thêm giỏ được.
+var modBookId = await catalog.CreateAsync(sellerA.Id, new SellerProductCreateForm
+{
+    Title = "Sách kiểm duyệt", CategoryId = catLit.Id, IsPublished = true,
+    IncludePhysical = true, PhysicalSkuName = "Bìa mềm", PhysicalPrice = 70_000, PhysicalStock = 10
+});
+var modSkuId = (await db.Skus.AsNoTracking().SingleAsync(s => s.ProductId == modBookId)).Id;
+MCheck((await db.Products.AsNoTracking().SingleAsync(p => p.Id == modBookId)).ModerationStatus == ModerationStatus.Pending, "New seller book is Pending");
+MCheck(!await db.Products.WhereVisible().AnyAsync(p => p.Id == modBookId), "Pending book is not visible");
+MCheck(!await InSearch(modBookId), "Pending book not in search");
+MCheck(await bookDetails.GetAsync(modBookId) is null, "Pending book detail page is 404");
+await MReject(() => cartService.AddAsync(buyer.Id, modSkuId, 1), "Pending book cannot be added to cart");
+
+// 2. Từ chối: bắt buộc lý do; seller thấy lý do; seller sửa xong thì gửi duyệt lại (Pending, xóa lý do).
+await MReject(() => moderation.RejectAsync(modBookId, admin.Id, "   "), "Reject needs a reason");
+var rejected = await moderation.RejectAsync(modBookId, admin.Id, "Ảnh bìa không rõ.");
+MCheck(rejected.Status == ModerationStatus.Rejected && rejected.SellerId == sellerA.Id, "Reject outcome carries seller for notification");
+var sellerView = await catalog.GetAsync(sellerA.Id, modBookId);
+MCheck(sellerView!.ModerationStatus == ModerationStatus.Rejected && sellerView.ModerationNote == "Ảnh bìa không rõ.", "Seller sees rejection reason");
+await MReject(() => moderation.RemoveAsync(modBookId, admin.Id, "x"), "Cannot remove a book that is not approved");
+var resubmitted = await catalog.UpdateAsync(sellerA.Id, new SellerProductEditForm { Id = modBookId, Title = "Sách kiểm duyệt", CategoryId = catLit.Id, IsPublished = true });
+var afterResubmit = await db.Products.AsNoTracking().SingleAsync(p => p.Id == modBookId);
+MCheck(resubmitted && afterResubmit.ModerationStatus == ModerationStatus.Pending && afterResubmit.ModerationNote is null, "Editing a rejected book resubmits it");
+
+// 3. Duyệt: hiện ngay, mua được; duyệt lần 2 bị chặn; ghi người duyệt + thời điểm.
+await moderation.ApproveAsync(modBookId, admin.Id);
+var approvedRow = await db.Products.AsNoTracking().SingleAsync(p => p.Id == modBookId);
+MCheck(approvedRow.ModerationStatus == ModerationStatus.Approved && approvedRow.ReviewedById == admin.Id && approvedRow.ReviewedAt is not null, "Approve records reviewer and time");
+MCheck(await InSearch(modBookId) && await bookDetails.GetAsync(modBookId) is not null, "Approved book shows in search and detail");
+await MReject(() => moderation.ApproveAsync(modBookId, admin.Id), "Approving twice is rejected");
+await MReject(() => moderation.RejectAsync(modBookId, admin.Id, "muộn"), "Cannot reject an approved book");
+
+// 4. Sửa sách đã duyệt (thông tin, giá) không phải duyệt lại.
+var editedApproved = await catalog.UpdateAsync(sellerA.Id, new SellerProductEditForm { Id = modBookId, Title = "Sách kiểm duyệt (sửa)", CategoryId = catLit.Id, IsPublished = true });
+await catalog.UpdateSkuAsync(sellerA.Id, modBookId, modSkuId, new SellerSkuForm { Name = "Bìa mềm", Format = BookFormat.Physical, Price = 75_000, Stock = 8 });
+MCheck(!editedApproved && (await db.Products.AsNoTracking().SingleAsync(p => p.Id == modBookId)).ModerationStatus == ModerationStatus.Approved, "Editing an approved book keeps it approved");
+
+// 5. Gỡ: bắt buộc lý do; sách đã nằm trong giỏ thì không đặt được; seller không tự bật lại được.
+await cartService.AddAsync(buyer.Id, modSkuId, 1);
+await MReject(() => moderation.RemoveAsync(modBookId, admin.Id, ""), "Remove needs a reason");
+await moderation.RemoveAsync(modBookId, admin.Id, "Vi phạm bản quyền.");
+MCheck(!await InSearch(modBookId) && await bookDetails.GetAsync(modBookId) is null, "Removed book disappears from search and detail");
+var cartAfterRemoval = await cartService.GetAsync(buyer.Id);
+MCheck(cartAfterRemoval.Shops.SelectMany(s => s.Lines).Single(l => l.SkuId == modSkuId).CanBuy == false, "Removed book in cart is not buyable");
+await MReject(() => checkout.PlaceOrderAsync(buyer.Id, new CheckoutForm { RecipientName = "Người mua", Phone = "0900000000", Address = "1 Đường A, TP.HCM", PaymentMethod = PaymentMethod.Cod }),
+    "Checkout blocks a removed book already in cart");
+MCheck(!await catalog.TogglePublishAsync(sellerA.Id, modBookId), "Seller can still hide a removed book");
+await MReject(() => catalog.TogglePublishAsync(sellerA.Id, modBookId), "Seller cannot re-publish a removed book");
+await MReject(() => catalog.UpdateAsync(sellerA.Id, new SellerProductEditForm { Id = modBookId, Title = "Sách kiểm duyệt (sửa)", CategoryId = catLit.Id, IsPublished = true }),
+    "Seller cannot re-publish a removed book via edit form");
+var removedEdit = await catalog.UpdateAsync(sellerA.Id, new SellerProductEditForm { Id = modBookId, Title = "Sách kiểm duyệt (sửa)", CategoryId = catLit.Id, IsPublished = false });
+MCheck(!removedEdit && (await db.Products.AsNoTracking().SingleAsync(p => p.Id == modBookId)).ModerationStatus == ModerationStatus.Removed, "Editing a removed book keeps it removed");
+var sendBack = new Product { ModerationStatus = ModerationStatus.Removed };
+sendBack.SendToReview();
+MCheck(sendBack.ModerationStatus == ModerationStatus.Removed, "SendToReview keeps a removed book removed");
+
+// 6. Admin khôi phục sách bị gỡ; sách không có phiên bản thì không duyệt được.
+await moderation.ApproveAsync(modBookId, admin.Id);
+MCheck((await db.Products.AsNoTracking().SingleAsync(p => p.Id == modBookId)).ModerationStatus == ModerationStatus.Approved, "Admin can restore a removed book");
+var noSku = new Product { Title = "Không có SKU", NormalizedTitle = "khong co sku", CategoryId = catLit.Id, SellerId = sellerA.Id, IsPublished = false, ModerationStatus = ModerationStatus.Pending, CreatedAt = DateTime.UtcNow };
+db.Products.Add(noSku);
+await db.SaveChangesAsync();
+await MReject(() => moderation.ApproveAsync(noSku.Id, admin.Id), "Book without SKU cannot be approved");
+
+// 7. Danh sách Admin: lọc theo trạng thái, có số đếm.
+var pendingList = await moderation.ListAsync(ModerationStatus.Pending, 1);
+MCheck(pendingList.Rows.Any(r => r.Id == noSku.Id) && pendingList.Rows.All(r => r.Status == ModerationStatus.Pending), "Admin list filters by status");
+MCheck(pendingList.Counts[ModerationStatus.Pending] == pendingList.TotalCount, "Status counts match the filtered total");
+
+Console.WriteLine($"PASS: {modChecks} product moderation checks (ADM-02, BR-15).");

@@ -71,7 +71,8 @@ public class CheckoutService(ApplicationDbContext db, CartService cart, IFeeServ
         if (lines.Count == 0) throw new ValidationException("Chưa chọn sản phẩm nào để thanh toán.");
         foreach (var line in lines)
         {
-            if (!line.Sku.Product.IsPublished) throw new ValidationException($"\"{line.Sku.Product.Title}\" đã ngừng bán. Bỏ chọn hoặc xóa khỏi giỏ để tiếp tục.");
+            // ADM-02: sách chưa duyệt hoặc bị gỡ sau khi đã vào giỏ cũng không đặt được.
+            if (!line.Sku.Product.IsVisible()) throw new ValidationException($"\"{line.Sku.Product.Title}\" đã ngừng bán. Bỏ chọn hoặc xóa khỏi giỏ để tiếp tục.");
             if (line.Sku.Product.SellerId == buyerId) throw new ValidationException("Không thể mua sản phẩm của chính shop mình.");
             if (line.Quantity <= 0 || (line.Sku.Format == BookFormat.Ebook && line.Quantity != 1))
                 throw new ValidationException($"Số lượng của \"{line.Sku.Product.Title}\" không hợp lệ.");

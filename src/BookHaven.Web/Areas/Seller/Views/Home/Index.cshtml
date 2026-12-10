@@ -30,7 +30,7 @@
         <div class="bh-stat">
             <p class="bh-stat-label">Sách đang bán / Đang ẩn</p>
             <p class="bh-stat-value">@Model.PublishedBooks <small>/ @Model.DraftBooks ẩn</small></p>
-            <p class="bh-stat-note">@Model.TotalSkus phiên bản SKU · <a asp-controller="Products" asp-action="Index">Quản lý sách</a></p>
+            <p class="bh-stat-note">@Model.TotalSkus phiên bản SKU@(Model.PendingBooks > 0 ? $" · {Model.PendingBooks} chờ duyệt" : "") · <a asp-controller="Products" asp-action="Index">Quản lý sách</a></p>
         </div>
     </div>
     <div class="col-sm-6 col-xl-3">

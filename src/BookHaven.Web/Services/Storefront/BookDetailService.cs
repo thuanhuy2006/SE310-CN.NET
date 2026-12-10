@@ -38,8 +38,8 @@ public class BookDetailService(ApplicationDbContext db, IReviewService reviews) 
 {
     public async Task<BookDetail?> GetAsync(int productId, int reviewPage = 1, CancellationToken ct = default)
     {
-        var product = await db.Products.AsNoTracking().Include(p => p.Skus)
-            .SingleOrDefaultAsync(p => p.Id == productId && p.IsPublished, ct);
+        var product = await db.Products.AsNoTracking().Include(p => p.Skus).WhereVisible()   // ADM-02: chưa duyệt / bị gỡ → 404
+            .SingleOrDefaultAsync(p => p.Id == productId, ct);
         if (product is null) return null;
 
         var crumbs = new List<BookCategoryCrumb>();

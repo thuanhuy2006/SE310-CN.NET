@@ -11,7 +11,9 @@ public enum NotificationType
     ShopReviewed,           // Chủ shop: kết quả duyệt hồ sơ
     ShopBankChanged,        // Chủ shop: cảnh báo tài khoản nhận tiền vừa đổi
     AdminShopSubmitted,     // Admin: hồ sơ shop mới chờ duyệt
-    AdminShopBankChanged    // Admin: seller đổi tài khoản nhận tiền
+    AdminShopBankChanged,   // Admin: seller đổi tài khoản nhận tiền
+    ProductReviewed,        // Người bán: kết quả duyệt / gỡ sách (ADM-02)
+    AdminProductSubmitted   // Admin: sách mới hoặc sách sửa lại chờ duyệt (ADM-02)
 }
 
 /// <summary>BUY-13: một thông báo trên website (chuông). Email đi kèm được gửi qua hàng đợi, không lưu ở đây.</summary>

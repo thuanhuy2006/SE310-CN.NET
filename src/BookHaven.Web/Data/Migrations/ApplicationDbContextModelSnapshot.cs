@@ -319,6 +319,17 @@ namespace BookHaven.Web.Data.Migrations
                         .HasMaxLength(13)
                         .HasColumnType("nvarchar(13)");
 
+                    b.Property<string>("ModerationNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("ModerationStatus")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("Approved");
+
                     b.Property<string>("NormalizedAuthor")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
@@ -342,6 +353,12 @@ namespace BookHaven.Web.Data.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ReviewedById")
+                        .HasColumnType("nvarchar(450)");
+
                     b.Property<string>("SellerId")
                         .IsRequired()
                         .HasColumnType("nvarchar(450)");
@@ -357,9 +374,13 @@ namespace BookHaven.Web.Data.Migrations
 
                     b.HasIndex("Isbn");
 
+                    b.HasIndex("ModerationStatus");
+
                     b.HasIndex("NormalizedAuthor");
 
                     b.HasIndex("NormalizedTitle");
+
+                    b.HasIndex("ReviewedById");
 
                     b.HasIndex("SellerId");
 
@@ -1454,6 +1475,11 @@ namespace BookHaven.Web.Data.Migrations
                         .HasForeignKey("CategoryId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("BookHaven.Web.Models.Accounts.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ReviewedById")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("BookHaven.Web.Models.Accounts.ApplicationUser", null)
                         .WithMany()

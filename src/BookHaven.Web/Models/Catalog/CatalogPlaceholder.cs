@@ -49,6 +49,21 @@ public class Product
     [StringLength(300)]
     public string? CoverImagePath { get; set; }
 
+    // ADM-02 / BR-15: kiểm duyệt sách. Mặc định Approved (xem ProductModeration.cs); sách seller mới tạo là Pending.
+    public ModerationStatus ModerationStatus { get; set; } = ModerationStatus.Approved;
+    /// <summary>Lý do Admin từ chối hoặc gỡ sách (seller thấy).</summary>
+    [StringLength(500)]
+    public string? ModerationNote { get; set; }
+    public string? ReviewedById { get; set; }
+    public DateTime? ReviewedAt { get; set; }
+
+    /// <summary>Đưa sách về chờ duyệt (sách bị từ chối đã sửa xong, hoặc thay tệp ebook). Sách đang bị gỡ thì giữ nguyên.</summary>
+    public void SendToReview()
+    {
+        if (ModerationStatus == ModerationStatus.Removed) return;
+        ModerationStatus = ModerationStatus.Pending;
+    }
+
     public List<Sku> Skus { get; set; } = [];
 }
 
