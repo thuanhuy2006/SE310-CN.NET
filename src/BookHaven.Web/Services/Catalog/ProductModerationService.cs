@@ -1,0 +1,146 @@
+using System.ComponentModel.DataAnnotations;
+using BookHaven.Web.Data;
+using BookHaven.Web.Models.Catalog;
+using BookHaven.Web.Services.Storefront;
+using Microsoft.EntityFrameworkCore;
+
+namespace BookHaven.Web.Services.Catalog;
+
+public sealed record ModerationRow(
+    int Id, string Title, string? Author, string? CoverUrl, string SellerId, string SellerName, string CategoryName,
+    ModerationStatus Status, bool IsPublished, int SkuCount, long MinPrice, DateTime CreatedAt, DateTime? ReviewedAt);
+
+public sealed record ModerationListResult(
+    IReadOnlyList<ModerationRow> Rows, ModerationStatus? Status, IReadOnlyDictionary<ModerationStatus, int> Counts,
+    int Page, int PageSize, int TotalCount)
+{
+    public int PageCount => Math.Max(1, (TotalCount + PageSize - 1) / PageSize);
+}
+
+public sealed record ModerationSku(int Id, string Name, BookFormat Format, long Price, int? Stock);
+
+public sealed record ModerationDetail(
+    int Id, string Title, string? Author, string? Publisher, int? PublishYear, int? PageCount, string? Isbn,
+    string? Description, string? CoverUrl, string SellerId, string SellerName, string? SellerEmail, string CategoryName,
+    ModerationStatus Status, string? Note, bool IsPublished, DateTime CreatedAt, DateTime? ReviewedAt, string? ReviewedByEmail,
+    IReadOnlyList<ModerationSku> Skus);
+
+/// <summary>Kết quả 1 quyết định — controller dùng để gửi thông báo cho seller.</summary>
+public sealed record ModerationOutcome(int ProductId, string Title, string SellerId, ModerationStatus Status, string? Note);
+
+/// <summary>
+/// ADM-02 / BR-15: Admin duyệt sách mới, từ chối (bắt buộc lý do) hoặc gỡ sách vi phạm đang bán (bắt buộc lý do).
+/// Duyệt được sách đang chờ, bị từ chối hoặc bị gỡ (khôi phục). Từ chối chỉ áp cho sách đang chờ. Gỡ chỉ áp cho sách đã duyệt.
+/// </summary>
+public sealed class ProductModerationService(ApplicationDbContext db, TimeProvider clock)
+{
+    public const int PageSize = 20;
+    public const int NoteMaxLength = 500;
+
+    public async Task<ModerationListResult> ListAsync(ModerationStatus? status, int page, CancellationToken ct = default)
+    {
+        page = Math.Max(1, page);
+        var counts = await db.Products.AsNoTracking()
+            .GroupBy(p => p.ModerationStatus)
+            .Select(g => new { g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.Key, x => x.Count, ct);
+        foreach (var s in Enum.GetValues<ModerationStatus>()) counts.TryAdd(s, 0);
+
+        var query = db.Products.AsNoTracking();
+        if (status is ModerationStatus st) query = query.Where(p => p.ModerationStatus == st);
+        var total = await query.CountAsync(ct);
+        // Chờ duyệt: cũ nhất trước (xử lý theo thứ tự gửi). Các trạng thái khác: mới xử lý gần nhất trước.
+        var ordered = status == ModerationStatus.Pending
+            ? query.OrderBy(p => p.CreatedAt).ThenBy(p => p.Id)
+            : query.OrderByDescending(p => p.ReviewedAt ?? p.CreatedAt).ThenByDescending(p => p.Id);
+        var items = await ordered.Skip((page - 1) * PageSize).Take(PageSize)
+            .Select(p => new
+            {
+                p.Id, p.Title, p.Author, p.CoverImagePath, p.SellerId, p.CategoryId, p.ModerationStatus, p.IsPublished,
+                p.CreatedAt, p.ReviewedAt, SkuCount = p.Skus.Count, MinPrice = p.Skus.Min(s => (long?)s.Price) ?? 0
+            })
+            .ToListAsync(ct);
+
+        var sellerNames = await SellerDisplay.LoadNamesAsync(db, items.Select(i => i.SellerId), ct);
+        var categoryIds = items.Select(i => i.CategoryId).Distinct().ToList();
+        var categories = await db.Categories.AsNoTracking().Where(c => categoryIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id, c => c.Name, ct);
+        var rows = items.Select(i => new ModerationRow(i.Id, i.Title, i.Author, i.CoverImagePath, i.SellerId,
+            sellerNames.GetValueOrDefault(i.SellerId, "Người bán"), categories.GetValueOrDefault(i.CategoryId, ""),
+            i.ModerationStatus, i.IsPublished, i.SkuCount, i.MinPrice, i.CreatedAt, i.ReviewedAt)).ToList();
+        return new ModerationListResult(rows, status, counts, page, PageSize, total);
+    }
+
+    public async Task<ModerationDetail?> GetAsync(int productId, CancellationToken ct = default)
+    {
+        var p = await db.Products.AsNoTracking().Include(x => x.Skus).SingleOrDefaultAsync(x => x.Id == productId, ct);
+        if (p is null) return null;
+        var sellerNames = await SellerDisplay.LoadNamesAsync(db, [p.SellerId], ct);
+        var sellerEmail = await db.Users.AsNoTracking().Where(u => u.Id == p.SellerId).Select(u => u.Email).SingleOrDefaultAsync(ct);
+        var reviewer = p.ReviewedById is null ? null
+            : await db.Users.AsNoTracking().Where(u => u.Id == p.ReviewedById).Select(u => u.Email).SingleOrDefaultAsync(ct);
+        var category = await db.Categories.AsNoTracking().Where(c => c.Id == p.CategoryId).Select(c => c.Name).SingleOrDefaultAsync(ct);
+        return new ModerationDetail(p.Id, p.Title, p.Author, p.Publisher, p.PublishYear, p.PageCount, p.Isbn, p.Description,
+            p.CoverImagePath, p.SellerId, sellerNames.GetValueOrDefault(p.SellerId, "Người bán"), sellerEmail, category ?? "",
+            p.ModerationStatus, p.ModerationNote, p.IsPublished, p.CreatedAt, p.ReviewedAt, reviewer,
+            p.Skus.OrderBy(s => s.Format).ThenBy(s => s.Price).Select(s => new ModerationSku(s.Id, s.Name, s.Format, s.Price, s.Stock)).ToList());
+    }
+
+    public Task<ModerationOutcome> ApproveAsync(int productId, string adminId, CancellationToken ct = default) =>
+        DecideAsync(productId, adminId, null, ModerationStatus.Approved,
+            [ModerationStatus.Pending, ModerationStatus.Rejected, ModerationStatus.Removed], "Sách này đã được duyệt rồi.", ct);
+
+    public Task<ModerationOutcome> RejectAsync(int productId, string adminId, string? note, CancellationToken ct = default) =>
+        DecideAsync(productId, adminId, RequireNote(note, "từ chối"), ModerationStatus.Rejected,
+            [ModerationStatus.Pending], "Chỉ từ chối được sách đang chờ duyệt.", ct);
+
+    public Task<ModerationOutcome> RemoveAsync(int productId, string adminId, string? note, CancellationToken ct = default) =>
+        DecideAsync(productId, adminId, RequireNote(note, "gỡ sách"), ModerationStatus.Removed,
+            [ModerationStatus.Approved], "Chỉ gỡ được sách đang được duyệt bán.", ct);
+
+    private async Task<ModerationOutcome> DecideAsync(int productId, string adminId, string? note, ModerationStatus target,
+        ModerationStatus[] allowedFrom, string notAllowedMessage, CancellationToken ct)
+    {
+        var product = await db.Products.SingleOrDefaultAsync(p => p.Id == productId, ct)
+            ?? throw new ValidationException("Không tìm thấy sách.");
+        if (!allowedFrom.Contains(product.ModerationStatus)) throw new ValidationException(notAllowedMessage);
+        if (target == ModerationStatus.Approved && !await db.Skus.AnyAsync(s => s.ProductId == productId, ct))
+            throw new ValidationException("Sách chưa có phiên bản bán nào nên chưa duyệt được.");
+
+        product.ModerationStatus = target;
+        product.ModerationNote = note;
+        product.ReviewedById = adminId;
+        product.ReviewedAt = clock.GetUtcNow().UtcDateTime;
+        await db.SaveChangesAsync(ct);
+        return new ModerationOutcome(product.Id, product.Title, product.SellerId, target, note);
+    }
+
+    private static string RequireNote(string? note, string action)
+    {
+        var text = (note ?? "").Trim();
+        if (text.Length == 0) throw new ValidationException($"Vui lòng nhập lý do {action}.");
+        if (text.Length > NoteMaxLength) throw new ValidationException($"Lý do tối đa {NoteMaxLength} ký tự.");
+        return text;
+    }
+}
+
+/// <summary>Nhãn tiếng Việt + màu badge cho trạng thái duyệt (dùng ở Admin và Seller Center).</summary>
+public static class ModerationText
+{
+    public static string Label(ModerationStatus status) => status switch
+    {
+        ModerationStatus.Approved => "Đã duyệt",
+        ModerationStatus.Pending => "Chờ duyệt",
+        ModerationStatus.Rejected => "Bị từ chối",
+        ModerationStatus.Removed => "Bị gỡ",
+        _ => status.ToString()
+    };
+
+    public static string Badge(ModerationStatus status) => status switch
+    {
+        ModerationStatus.Approved => "text-bg-success",
+        ModerationStatus.Pending => "text-bg-warning",
+        ModerationStatus.Rejected => "text-bg-danger",
+        ModerationStatus.Removed => "text-bg-secondary",
+        _ => "text-bg-light"
+    };
+}

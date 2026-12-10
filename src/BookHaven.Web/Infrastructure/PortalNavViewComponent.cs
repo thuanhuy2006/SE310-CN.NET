@@ -29,6 +29,7 @@ public class PortalNavViewComponent(ApplicationDbContext db) : ViewComponent
             [
                 Item("Tổng quan", "Home"),
                 Item("Duyệt seller", "SellerApprovals"),
+                Item("Duyệt sách", "ProductApprovals"),   // ADM-02
                 Item("Thể loại sách", "Categories"),
                 Item("Sách nổi bật", "Content", "Featured", () => onContent && action is "Featured"),
                 Item("Trang nội dung", "Content", "Pages", () => onContent && action is not "Featured"),

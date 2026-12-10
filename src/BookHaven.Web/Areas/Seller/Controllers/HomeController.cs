@@ -21,6 +21,7 @@ public sealed class SellerDashboardViewModel
     public Shop? Shop { get; init; }
     public int PublishedBooks { get; init; }
     public int DraftBooks { get; init; }
+    public int PendingBooks { get; init; }   // ADM-02: sách đang chờ duyệt
     public int TotalSkus { get; init; }
     public int LowStockSkuCount { get; init; }
     public int AwaitingConfirmationOrders { get; init; }
@@ -44,7 +45,9 @@ public class HomeController(ApplicationDbContext db, ISellerFinanceService finan
 
         var shop = await db.Shops.AsNoTracking().SingleOrDefaultAsync(s => s.OwnerId == sellerId, ct);
 
-        var publishedBooks = await db.Products.AsNoTracking().CountAsync(p => p.SellerId == sellerId && p.IsPublished, ct);
+        // ADM-02: "đang bán" = đang hiện trên sàn (seller bật + Admin đã duyệt).
+        var publishedBooks = await db.Products.AsNoTracking().WhereVisible().CountAsync(p => p.SellerId == sellerId, ct);
+        var pendingBooks = await db.Products.AsNoTracking().CountAsync(p => p.SellerId == sellerId && p.ModerationStatus == ModerationStatus.Pending, ct);
         var draftBooks = await db.Products.AsNoTracking().CountAsync(p => p.SellerId == sellerId && !p.IsPublished, ct);
         var totalSkus = await db.Skus.AsNoTracking().CountAsync(s => s.Product.SellerId == sellerId, ct);
 
@@ -94,6 +97,7 @@ public class HomeController(ApplicationDbContext db, ISellerFinanceService finan
             Shop = shop,
             PublishedBooks = publishedBooks,
             DraftBooks = draftBooks,
+            PendingBooks = pendingBooks,
             TotalSkus = totalSkus,
             LowStockSkuCount = lowStockCount,
             AwaitingConfirmationOrders = awaitingOrdersCount,

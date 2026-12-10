@@ -1,0 +1,147 @@
+@model ModerationDetail
+@* ADM-02: chi tiết 1 sách để Admin xét duyệt. Lý do từ chối / gỡ là bắt buộc. *@
+@{
+    ViewData["Title"] = "Duyệt sách: " + Model.Title;
+    var visible = Model.IsPublished && Model.Status == ModerationStatus.Approved;
+}
+
+<nav class="bh-crumbs" aria-label="Đường dẫn">
+    <a asp-action="Index">Duyệt sách</a>
+    <span aria-hidden="true">/</span>
+    <span aria-current="page">@Model.Title</span>
+</nav>
+<div class="bh-portal-head">
+    <div>
+        <h1>@Model.Title</h1>
+        <p>Người bán: <a asp-area="Buyer" asp-controller="Shop" asp-action="Index" asp-route-sellerId="@Model.SellerId">@Model.SellerName</a> · Gửi lúc @OrderFormat.Time(Model.CreatedAt)</p>
+    </div>
+    <span class="badge fs-6 @ModerationText.Badge(Model.Status)">@ModerationText.Label(Model.Status)</span>
+</div>
+
+@if (TempData["Success"] is string ok) { <div class="alert alert-success" role="status">@ok</div> }
+@if (TempData["Error"] is string err) { <div class="alert alert-danger" role="alert">@err</div> }
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="card mb-3">
+            <div class="card-header"><strong>Thông tin sách</strong></div>
+            <div class="card-body d-flex flex-wrap gap-4">
+                <div class="flex-shrink-0">
+                    @if (!string.IsNullOrEmpty(Model.CoverUrl))
+                    {
+                        <img src="@Model.CoverUrl" alt="Ảnh bìa @Model.Title" width="140" height="204" class="bh-book-cover" style="width:140px;height:204px" />
+                    }
+                    else
+                    {
+                        <div class="bh-book-cover bh-cover-drawn bh-cover-@(Model.Id % 8)" style="width:140px;height:204px">
+                            <span class="bh-cover-kicker">BOOKHAVEN EDITION</span>
+                            <span class="bh-cover-title">@Model.Title</span>
+                            <span class="bh-cover-kicker">CHƯA CÓ ẢNH BÌA</span>
+                        </div>
+                    }
+                </div>
+                <dl class="row mb-0 flex-grow-1" style="min-width:16rem">
+                    <dt class="col-sm-4">Thể loại</dt><dd class="col-sm-8">@Model.CategoryName</dd>
+                    <dt class="col-sm-4">Tác giả</dt><dd class="col-sm-8">@(Model.Author ?? "—")</dd>
+                    <dt class="col-sm-4">Nhà xuất bản</dt><dd class="col-sm-8">@(Model.Publisher ?? "—")</dd>
+                    <dt class="col-sm-4">Năm xuất bản</dt><dd class="col-sm-8">@(Model.PublishYear?.ToString() ?? "—")</dd>
+                    <dt class="col-sm-4">Số trang</dt><dd class="col-sm-8">@(Model.PageCount?.ToString() ?? "—")</dd>
+                    <dt class="col-sm-4">ISBN</dt><dd class="col-sm-8">@(Model.Isbn ?? "—")</dd>
+                    <dt class="col-sm-4">Người bán bật hiển thị</dt><dd class="col-sm-8 mb-0">@(Model.IsPublished ? "Có" : "Không (đang ẩn)")</dd>
+                </dl>
+            </div>
+        </div>
+
+        <div class="card mb-3">
+            <div class="card-header"><strong>Mô tả</strong></div>
+            <div class="card-body">
+                @if (string.IsNullOrWhiteSpace(Model.Description)) { <p class="text-muted mb-0">Người bán chưa nhập mô tả.</p> }
+                else { <p class="mb-0" style="white-space:pre-line">@Model.Description</p> }
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header"><strong>Phiên bản bán (@Model.Skus.Count)</strong></div>
+            @if (Model.Skus.Count == 0)
+            {
+                <div class="card-body text-muted">Sách chưa có phiên bản nào.</div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table align-middle">
+                        <thead><tr><th class="ps-3">Tên phiên bản</th><th>Định dạng</th><th class="text-end">Giá</th><th class="pe-3 text-end">Tồn kho</th></tr></thead>
+                        <tbody>
+                        @foreach (var s in Model.Skus)
+                        {
+                            <tr>
+                                <td class="ps-3">@s.Name</td>
+                                <td>@OrderFormat.Format(s.Format)</td>
+                                <td class="text-end text-nowrap">@OrderFormat.Vnd(s.Price)</td>
+                                <td class="pe-3 text-end">@(s.Format == BookFormat.Ebook ? "Không giới hạn" : s.Stock?.ToString())</td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card mb-3">
+            <div class="card-header"><strong>Quyết định</strong></div>
+            <div class="card-body">
+                @if (!string.IsNullOrEmpty(Model.Note))
+                {
+                    <div class="alert alert-secondary small">
+                        <strong>@(Model.Status == ModerationStatus.Removed ? "Lý do gỡ:" : "Lý do từ chối:")</strong> @Model.Note
+                    </div>
+                }
+                @if (Model.ReviewedAt is DateTime reviewedAt)
+                {
+                    <p class="small text-muted">Xử lý gần nhất: @OrderFormat.Time(reviewedAt)@(Model.ReviewedByEmail is null ? "" : " bởi " + Model.ReviewedByEmail)</p>
+                }
+
+                @if (Model.Status != ModerationStatus.Approved)
+                {
+                    <form asp-action="Approve" asp-route-id="@Model.Id" method="post">
+                        <button type="submit" class="btn btn-success w-100" disabled="@(Model.Skus.Count == 0)">
+                            @(Model.Status == ModerationStatus.Removed ? "Khôi phục (duyệt lại)" : "Duyệt sách")
+                        </button>
+                        <div class="form-text">@(Model.Skus.Count == 0 ? "Sách chưa có phiên bản nào nên chưa duyệt được." : "Sách hiện trên sàn ngay nếu người bán đang bật hiển thị.")</div>
+                    </form>
+                }
+                @if (Model.Status == ModerationStatus.Pending)
+                {
+                    <hr />
+                    <form asp-action="Reject" asp-route-id="@Model.Id" method="post">
+                        <label for="rejectNote" class="form-label">Từ chối</label>
+                        <textarea id="rejectNote" name="note" class="form-control mb-2" rows="3" maxlength="@ProductModerationService.NoteMaxLength" required placeholder="Lý do từ chối (người bán sẽ thấy)"></textarea>
+                        <button type="submit" class="btn btn-outline-danger w-100">Từ chối sách</button>
+                    </form>
+                }
+                @if (Model.Status == ModerationStatus.Approved)
+                {
+                    <p class="mb-2">@(visible ? "Sách đang hiển thị trên sàn." : "Sách đã duyệt nhưng người bán đang ẩn.")</p>
+                    @if (visible)
+                    {
+                        <a class="btn btn-outline-primary w-100 mb-3" asp-route="@BookLinks.RouteName" asp-route-slug="@BookLinks.Slug(Model.Title)" asp-route-id="@Model.Id" target="_blank" rel="noopener">Xem trang sách</a>
+                    }
+                    <form asp-action="Remove" asp-route-id="@Model.Id" method="post">
+                        <label for="removeNote" class="form-label">Gỡ sách vi phạm</label>
+                        <textarea id="removeNote" name="note" class="form-control mb-2" rows="3" maxlength="@ProductModerationService.NoteMaxLength" required placeholder="Lý do gỡ (người bán sẽ thấy)"></textarea>
+                        <button type="submit" class="btn btn-outline-danger w-100" onclick="return confirm('Gỡ sách này khỏi sàn? Người mua sẽ không thấy và không đặt được nữa.');">Gỡ khỏi sàn</button>
+                    </form>
+                }
+            </div>
+        </div>
+        <div class="card">
+            <div class="card-header"><strong>Người bán</strong></div>
+            <div class="card-body">
+                <p class="mb-1">@Model.SellerName</p>
+                <p class="small text-muted mb-0">@Model.SellerEmail</p>
+            </div>
+        </div>
+    </div>
+</div>

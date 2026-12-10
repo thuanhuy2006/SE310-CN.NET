@@ -84,7 +84,7 @@ public class StorefrontCatalogService(ApplicationDbContext db, IReviewService re
     public async Task<PagedResult<ProductCard>> SearchAsync(StorefrontSearchQuery query, CancellationToken ct = default)
     {
         var page = query.Page < 1 ? 1 : query.Page;
-        IQueryable<Product> products = db.Products.AsNoTracking().Include(p => p.Skus).Where(p => p.IsPublished);
+        IQueryable<Product> products = db.Products.AsNoTracking().Include(p => p.Skus).WhereVisible();   // ADM-02: đang bán + đã duyệt
 
         if (!string.IsNullOrWhiteSpace(query.SellerId))
             products = products.Where(p => p.SellerId == query.SellerId);
@@ -160,7 +160,7 @@ public class StorefrontCatalogService(ApplicationDbContext db, IReviewService re
     {
         if (productIds.Count == 0) return [];
         var items = await db.Products.AsNoTracking().Include(p => p.Skus)
-            .Where(p => p.IsPublished && productIds.Contains(p.Id)).ToListAsync(ct);
+            .WhereVisible().Where(p => productIds.Contains(p.Id)).ToListAsync(ct);
         var cards = await BuildCardsAsync(items, ct);
         var byId = cards.ToDictionary(c => c.ProductId);
         // Giữ nguyên thứ tự productIds truyền vào (ví dụ FeaturedSortOrder), bỏ qua id không còn tồn tại/chưa publish.

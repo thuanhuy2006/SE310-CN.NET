@@ -1,3 +1,4 @@
+using BookHaven.Web.Models.Catalog;
 using BookHaven.Web.Data;
 using BookHaven.Web.Models;
 using Microsoft.EntityFrameworkCore;
@@ -34,7 +35,7 @@ public class HomepageService(ApplicationDbContext db, IStorefrontCatalogService 
         if (!HomeSorts.Contains(sort)) sort = StorefrontSort.Newest;
 
         var featuredIds = await db.Products.AsNoTracking()
-            .Where(p => p.IsPublished && p.IsFeatured)
+            .WhereVisible().Where(p => p.IsFeatured)   // ADM-02
             .OrderBy(p => p.FeaturedSortOrder).ThenByDescending(p => p.Id)
             .Select(p => p.Id)
             .Take(FeaturedLimit)

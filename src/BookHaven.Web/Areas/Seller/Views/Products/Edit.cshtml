@@ -20,8 +20,35 @@
             @if (Model.Detail.TotalOrderItems > 0) { <span>· Đã có <strong>@Model.Detail.TotalOrderItems</strong> lượt đặt</span> }
         </p>
     </div>
-    <span class="badge @(Model.Detail.IsPublished ? "text-bg-success" : "text-bg-secondary")">@(Model.Detail.IsPublished ? "Đang hiển thị" : "Đang ẩn")</span>
+    @if (Model.Detail.ModerationStatus == ModerationStatus.Approved)
+    {
+        <span class="badge @(Model.Detail.IsPublished ? "text-bg-success" : "text-bg-secondary")">@(Model.Detail.IsPublished ? "Đang hiển thị" : "Đang ẩn")</span>
+    }
+    else
+    {
+        <span class="badge @ModerationText.Badge(Model.Detail.ModerationStatus)">@ModerationText.Label(Model.Detail.ModerationStatus)</span>
+    }
 </div>
+
+@* ADM-02: trạng thái kiểm duyệt và lý do (nếu có) *@
+@switch (Model.Detail.ModerationStatus)
+{
+    case ModerationStatus.Pending:
+        <div class="alert alert-warning" role="status">Sách đang <strong>chờ quản trị viên duyệt</strong>. Sách chỉ hiện trên sàn sau khi được duyệt@(Model.Detail.IsPublished ? "" : " và bạn bật hiển thị").</div>
+        break;
+    case ModerationStatus.Rejected:
+        <div class="alert alert-danger" role="status">
+            <strong>Sách bị từ chối.</strong> Lý do: @Model.Detail.ModerationNote
+            <div class="small mt-1">Sửa lại thông tin rồi bấm <strong>Lưu thay đổi</strong> để gửi duyệt lại.</div>
+        </div>
+        break;
+    case ModerationStatus.Removed:
+        <div class="alert alert-secondary" role="status">
+            <strong>Sách đã bị gỡ khỏi sàn.</strong> Lý do: @Model.Detail.ModerationNote
+            <div class="small mt-1">Bạn không thể tự bật hiển thị lại. Liên hệ quản trị viên nếu cần xem xét lại.</div>
+        </div>
+        break;
+}
 
 @if (TempData["Success"] is string ok) { <div class="alert alert-success" role="status">@ok</div> }
 @if (TempData["Error"] is string err) { <div class="alert alert-danger" role="alert">@err</div> }

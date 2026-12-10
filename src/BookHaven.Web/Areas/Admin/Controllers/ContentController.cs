@@ -1,3 +1,4 @@
+using BookHaven.Web.Models.Catalog;
 using System.ComponentModel.DataAnnotations;
 using BookHaven.Web.Data;
 using BookHaven.Web.Services.Storefront;
@@ -26,7 +27,7 @@ public class ContentController(IContentAdminService content, ApplicationDbContex
     public async Task<IActionResult> Featured(int page, CancellationToken ct)
     {
         page = page < 1 ? 1 : page;
-        var baseQuery = db.Products.AsNoTracking().Where(p => p.IsPublished);
+        var baseQuery = db.Products.AsNoTracking().WhereVisible();   // ADM-02: chỉ sách đang hiện mới đặt nổi bật được
         var totalCount = await baseQuery.CountAsync(ct);
         var pageItems = await baseQuery
             .OrderByDescending(p => p.IsFeatured).ThenBy(p => p.FeaturedSortOrder).ThenBy(p => p.Title)
