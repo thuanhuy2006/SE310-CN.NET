@@ -71,6 +71,7 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 app.UseHttpsRedirection();
+app.UseStatusCodePagesWithReExecute("/Home/HttpStatus", "?code={0}");   // NFR-12: trang 404/403... tiếng Việt (phải trước UseRouting)
 app.UseStaticFiles();      // MỚI: phục vụ ảnh upload lúc chạy (wwwroot/uploads); MapStaticAssets chỉ phục vụ file có sẵn lúc build
 app.UseRouting();
 app.UseAuthentication();

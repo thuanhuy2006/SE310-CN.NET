@@ -1,0 +1,43 @@
+@model int
+@*
+    NFR-12: trang lỗi tiếng Việt (404, 403, 400...) — HomeController.HttpStatus, gọi qua UseStatusCodePagesWithReExecute.
+    Dùng layout cửa hàng như mọi trang khác. Lỗi 500 dùng Views/Shared/Error.cshtml (không layout).
+*@
+@{
+    var (title, message) = Model switch
+    {
+        404 => ("Không tìm thấy trang", "Trang bạn mở không tồn tại hoặc đã bị gỡ. Hãy kiểm tra lại địa chỉ, hoặc quay về trang chủ để tìm sách."),
+        403 => ("Bạn không có quyền xem trang này", "Tài khoản của bạn không được phép truy cập nội dung này. Nếu nghĩ là nhầm lẫn, hãy đăng nhập bằng tài khoản khác."),
+        400 => ("Yêu cầu không hợp lệ", "Biểu mẫu đã hết hạn hoặc dữ liệu gửi lên không đúng. Hãy tải lại trang rồi thử lại."),
+        405 => ("Thao tác không được hỗ trợ", "Trang này không nhận kiểu yêu cầu vừa gửi. Hãy quay lại và thử lại từ giao diện."),
+        413 => ("Tệp quá lớn", "Tệp bạn tải lên vượt quá dung lượng cho phép. Hãy chọn tệp nhỏ hơn."),
+        429 => ("Thao tác quá nhanh", "Bạn đã gửi quá nhiều yêu cầu. Hãy đợi một lát rồi thử lại."),
+        >= 500 => ("Hệ thống đang gặp sự cố", "Đã có lỗi xảy ra phía máy chủ. Hãy thử lại sau ít phút."),
+        _ => ("Đã có lỗi xảy ra", "Không thể xử lý yêu cầu này. Hãy quay về trang chủ và thử lại.")
+    };
+    ViewData["Title"] = title;
+}
+<section class="bh-error" aria-labelledby="error-title">
+    <p class="bh-error-code" aria-hidden="true">@Model</p>
+    <p class="bh-eyebrow">Lỗi @Model</p>
+    <h1 id="error-title" class="bh-page-title">@title</h1>
+    <p class="bh-muted bh-error-text">@message</p>
+    <div class="bh-error-actions">
+        <a class="bh-pill bh-pill--gold" asp-area="" asp-controller="Home" asp-action="Index">Về trang chủ</a>
+        @if (Model == 404)
+        {
+            <a class="bh-pill" asp-area="Buyer" asp-controller="Catalog" asp-action="Index">Tìm sách</a>
+        }
+        @if (Model == 403 && User.Identity?.IsAuthenticated != true)
+        {
+            <a class="bh-pill" asp-area="Identity" asp-page="/Account/Login">Đăng nhập</a>
+        }
+    </div>
+</section>
+
+<style>
+    .bh-error { max-width: 36rem; margin: clamp(1.5rem, 6vw, 4rem) auto; text-align: center; display: flex; flex-direction: column; align-items: center; gap: .6rem; }
+    .bh-error-code { margin: 0; font: 700 clamp(4rem, 14vw, 7rem)/1 'Noto Serif', Georgia, serif; color: rgba(244, 212, 161, 0.85); }
+    .bh-error-text { margin: 0 0 .75rem; line-height: 1.6; }
+    .bh-error-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; }
+</style>
