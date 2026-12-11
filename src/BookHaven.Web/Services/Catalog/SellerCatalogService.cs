@@ -17,13 +17,26 @@ public sealed class SellerProductFilter
     public int Page { get; set; } = 1;
 }
 
+public sealed record SellerEbookFileInfo(
+    string OriginalName,
+    long SizeBytes,
+    DateTime UploadedAt,
+    bool HasLicenseImage);
+
+public sealed record EbookFileUploadResult(
+    string? OldPdfName,
+    string? OldLicenseImageName,
+    bool SentToReview,
+    string ProductTitle);
+
 public sealed record SellerSkuSummary(
     int Id,
     string Name,
     BookFormat Format,
     long Price,
     int? Stock,
-    int OrderCount);
+    int OrderCount,
+    SellerEbookFileInfo? EbookFile = null);
 
 public sealed record SellerProductRow(
     int Id,
@@ -205,6 +218,12 @@ public interface ISellerCatalogService
     Task DeleteSkuAsync(string sellerId, int productId, int skuId, CancellationToken ct = default);
     /// <summary>UI-02: gán (hoặc xóa khi null) ảnh bìa; trả về đường dẫn ảnh cũ để controller xóa tệp.</summary>
     Task<string?> SetCoverAsync(string sellerId, int productId, string? coverImagePath, CancellationToken ct = default);
+    /// <summary>SEL-11: kiểm tra quyền sở hữu SKU ebook và xem đã có tệp PDF trước đó chưa.</summary>
+    Task<bool> HasEbookFileAsync(string sellerId, int productId, int skuId, CancellationToken ct = default);
+    /// <summary>SEL-11: lưu hoặc thay tệp PDF + ảnh giấy tờ quyền phân phối cho SKU ebook; đưa sách về chờ duyệt.</summary>
+    Task<EbookFileUploadResult> SetEbookFileAsync(string sellerId, int productId, int skuId, string storedPdfName, string originalPdfName, long sizeBytes, string? licenseImageName, CancellationToken ct = default);
+    /// <summary>SEL-11: lấy danh sách tên tệp (PDF + giấy tờ) đang gắn với sách hoặc 1 SKU để dọn đĩa sau khi xóa.</summary>
+    Task<IReadOnlyList<string>> GetEbookStoredFilesAsync(string sellerId, int productId, int? skuId = null, CancellationToken ct = default);
 }
 
 /// <summary>SEL-02: Quản lý sách, phiên bản SKU, giá bán, tồn kho và trạng thái đăng bán của Seller.</summary>
@@ -279,6 +298,7 @@ public sealed class SellerCatalogService(ApplicationDbContext db, TimeProvider c
                 .GroupBy(i => i.SkuId)
                 .Select(g => new { SkuId = g.Key, Count = g.Count() })
                 .ToDictionaryAsync(x => x.SkuId, x => x.Count, ct);
+        var ebookFileBySku = await LoadEbookFilesAsync(skuIds, ct);
 
         var rows = products.Select(p =>
         {
@@ -288,7 +308,8 @@ public sealed class SellerCatalogService(ApplicationDbContext db, TimeProvider c
                 s.Format,
                 s.Price,
                 s.Stock,
-                orderCountBySku.GetValueOrDefault(s.Id))).ToList();
+                orderCountBySku.GetValueOrDefault(s.Id),
+                ebookFileBySku.GetValueOrDefault(s.Id))).ToList();
             return new SellerProductRow(
                 p.Id,
                 p.Title,
@@ -322,6 +343,7 @@ public sealed class SellerCatalogService(ApplicationDbContext db, TimeProvider c
                 .GroupBy(i => i.SkuId)
                 .Select(g => new { SkuId = g.Key, Count = g.Count() })
                 .ToDictionaryAsync(x => x.SkuId, x => x.Count, ct);
+        var ebookFileBySku = await LoadEbookFilesAsync(skuIds, ct);
 
         var skus = product.Skus.Select(s => new SellerSkuSummary(
             s.Id,
@@ -329,7 +351,8 @@ public sealed class SellerCatalogService(ApplicationDbContext db, TimeProvider c
             s.Format,
             s.Price,
             s.Stock,
-            orderCountBySku.GetValueOrDefault(s.Id))).ToList();
+            orderCountBySku.GetValueOrDefault(s.Id),
+            ebookFileBySku.GetValueOrDefault(s.Id))).ToList();
 
         return new SellerProductDetail(
             product.Id,
@@ -506,6 +529,12 @@ public sealed class SellerCatalogService(ApplicationDbContext db, TimeProvider c
         if (product.Skus.Any(s => s.Id != sku.Id && s.Format == form.Format && string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase)))
             throw new ValidationException("Phiên bản cùng tên và định dạng đã tồn tại trong sách này.");
 
+        if (sku.Format == BookFormat.Ebook && form.Format == BookFormat.Physical)
+        {
+            var existingFile = await db.EbookFiles.SingleOrDefaultAsync(f => f.SkuId == sku.Id, ct);
+            if (existingFile is not null) db.EbookFiles.Remove(existingFile);
+        }
+
         sku.Name = name;
         sku.Format = form.Format;
         sku.Price = price;
@@ -557,6 +586,95 @@ public sealed class SellerCatalogService(ApplicationDbContext db, TimeProvider c
         await db.SaveChangesAsync(ct);
         return old;
     }
+
+    public async Task<bool> HasEbookFileAsync(string sellerId, int productId, int skuId, CancellationToken ct = default)
+    {
+        var sku = await db.Skus.AsNoTracking()
+            .Where(s => s.Id == skuId && s.ProductId == productId && s.Product.SellerId == sellerId)
+            .Select(s => new { s.Id, s.Format })
+            .SingleOrDefaultAsync(ct)
+            ?? throw new ValidationException("Không tìm thấy phiên bản SKU thuộc shop của bạn.");
+        if (sku.Format != BookFormat.Ebook)
+            throw new ValidationException("Chỉ phiên bản Ebook mới tải được tệp PDF.");
+        return await db.EbookFiles.AsNoTracking().AnyAsync(f => f.SkuId == skuId, ct);
+    }
+
+    public async Task<EbookFileUploadResult> SetEbookFileAsync(string sellerId, int productId, int skuId, string storedPdfName, string originalPdfName, long sizeBytes, string? licenseImageName, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(storedPdfName)) throw new ValidationException("Thiếu tên tệp PDF đã lưu.");
+        if (sizeBytes <= 0) throw new ValidationException("Dung lượng tệp PDF không hợp lệ.");
+
+        var product = await db.Products.Include(p => p.Skus)
+            .SingleOrDefaultAsync(p => p.Id == productId && p.SellerId == sellerId, ct)
+            ?? throw new ValidationException("Không tìm thấy sách trong shop của bạn.");
+        var sku = product.Skus.SingleOrDefault(s => s.Id == skuId)
+            ?? throw new ValidationException("Không tìm thấy phiên bản SKU cần tải tệp.");
+        if (sku.Format != BookFormat.Ebook)
+            throw new ValidationException("Chỉ phiên bản Ebook mới gắn được tệp PDF.");
+
+        var existing = await db.EbookFiles.SingleOrDefaultAsync(f => f.SkuId == skuId, ct);
+        string? oldPdf = null;
+        string? oldLicense = null;
+
+        if (existing is null)
+        {
+            if (string.IsNullOrWhiteSpace(licenseImageName))
+                throw new ValidationException("Lần đầu tải tệp ebook cần kèm ảnh giấy tờ quyền phân phối.");
+            db.EbookFiles.Add(new EbookFile
+            {
+                SkuId = skuId,
+                StoredName = storedPdfName,
+                OriginalName = originalPdfName,
+                SizeBytes = sizeBytes,
+                LicenseImageName = licenseImageName,
+                UploadedAt = Now
+            });
+        }
+        else
+        {
+            oldPdf = existing.StoredName;
+            existing.StoredName = storedPdfName;
+            existing.OriginalName = originalPdfName;
+            existing.SizeBytes = sizeBytes;
+            if (!string.IsNullOrWhiteSpace(licenseImageName))
+            {
+                oldLicense = existing.LicenseImageName;
+                existing.LicenseImageName = licenseImageName;
+            }
+            existing.UploadedAt = Now;
+        }
+
+        // SEL-11 + ADM-02: tải mới hoặc thay tệp ebook đều đưa sách về chờ duyệt lại (trừ sách đang bị Admin gỡ).
+        var previousStatus = product.ModerationStatus;
+        product.SendToReview();
+        if (previousStatus == ModerationStatus.Rejected)
+            product.ModerationNote = null;
+        var sentToReview = product.ModerationStatus == ModerationStatus.Pending && previousStatus != ModerationStatus.Pending;
+
+        await db.SaveChangesAsync(ct);
+        return new EbookFileUploadResult(oldPdf, oldLicense, sentToReview, product.Title);
+    }
+
+    public async Task<IReadOnlyList<string>> GetEbookStoredFilesAsync(string sellerId, int productId, int? skuId = null, CancellationToken ct = default)
+    {
+        var rows = await db.EbookFiles.AsNoTracking()
+            .Where(f => f.Sku.ProductId == productId && f.Sku.Product.SellerId == sellerId && (skuId == null || f.SkuId == skuId.Value))
+            .Select(f => new { f.StoredName, f.LicenseImageName })
+            .ToListAsync(ct);
+        return rows.SelectMany(r => new[] { r.StoredName, r.LicenseImageName })
+            .Where(x => !string.IsNullOrWhiteSpace(x))
+            .ToList();
+    }
+
+    private async Task<Dictionary<int, SellerEbookFileInfo>> LoadEbookFilesAsync(IReadOnlyCollection<int> skuIds, CancellationToken ct) =>
+        skuIds.Count == 0
+            ? new Dictionary<int, SellerEbookFileInfo>()
+            : await db.EbookFiles.AsNoTracking()
+                .Where(f => skuIds.Contains(f.SkuId))
+                .ToDictionaryAsync(
+                    f => f.SkuId,
+                    f => new SellerEbookFileInfo(f.OriginalName, f.SizeBytes, f.UploadedAt, !string.IsNullOrWhiteSpace(f.LicenseImageName)),
+                    ct);
 
     // ===== UI-02 (Hiệp): kiểm tra thông tin sách theo SEL-02 =====
     private void ApplyDetails(Product product, SellerBookDetails? form)

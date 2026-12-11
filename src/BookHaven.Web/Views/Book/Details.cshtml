@@ -11,7 +11,7 @@
     ViewData["Title"] = Model.Title;
     var returnUrl = Context.Request.Path + Context.Request.QueryString;
     var formats = string.Join(" · ", new[] { Model.HasPhysical ? "Sách giấy" : null, Model.HasEbook ? "Ebook" : null }.Where(x => x is not null));
-    var firstBuyable = Model.Skus.FirstOrDefault(s => s.Stock is null || s.Stock > 0);
+    var firstBuyable = Model.Skus.FirstOrDefault(s => s.Stock != 0 && (s.Format != BookFormat.Ebook || s.HasEbookFile));
     var reviews = Model.Reviews;
     var info = new List<(string Label, string Value)>();
     if (!string.IsNullOrWhiteSpace(Model.Author)) info.Add(("Tác giả", Model.Author));
@@ -91,9 +91,9 @@
                     <div class="bh-sku-list">
                         @foreach (var sku in Model.Skus)
                         {
-                            var soldOut = sku.Stock == 0;
+                            var soldOut = sku.Stock == 0 || (sku.Format == BookFormat.Ebook && !sku.HasEbookFile);
                             var note = sku.Format == BookFormat.Ebook
-                                ? "Đọc ngay trong Tủ ebook sau khi thanh toán"
+                                ? (sku.HasEbookFile ? "Đọc ngay trong Tủ ebook sau khi thanh toán" : "Chưa có tệp phát hành")
                                 : soldOut ? "Hết hàng" : sku.Stock is int stock ? $"Còn {stock} cuốn" : "Còn hàng";
                             <label class="bh-sku @(soldOut ? "is-disabled" : "")">
                                 <input type="radio" name="skuId" value="@sku.SkuId" checked="@(sku.SkuId == firstBuyable?.SkuId)" disabled="@soldOut" />

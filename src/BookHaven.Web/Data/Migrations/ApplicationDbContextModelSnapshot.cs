@@ -280,6 +280,94 @@ namespace BookHaven.Web.Data.Migrations
                     b.ToTable("Shops");
                 });
 
+            modelBuilder.Entity("BookHaven.Web.Models.Catalog.EbookFile", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("LicenseImageName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("OriginalName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("SkuId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("StoredName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime>("UploadedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SkuId")
+                        .IsUnique();
+
+                    b.ToTable("EbookFiles", t =>
+                        {
+                            t.HasCheckConstraint("CK_EbookFile_SizeBytes", "[SizeBytes] > 0");
+                        });
+                });
+
+            modelBuilder.Entity("BookHaven.Web.Models.Catalog.EbookLicense", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("BuyerId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<int>("DownloadCount")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("GrantedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsRevoked")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("OrderId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("RevokedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("SkuId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SkuId");
+
+                    b.HasIndex("BuyerId", "SkuId");
+
+                    b.HasIndex("OrderId", "SkuId")
+                        .IsUnique();
+
+                    b.ToTable("EbookLicenses", t =>
+                        {
+                            t.HasCheckConstraint("CK_EbookLicense_DownloadCount", "[DownloadCount] >= 0 AND [DownloadCount] <= 5");
+                        });
+                });
+
             modelBuilder.Entity("BookHaven.Web.Models.Catalog.Product", b =>
                 {
                     b.Property<int>("Id")
@@ -1466,6 +1554,38 @@ namespace BookHaven.Web.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Owner");
+                });
+
+            modelBuilder.Entity("BookHaven.Web.Models.Catalog.EbookFile", b =>
+                {
+                    b.HasOne("BookHaven.Web.Models.Catalog.Sku", "Sku")
+                        .WithOne()
+                        .HasForeignKey("BookHaven.Web.Models.Catalog.EbookFile", "SkuId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Sku");
+                });
+
+            modelBuilder.Entity("BookHaven.Web.Models.Catalog.EbookLicense", b =>
+                {
+                    b.HasOne("BookHaven.Web.Models.Accounts.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("BuyerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BookHaven.Web.Models.Ordering.Order", null)
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BookHaven.Web.Models.Catalog.Sku", null)
+                        .WithMany()
+                        .HasForeignKey("SkuId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("BookHaven.Web.Models.Catalog.Product", b =>

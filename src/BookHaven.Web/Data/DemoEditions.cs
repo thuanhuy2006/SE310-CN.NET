@@ -33,34 +33,15 @@ public static class DemoEditions
             "Dorian Gray giữ được vẻ trẻ trung trong khi bức chân dung thay anh hứng chịu dấu vết thời gian và những lựa chọn tàn nhẫn.", 45000),
     ];
 
-    public static IReadOnlyList<EbookChapter> GetChapters(string title, string? author, string? description)
-    {
-        if (ChaptersByTitle.TryGetValue(title, out var chapters)) return chapters;
-        var summary = string.IsNullOrWhiteSpace(description)
-            ? $"Ấn phẩm điện tử \"{title}\" được phát hành trên nền tảng BookHaven với định dạng tối ưu cho trải nghiệm đọc trên mọi thiết bị."
-            : description;
-        var byline = string.IsNullOrWhiteSpace(author) ? "BookHaven" : author;
-        return
-        [
-            new(1, "Chương 1: Lời mở đầu", [
-                summary,
-                $"Trong những trang đầu tiên của {title}, tác giả {byline} mở ra bối cảnh và những câu hỏi trung tâm dẫn dắt toàn bộ hành trình khám phá phía trước.",
-                "Mỗi chi tiết nhỏ đều được sắp đặt cẩn trọng như những mảnh ghép đầu tiên của một bức tranh lớn, mời gọi người đọc chậm lại và lắng nghe nhịp điệu của câu chuyện."
-            ]),
-            new(2, "Chương 2: Khởi hành", [
-                "Khi bức màn đầu tiên khép lại, những chuyển biến bất ngờ bắt đầu xuất hiện, buộc các nhân vật và ý tưởng phải đối diện với thử thách thực sự.",
-                "Từ đây, nhịp điệu trở nên sâu sắc hơn: những giả định quen thuộc bị đặt lại câu hỏi, mở ra góc nhìn mới mẻ và giàu cảm xúc."
-            ]),
-            new(3, "Chương 3: Cao trào và đối thoại", [
-                "Ở trung tâm tác phẩm, mọi tuyến nội dung hội tụ. Những mâu thuẫn được đẩy lên đỉnh điểm, làm nổi bật thông điệp cốt lõi mà tác giả gửi gắm.",
-                "Đây là chương quan trọng kết nối quá khứ với hiện tại, mang lại sự thấu hiểu trọn vẹn về chiều sâu của tác phẩm."
-            ]),
-            new(4, "Chương 4: Dư âm và khép lại", [
-                $"Khép lại {title}, những dư âm lắng đọng vẫn còn ở lại rất lâu sau trang cuối cùng.",
-                "Cảm ơn bạn đã sở hữu ấn bản điện tử bản quyền tại BookHaven. Tiến độ đọc và dấu trang của bạn luôn được lưu giữ trong Tủ sách Ebook."
-            ]),
-        ];
-    }
+    /// <summary>P2-08: chỉ 6 ấn bản mẫu trong ChaptersByTitle có trình đọc theo chương; sách khác không sinh văn mẫu.</summary>
+    public static bool HasChapters(string? title) =>
+        !string.IsNullOrWhiteSpace(title) && ChaptersByTitle.ContainsKey(title);
+
+    public static IReadOnlyList<EbookChapter>? TryGetChapters(string? title) =>
+        !string.IsNullOrWhiteSpace(title) && ChaptersByTitle.TryGetValue(title, out var chapters) ? chapters : null;
+
+    public static IReadOnlyList<EbookChapter> GetChapters(string title, string? author, string? description) =>
+        TryGetChapters(title) ?? [];
 
     private static readonly Dictionary<string, IReadOnlyList<EbookChapter>> ChaptersByTitle = new(StringComparer.OrdinalIgnoreCase)
     {

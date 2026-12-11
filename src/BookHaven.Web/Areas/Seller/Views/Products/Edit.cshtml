@@ -151,7 +151,15 @@
                             <td class="ps-3">
                                 <label class="visually-hidden" for="@formId-name">Tên phiên bản SKU #@sku.Id</label>
                                 <input id="@formId-name" form="@formId" type="text" name="Name" value="@sku.Name" maxlength="100" required class="form-control form-control-sm" />
-                                <div class="small text-muted mt-1">SKU #@sku.Id · @(sku.OrderCount > 0 ? $"Đã có {sku.OrderCount} dòng đơn hàng" : "Chưa có đơn hàng")</div>
+                                <div class="small text-muted mt-1">
+                                    SKU #@sku.Id · @(sku.OrderCount > 0 ? $"Đã có {sku.OrderCount} dòng đơn hàng" : "Chưa có đơn hàng")
+                                    @if (sku.Format == BookFormat.Ebook)
+                                    {
+                                        <span class="badge ms-1 @(sku.EbookFile is not null ? "text-bg-success" : "text-bg-warning")">
+                                            @(sku.EbookFile is not null ? "Đã có tệp PDF" : "Chưa có tệp PDF")
+                                        </span>
+                                    }
+                                </div>
                             </td>
                             <td>
                                 <label class="visually-hidden" for="@formId-format">Định dạng</label>
@@ -198,6 +206,69 @@
     }
 </div>
 
+@{
+    var ebookSkus = Model.Detail.Skus.Where(s => s.Format == BookFormat.Ebook).ToList();
+    string FormatBytes(long bytes) => bytes >= 1024 * 1024
+        ? $"{bytes / (1024.0 * 1024.0):0.##} MB"
+        : $"{Math.Max(1, (bytes + 1023) / 1024)} KB";
+}
+@if (ebookSkus.Count > 0)
+{
+    <div class="card mb-4">
+        <div class="card-header"><strong>Tệp Ebook PDF &amp; giấy tờ quyền phân phối</strong></div>
+        <div class="card-body d-flex flex-column gap-3">
+            <p class="small text-muted mb-0">
+                Người mua chỉ đặt được phiên bản Ebook khi đã có tệp PDF hợp lệ và ảnh giấy tờ quyền phân phối.
+                Tải mới hoặc thay tệp PDF sẽ đưa sách về trạng thái <strong>Chờ duyệt</strong> để quản trị viên kiểm tra.
+            </p>
+            @foreach (var sku in ebookSkus)
+            {
+                <div class="border rounded p-3">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                        <div>
+                            <strong>@sku.Name</strong>
+                            <span class="small text-muted ms-1">(SKU #@sku.Id)</span>
+                        </div>
+                        @if (sku.EbookFile is { } file)
+                        {
+                            <span class="badge text-bg-success">Đã tải: @file.OriginalName (@FormatBytes(file.SizeBytes))</span>
+                        }
+                        else
+                        {
+                            <span class="badge text-bg-warning">Chưa có tệp PDF — chưa thể bán</span>
+                        }
+                    </div>
+                    @if (sku.EbookFile is { } existing)
+                    {
+                        <p class="small text-muted mb-2">
+                            Tệp hiện tại: <strong>@existing.OriginalName</strong> · @FormatBytes(existing.SizeBytes) ·
+                            Tải lúc @existing.UploadedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm") ·
+                            @(existing.HasLicenseImage ? "Đã có ảnh giấy tờ quyền phân phối" : "Chưa có ảnh giấy tờ")
+                        </p>
+                    }
+                    <form method="post" asp-action="UploadEbook" enctype="multipart/form-data" class="row g-2 align-items-end">
+                        <input type="hidden" name="productId" value="@Model.Detail.Id" />
+                        <input type="hidden" name="skuId" value="@sku.Id" />
+                        <div class="col-md-5">
+                            <label for="pdf-@sku.Id" class="form-label small mb-1">@(sku.EbookFile is null ? "Tệp PDF ebook (bắt buộc)" : "Thay tệp PDF ebook (bắt buộc)")</label>
+                            <input id="pdf-@sku.Id" name="pdfFile" type="file" accept=".pdf,application/pdf" required class="form-control form-control-sm" />
+                            <div class="form-text">Chỉ nhận tệp .pdf tối đa 20 MB.</div>
+                        </div>
+                        <div class="col-md-5">
+                            <label for="lic-@sku.Id" class="form-label small mb-1">@(sku.EbookFile is null ? "Ảnh giấy tờ quyền phân phối (bắt buộc)" : "Ảnh giấy tờ mới (bỏ trống để giữ ảnh cũ)")</label>
+                            <input id="lic-@sku.Id" name="licenseFile" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" required="@(sku.EbookFile is null)" class="form-control form-control-sm" />
+                            <div class="form-text">JPG, PNG hoặc WEBP, tối đa 5 MB.</div>
+                        </div>
+                        <div class="col-md-2">
+                            <button type="submit" class="btn btn-sm btn-primary w-100">@(sku.EbookFile is null ? "Tải tệp lên" : "Cập nhật tệp")</button>
+                        </div>
+                    </form>
+                </div>
+            }
+        </div>
+    </div>
+}
+
 <div class="card mb-4">
     <div class="card-header"><strong>+ Thêm phiên bản SKU mới</strong></div>
     <div class="card-body">
@@ -205,7 +276,7 @@
             <input type="hidden" name="productId" value="@Model.Detail.Id" />
             <div class="col-sm-4">
                 <label asp-for="NewSku.Name" class="form-label"></label>
-                <input asp-for="NewSku.Name" class="form-control" placeholder="VD: Bìa cứng / EPUB" required />
+                <input asp-for="NewSku.Name" class="form-control" placeholder="VD: Bìa cứng / Ebook PDF" required />
             </div>
             <div class="col-sm-3">
                 <label asp-for="NewSku.Format" class="form-label"></label>

@@ -32,8 +32,8 @@ public sealed class SellerProductEditViewModel
     public required List<SelectListItem> CategoryOptions { get; init; }
 }
 
-/// <summary>SEL-02: Quản lý sách, phiên bản SKU, giá bán và tồn kho của Seller.</summary>
-public class ProductsController(ApplicationDbContext db, ISellerCatalogService catalog, IBookCoverStore covers, NotificationCenter notifier) : SellerBaseController
+/// <summary>SEL-02 &amp; SEL-11: Quản lý sách, phiên bản SKU, tệp PDF ebook, giá bán và tồn kho của Seller.</summary>
+public class ProductsController(ApplicationDbContext db, ISellerCatalogService catalog, IBookCoverStore covers, IEbookFileStore ebookFiles, NotificationCenter notifier) : SellerBaseController
 {
     private string CurrentSellerId => User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
 
@@ -207,8 +207,10 @@ public class ProductsController(ApplicationDbContext db, ISellerCatalogService c
         try
         {
             var cover = (await catalog.GetAsync(CurrentSellerId, id, ct))?.CoverImagePath;
+            var storedEbooks = await catalog.GetEbookStoredFilesAsync(CurrentSellerId, id, null, ct);
             await catalog.DeleteProductAsync(CurrentSellerId, id, ct);
             covers.Delete(cover);   // UI-02: dọn ảnh bìa của sách đã xóa
+            foreach (var name in storedEbooks) ebookFiles.Delete(name);
             TempData["Success"] = "Đã xóa sách thành công.";
             return RedirectToAction(nameof(Index));
         }
@@ -239,7 +241,11 @@ public class ProductsController(ApplicationDbContext db, ISellerCatalogService c
     {
         try
         {
+            var storedToDelete = form.Format == Models.Catalog.BookFormat.Physical
+                ? await catalog.GetEbookStoredFilesAsync(CurrentSellerId, productId, skuId, ct)
+                : [];
             await catalog.UpdateSkuAsync(CurrentSellerId, productId, skuId, form, ct);
+            foreach (var name in storedToDelete) ebookFiles.Delete(name);
             TempData["Success"] = $"Đã cập nhật phiên bản \"{form.Name.Trim()}\".";
         }
         catch (ValidationException ex)
@@ -271,13 +277,60 @@ public class ProductsController(ApplicationDbContext db, ISellerCatalogService c
     {
         try
         {
+            var storedEbooks = await catalog.GetEbookStoredFilesAsync(CurrentSellerId, productId, skuId, ct);
             await catalog.DeleteSkuAsync(CurrentSellerId, productId, skuId, ct);
+            foreach (var name in storedEbooks) ebookFiles.Delete(name);
             TempData["Success"] = "Đã xóa phiên bản SKU.";
         }
         catch (ValidationException ex)
         {
             TempData["Error"] = ex.Message;
         }
+        return RedirectToAction(nameof(Edit), new { id = productId });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    [RequestSizeLimit(28 * 1024 * 1024)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 28 * 1024 * 1024)]
+    public async Task<IActionResult> UploadEbook(int productId, int skuId, IFormFile? pdfFile, IFormFile? licenseFile, CancellationToken ct)
+    {
+        if (pdfFile is not { Length: > 0 })
+        {
+            TempData["Error"] = "Vui lòng chọn tệp PDF ebook (tối đa 20 MB).";
+            return RedirectToAction(nameof(Edit), new { id = productId });
+        }
+
+        string? savedPdf = null;
+        string? savedLicense = null;
+        try
+        {
+            var hasExisting = await catalog.HasEbookFileAsync(CurrentSellerId, productId, skuId, ct);
+            if (!hasExisting && licenseFile is not { Length: > 0 })
+                throw new ValidationException("Lần đầu tải tệp ebook cần kèm ảnh giấy tờ quyền phân phối (JPG, PNG hoặc WEBP).");
+
+            var pdf = await ebookFiles.SavePdfAsync(EbookUpload.From(pdfFile), ct);
+            savedPdf = pdf.StoredName;
+            if (licenseFile is { Length: > 0 })
+                savedLicense = await ebookFiles.SaveLicenseImageAsync(EbookUpload.From(licenseFile), ct);
+
+            var outcome = await catalog.SetEbookFileAsync(CurrentSellerId, productId, skuId, pdf.StoredName, pdf.OriginalName, pdf.SizeBytes, savedLicense, ct);
+            ebookFiles.Delete(outcome.OldPdfName);
+            ebookFiles.Delete(outcome.OldLicenseImageName);
+
+            if (outcome.SentToReview)
+                await NotifyAdminsPendingAsync(productId, outcome.ProductTitle, resubmitted: true, ct);
+
+            TempData["Success"] = outcome.SentToReview
+                ? $"Đã tải tệp \"{pdf.OriginalName}\". Sách được đưa về trạng thái chờ quản trị viên duyệt lại."
+                : $"Đã tải tệp \"{pdf.OriginalName}\" cho phiên bản ebook.";
+        }
+        catch (ValidationException ex)
+        {
+            ebookFiles.Delete(savedPdf);
+            ebookFiles.Delete(savedLicense);
+            TempData["Error"] = ex.Message;
+        }
+
         return RedirectToAction(nameof(Edit), new { id = productId });
     }
 
