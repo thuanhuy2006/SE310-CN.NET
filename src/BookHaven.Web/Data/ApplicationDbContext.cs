@@ -24,5 +24,6 @@ public partial class ApplicationDbContext(DbContextOptions<ApplicationDbContext>
         ConfigureOrdering(builder); // Quý: giỏ hàng, đơn hàng, thanh toán, phí (ApplicationDbContext.Ordering.cs)
         ConfigureFinance(builder);  // Thuận: vận chuyển, đổi trả, ví, chi trả (ApplicationDbContext.Finance.cs)
         ConfigureStorefront(builder); // Tài: storefront, tìm kiếm, đánh giá, nội dung (ApplicationDbContext.Storefront.cs)
+        ConfigureCatalog(builder);  // SEL-11 & BUY-18: tệp PDF ebook & quyền đọc/tải (ApplicationDbContext.Catalog.cs)
     }
 }

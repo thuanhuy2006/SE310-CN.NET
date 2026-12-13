@@ -1,0 +1,52 @@
+@using BookHaven.Web.Services.Storefront
+@model EbookPdfViewer
+@{
+    ViewData["Title"] = $"Đọc PDF · {Model.Title}";
+    var remaining = Math.Max(0, Model.MaxDownloads - Model.DownloadCount);
+    var returnUrl = Url.Action("Viewer", "Library", new { area = "Buyer", id = Model.SkuId });
+    var fileUrl = Url.Action("File", "Library", new { area = "Buyer", id = Model.SkuId });
+    string FormatBytes(long bytes) => bytes >= 1024 * 1024
+        ? $"{bytes / (1024.0 * 1024.0):0.##} MB"
+        : $"{Math.Max(1, (bytes + 1023) / 1024)} KB";
+}
+<div class="bh-reader">
+    <header class="bh-reader-bar">
+        <a class="bh-pill" asp-area="Buyer" asp-controller="Library" asp-action="Index">← Tủ sách</a>
+        <div class="bh-reader-heading">
+            <h1 class="bh-reader-title">@Model.Title</h1>
+            <p class="bh-muted mb-0">
+                @(string.IsNullOrWhiteSpace(Model.Author) ? "" : Model.Author + " · ")@Model.SkuName · PDF @FormatBytes(Model.SizeBytes) · @Model.Watermark
+            </p>
+        </div>
+        <div class="bh-reader-tools">
+            <span class="bh-reader-status is-owned">Đã mua</span>
+            <a class="bh-pill bh-reader-tool" href="@fileUrl" target="_blank" rel="noopener">Mở tab mới</a>
+            @if (remaining > 0)
+            {
+                <form method="post" asp-area="Buyer" asp-controller="Library" asp-action="Download" asp-route-id="@Model.SkuId" class="d-inline">
+                    <input type="hidden" name="returnUrl" value="@returnUrl" />
+                    <button type="submit" class="bh-pill bh-pill--gold bh-reader-tool">Tải PDF (@remaining/@Model.MaxDownloads)</button>
+                </form>
+            }
+            else
+            {
+                <button type="button" class="bh-pill bh-reader-tool" disabled title="Bạn đã hết lượt tải xuống, vẫn có thể đọc trực tuyến">Hết lượt tải (0/@Model.MaxDownloads)</button>
+            }
+            @if (Model.HasChapterReader)
+            {
+                <a class="bh-pill bh-reader-tool" asp-area="Buyer" asp-controller="Library" asp-action="Read" asp-route-id="@Model.SkuId">Đọc theo chương</a>
+            }
+        </div>
+    </header>
+
+    @if (TempData["Error"] is string err)
+    {
+        <div class="alert alert-warning mb-3" role="alert">@err</div>
+    }
+
+    <iframe class="bh-pdf-frame" src="@fileUrl" title="Trình đọc PDF: @Model.Title"></iframe>
+    <p class="bh-muted small mt-2 mb-0">
+        Nếu trình duyệt không hiển thị khung PDF trực tiếp, hãy bấm
+        <a href="@fileUrl" target="_blank" rel="noopener">mở PDF trong tab mới</a> (không tính lượt tải).
+    </p>
+</div>

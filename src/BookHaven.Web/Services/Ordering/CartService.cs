@@ -54,7 +54,9 @@ public class CartService(ApplicationDbContext db, TimeProvider clock)
                 x.Sku.Format,
                 x.Sku.Price,
                 x.Sku.Stock,
-                IsPublished = x.Sku.Product.IsPublished && x.Sku.Product.ModerationStatus == ModerationStatus.Approved,   // ADM-02: bị gỡ / chưa duyệt → không mua được
+                IsPublished = x.Sku.Product.IsPublished
+                    && x.Sku.Product.ModerationStatus == ModerationStatus.Approved
+                    && (x.Sku.Format != BookFormat.Ebook || db.EbookFiles.Any(f => f.SkuId == x.SkuId)),   // ADM-02 + SEL-11: bị gỡ/chưa duyệt hoặc ebook chưa có tệp → không mua được
                 x.Sku.Product.SellerId,
                 SellerName = db.Shops.Where(s => s.OwnerId == x.Sku.Product.SellerId && s.Status == ShopStatus.Approved).Select(s => s.Name).FirstOrDefault()
                     ?? db.Users.Where(u => u.Id == x.Sku.Product.SellerId).Select(u => u.UserName).FirstOrDefault()
@@ -115,6 +117,8 @@ public class CartService(ApplicationDbContext db, TimeProvider clock)
         var sku = await db.Skus.Include(x => x.Product).SingleOrDefaultAsync(x => x.Id == skuId, ct);
         if (sku is null || !sku.Product.IsVisible()) throw new ValidationException("Sản phẩm không tồn tại hoặc đã ngừng bán.");   // ADM-02
         if (sku.Product.SellerId == buyerId) throw new ValidationException("Không thể mua sản phẩm của chính shop mình.");
+        if (sku.Format == BookFormat.Ebook && !await db.EbookFiles.AsNoTracking().AnyAsync(f => f.SkuId == sku.Id, ct))
+            throw new ValidationException("Ebook này chưa có tệp phát hành nên tạm thời chưa thể mua.");
         return sku;
     }
 

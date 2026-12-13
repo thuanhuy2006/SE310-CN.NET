@@ -1,17 +1,20 @@
 @using BookHaven.Web.Services.Storefront
 @model LibraryIndexViewModel
 @*
-    UI-04 (Hiệp): Tủ ebook theo mockup (hình 4) — ebook trong các đơn đã giao/hoàn tất của chính người mua.
-    Chưa làm thanh tiến độ đọc (tùy chọn, cần bảng mới).
+    BUY-18: Tủ ebook — ebook trong các đơn đã giao/hoàn tất của chính người mua.
+    Hỗ trợ đọc PDF trực tuyến (không tính lượt) và tải PDF (tối đa 5 lượt).
 *@
 @{
     ViewData["Title"] = "Tủ ebook";
+    string FormatBytes(long bytes) => bytes >= 1024 * 1024
+        ? $"{bytes / (1024.0 * 1024.0):0.##} MB"
+        : $"{Math.Max(1, (bytes + 1023) / 1024)} KB";
 }
 <div class="bh-panel-head">
     <div>
         <p class="bh-eyebrow">Ebook đã mua</p>
         <h1 class="bh-page-title">Tủ sách của tôi</h1>
-        <p class="bh-muted mb-0">Ebook xuất hiện ở đây ngay khi đơn thanh toán thành công. Đọc trực tuyến trên mọi thiết bị.</p>
+        <p class="bh-muted mb-0">Ebook xuất hiện ở đây ngay khi đơn thanh toán thành công. Đọc trực tuyến không giới hạn hoặc tải tối đa 5 lượt.</p>
     </div>
     @if (Model.Books.Count > 1)
     {
@@ -26,6 +29,11 @@
     }
 </div>
 
+@if (TempData["Error"] is string err)
+{
+    <div class="alert alert-warning mb-3" role="alert">@err</div>
+}
+
 @if (Model.Books.Count == 0)
 {
     <div class="bh-panel bh-library-empty">
@@ -39,6 +47,7 @@ else
     <ul class="bh-library">
         @foreach (var book in Model.Books)
         {
+            var remaining = Math.Max(0, book.MaxDownloads - book.DownloadCount);
             <li class="bh-library-item">
                 <a class="bh-library-cover" asp-route="@BookLinks.RouteName" asp-route-slug="@book.Slug" asp-route-id="@book.ProductId" tabindex="-1" aria-hidden="true">
                     @if (!string.IsNullOrEmpty(book.CoverUrl))
@@ -54,10 +63,47 @@ else
                 </a>
                 <div class="bh-library-body">
                     <h2 class="bh-book-title">@book.Title</h2>
-                    <p class="bh-book-author">@(string.IsNullOrWhiteSpace(book.Author) ? book.CategoryName : book.Author) · @book.SkuName</p>
-                    <p class="bh-book-meta">Mua ngày @book.PurchasedAt.ToLocalTime().ToString("dd/MM/yyyy") · Đơn @book.OrderCode</p>
+                    <p class="bh-book-author">
+                        @(string.IsNullOrWhiteSpace(book.Author) ? book.CategoryName : book.Author) · @book.SkuName
+                        @if (book.HasPdf && book.FileSizeBytes is long size)
+                        {
+                            <span> · PDF @FormatBytes(size)</span>
+                        }
+                    </p>
+                    <p class="bh-book-meta">
+                        Mua ngày @book.PurchasedAt.ToLocalTime().ToString("dd/MM/yyyy") · Đơn @book.OrderCode
+                        @if (book.HasPdf)
+                        {
+                            <span> · Còn @remaining/@book.MaxDownloads lượt tải</span>
+                        }
+                    </p>
                     <div class="bh-library-actions">
-                        <a class="bh-pill bh-pill--light" asp-area="Buyer" asp-controller="Library" asp-action="Read" asp-route-id="@book.SkuId">Đọc</a>
+                        @if (book.HasPdf)
+                        {
+                            <a class="bh-pill bh-pill--light" asp-area="Buyer" asp-controller="Library" asp-action="Viewer" asp-route-id="@book.SkuId">Đọc</a>
+                            @if (remaining > 0)
+                            {
+                                <form method="post" asp-area="Buyer" asp-controller="Library" asp-action="Download" asp-route-id="@book.SkuId" class="d-inline">
+                                    <button type="submit" class="bh-pill bh-pill--gold">Tải (@remaining/@book.MaxDownloads)</button>
+                                </form>
+                            }
+                            else
+                            {
+                                <button type="button" class="bh-pill" disabled title="Bạn đã hết lượt tải xuống, vẫn có thể đọc trực tuyến">Hết lượt tải (0/@book.MaxDownloads)</button>
+                            }
+                            @if (book.HasChapterReader)
+                            {
+                                <a class="bh-pill" asp-area="Buyer" asp-controller="Library" asp-action="Read" asp-route-id="@book.SkuId">Đọc theo chương</a>
+                            }
+                        }
+                        else if (book.HasChapterReader)
+                        {
+                            <a class="bh-pill bh-pill--light" asp-area="Buyer" asp-controller="Library" asp-action="Read" asp-route-id="@book.SkuId">Đọc</a>
+                        }
+                        else
+                        {
+                            <span class="bh-muted small align-self-center">Chưa có tệp PDF</span>
+                        }
                         <a class="bh-pill" asp-route="@BookLinks.RouteName" asp-route-slug="@book.Slug" asp-route-id="@book.ProductId">Xem sách</a>
                     </div>
                 </div>

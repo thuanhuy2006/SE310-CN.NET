@@ -25,7 +25,7 @@ public class StorefrontSearchQuery
     public string? SellerId { get; set; }
 }
 
-public record SkuOption(int SkuId, string Name, BookFormat Format, long Price, int? Stock);
+public record SkuOption(int SkuId, string Name, BookFormat Format, long Price, int? Stock, bool HasEbookFile = true);
 
 public record ProductCard(
     int ProductId, string Title, string SellerId, string SellerLabel,

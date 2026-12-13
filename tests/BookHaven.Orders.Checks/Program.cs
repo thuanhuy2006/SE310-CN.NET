@@ -108,6 +108,7 @@ await using (var db = new ApplicationDbContext(dbOptions))
     var p3 = new Product { Title = "Vũ trụ", CategoryId = science.Id, SellerId = "sellerB", IsPublished = true };
     var s4 = new Sku { Product = p3, Name = "Bìa mềm", Format = BookFormat.Physical, Price = 200_000, Stock = 5 };
     db.Skus.AddRange(s1, s2, s3, s4);
+    db.EbookFiles.Add(new EbookFile { Sku = s2, StoredName = "test-ebook.pdf", OriginalName = "so-do.pdf", SizeBytes = 1024, LicenseImageName = "test-lic.png", UploadedAt = t0 });
     // Biểu phí v1 (hiệu lực từ hôm qua): hoa hồng mặc định 10%, Văn học 8% (Tiểu thuyết kế thừa), phí thanh toán 1%.
     var v1 = new FeeVersion { EffectiveFrom = t0.AddDays(-1), DefaultCommissionPercent = 10, PaymentFeePercent = 1, CreatedAt = t0.AddDays(-1),
         CategoryRates = [new CategoryCommission { CategoryId = literature.Id, Percent = 8 }] };

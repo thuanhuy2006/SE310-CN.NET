@@ -454,7 +454,8 @@ await using (var connection = new SqliteConnection("Data Source=:memory:"))
     var detail = await details.GetAsync(book.Id);
     Check(detail is not null && detail.Slug == "so-do", "Book detail: published book found, canonical slug from NormalizedTitle");
     Check(detail!.Categories.Select(c => c.Name).SequenceEqual(["Văn học", "Tiểu thuyết"]), "Book detail: breadcrumb has parent then child category");
-    Check(detail.Skus.Count == 2 && detail.Skus[0].Format == BookFormat.Physical && detail.PreviewSkuId == ebook.Id, "Book detail: physical SKUs first, preview opens the ebook SKU");
+    Check(detail.Skus.Count == 2 && detail.Skus[0].Format == BookFormat.Physical && detail.PreviewSkuId is null, "Book detail: physical SKUs first; non-DemoEditions book has no chapter preview (P2-08)");
+    Check((await details.GetAsync(otherBook.Id))!.PreviewSkuId == otherEbook.Id, "Book detail: DemoEditions book exposes chapter preview SKU");
     Check(detail.Rating.Count == 1 && detail.Reviews.TotalCount == 1, "Book detail: rating and review list");
     var review = detail.Reviews.Items.Single();
     Check(review.BuyerName == "Trần T. B." && review.PurchasedFormats.Count == 2, "Book detail: reviewer name masked, purchased formats from the reviewed order");
@@ -468,21 +469,38 @@ await using (var connection = new SqliteConnection("Data Source=:memory:"))
     Check((await library.GetLibraryAsync("other")).Select(b => b.SkuId).SequenceEqual([otherEbook.Id]), "Library: another buyer only sees their own ebooks");
     Check((await library.GetLibraryAsync("nobody")).Count == 0, "Library: buyer without orders has an empty shelf");
 
-    var guest = await library.OpenAsync(ebook.Id, 1, null, null);
+    var guest = await library.OpenAsync(otherEbook.Id, 1, null, null);
     Check(guest is not null && !guest.HasFullAccess && guest.Watermark is null, "Reader: guest can open the preview without a watermark");
     Check(guest!.Chapters.Count(c => !c.Locked) == EbookLibraryService.FreePreviewChapters && guest.Paragraphs.Count > 0, "Reader: guest gets the first 2 chapters with text");
-    var guestLocked = await library.OpenAsync(ebook.Id, 3, null, null);
+    var guestLocked = await library.OpenAsync(otherEbook.Id, 3, null, null);
     Check(guestLocked!.Current.Locked && guestLocked.Paragraphs.Count == 0, "Reader: locked chapter sends no text to a guest");
-    var stranger = await library.OpenAsync(ebook.Id, 4, "other", "other@test.local");
+    var stranger = await library.OpenAsync(otherEbook.Id, 4, "nobody", "nobody@test.local");
     Check(!stranger!.HasFullAccess && stranger.Paragraphs.Count == 0, "Reader: buyer who did not buy this SKU still only gets the preview");
     var refundedReader = await library.OpenAsync(otherEbook.Id, 3, "owner", "owner@test.local");
     Check(!refundedReader!.HasFullAccess && refundedReader.Paragraphs.Count == 0, "Reader: refunded/pending orders do not grant access");
-    var ownerReader = await library.OpenAsync(ebook.Id, 4, "owner", "owner@test.local");
+    var ownerReader = await library.OpenAsync(otherEbook.Id, 4, "other", "other@test.local");
     Check(ownerReader!.HasFullAccess && ownerReader.Chapters.All(c => !c.Locked) && ownerReader.Paragraphs.Count > 0, "Reader: owner reads every chapter");
-    Check(ownerReader.Watermark == "owner@test.local · #DON-AGAIN", "Reader: watermark shows the owner's email and order code");
-    Check((await library.OpenAsync(ebook.Id, 99, "owner", null))!.Current.Number == 1, "Reader: unknown chapter falls back to chapter 1");
+    Check(ownerReader.Watermark == "other@test.local · #DON-OTHER", "Reader: watermark shows the owner's email and order code");
+    Check((await library.OpenAsync(otherEbook.Id, 99, "other", null))!.Current.Number == 1, "Reader: unknown chapter falls back to chapter 1");
     Check(await library.OpenAsync(paper.Id, 1, "owner", null) is null, "Reader: a paper SKU cannot be opened");
-    Check(await library.OpenAsync(hiddenEbook.Id, 1, null, null) is null, "Reader: ebook of an unpublished book is not found");
+    Check(await library.OpenAsync(ebook.Id, 1, "owner", null) is null, "Reader: non-DemoEditions book has no auto-generated sample chapters (P2-08)");
+    Check(await library.OpenAsync(hiddenEbook.Id, 1, null, null) is null, "Reader: ebook of an unpublished book is not found for guest");
+
+    // P2-09: người đã mua vẫn đọc được dù sách bị ẩn hoặc bị Admin gỡ.
+    var removedDemoSku = new Sku { Name = "Ebook PDF", Format = BookFormat.Ebook, Price = 39_000 };
+    var removedDemoBook = new Product
+    {
+        Title = "Pride and Prejudice", NormalizedTitle = "pride and prejudice", CategoryId = child.Id, SellerId = "sellerA",
+        IsPublished = false, ModerationStatus = ModerationStatus.Removed, CreatedAt = t0, Skus = [removedDemoSku]
+    };
+    db.Products.Add(removedDemoBook);
+    await db.SaveChangesAsync();
+    db.Orders.Add(OrderOf("owner", Completed, "DON-REMOVED", t0, removedDemoSku));
+    await db.SaveChangesAsync();
+    Check(await library.OpenAsync(removedDemoSku.Id, 1, null, null) is null, "Reader: guest gets 404 on hidden/removed book");
+    var ownerHiddenReader = await library.OpenAsync(removedDemoSku.Id, 4, "owner", "owner@test.local");
+    Check(ownerHiddenReader is not null && ownerHiddenReader.HasFullAccess && ownerHiddenReader.Paragraphs.Count > 0,
+        "Reader: buyer who owns the ebook can still read even when book is unpublished/removed (P2-09)");
 }
 
 Console.WriteLine($"PASS: {checks} storefront checks (search/filter, BR-13 reviews, dashboard, content admin, demo seed, book detail, ebook library/reader).");
