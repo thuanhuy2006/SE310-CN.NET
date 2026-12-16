@@ -5,48 +5,28 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>@ViewData["Title"] · Foliom BookHaven</title>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/fonts.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/foliom.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/site-header.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/book-card.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/storefront.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/book-pages.css" asp-append-version="true" /> @* UI-04: chi tiết sách, Tủ ebook, trình đọc *@
+    <link rel="stylesheet" href="~/css/portal.css" asp-append-version="true" /> @* UI-05: Seller Center + Quản trị (chỉ áp trong .bh-portal-shell) *@
 </head>
 <body class="foliom">
     <a class="visually-hidden-focusable foliom-skip" href="#foliom-main">Đến nội dung chính</a>
     <div class="foliom-shell">
-        <header class="foliom-header">
-            <a class="foliom-brand" href="/shop/" aria-label="Foliom BookHaven, cửa hàng">
-                <span class="foliom-mark" aria-hidden="true"></span>
-                <span>Foliom <small>BOOKHAVEN</small></span>
-            </a>
-            <nav class="foliom-nav" aria-label="Điều hướng cửa hàng">
-                <a href="/shop/">Cửa hàng</a>
-                <form method="get" asp-area="Buyer" asp-controller="Catalog" asp-action="Index" class="d-flex">
-                    <label class="visually-hidden" for="foliom-search-q">Tìm sách</label>
-                    <input id="foliom-search-q" type="search" name="q" class="form-control form-control-sm" placeholder="Tìm sách (không dấu)..." style="min-width:10rem" />
-                </form>
-                <a asp-area="Buyer" asp-controller="Catalog" asp-action="Index">Tìm sách</a>
-                @if (User.IsInRole(Roles.Buyer))
-                {
-                    <a asp-area="Buyer" asp-controller="Home" asp-action="Index">Trang người mua</a>
-                    <a asp-area="Buyer" asp-controller="Orders" asp-action="Index">Đơn mua</a>
-                    <a asp-area="Buyer" asp-controller="Cart" asp-action="Index">Giỏ hàng</a>
-                }
-                @if (User.Identity?.IsAuthenticated == true)
-                {
-                    <a asp-area="Identity" asp-page="/Account/Manage/Index">Tài khoản</a>
-                    <form asp-area="Identity" asp-page="/Account/Logout" asp-route-returnUrl="/shop/" method="post">
-                        <button class="btn btn-outline-secondary btn-sm" type="submit">Đăng xuất</button>
-                    </form>
-                }
-                else
-                {
-                    <a asp-area="Identity" asp-page="/Account/Login" asp-route-returnUrl="/shop/">Đăng nhập</a>
-                }
-            </nav>
-        </header>
+        <partial name="_SiteHeader" /> @* UI-01 (Hiệp): header theo vai trò, xem Views/Shared/_SiteHeader.cshtml *@
         <main id="foliom-main" tabindex="-1">
             @RenderBody()
         </main>
         <footer class="foliom-footer">
-            <span>Foliom · BookHaven</span>
-            <a asp-area="" asp-controller="Home" asp-action="Privacy">Chính sách bảo mật</a>
+            <span>Foliom · BookHaven — Sàn sách giấy &amp; ebook</span>
+            <span class="bh-footer-links">
+                <a asp-area="" asp-controller="Home" asp-action="Policy" asp-route-slug="quy-che-hoat-dong">Quy chế hoạt động</a>
+                <a asp-area="" asp-controller="Home" asp-action="Policy" asp-route-slug="chinh-sach-doi-tra">Chính sách đổi trả</a>
+                <a asp-area="" asp-controller="Home" asp-action="Privacy">Chính sách bảo mật</a>
+            </span>
         </footer>
     </div>
     <script src="~/lib/jquery/dist/jquery.min.js"></script>

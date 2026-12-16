@@ -1,3 +1,4 @@
+using BookHaven.Web.Models.Catalog;
 using BookHaven.Web.Common;
 using BookHaven.Web.Data;
 using Microsoft.AspNetCore.Identity;
@@ -25,7 +26,7 @@ public class ShopService(ApplicationDbContext db, UserManager<ApplicationUser> u
         var seller = await users.FindByIdAsync(sellerId);
         if (seller is null || !await users.IsInRoleAsync(seller, Roles.Seller)) return null;
 
-        var productCount = await db.Products.AsNoTracking().CountAsync(p => p.SellerId == sellerId && p.IsPublished, ct);
+        var productCount = await db.Products.AsNoTracking().WhereVisible().CountAsync(p => p.SellerId == sellerId, ct);   // ADM-02
         if (productCount == 0) return null;
 
         filter.SellerId = sellerId;

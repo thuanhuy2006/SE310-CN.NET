@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using BookHaven.Web.Models.Ordering;
+using BookHaven.Web.Services.Accounts;
 using BookHaven.Web.Services.Ordering;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -15,16 +16,19 @@ public class CheckoutViewModel
 }
 
 /// <summary>BUY-08 Checkout: tách đơn theo người bán, COD hoặc VNPay.</summary>
-public class CheckoutController(CheckoutService checkout, PaymentService payments, ILogger<CheckoutController> logger) : BuyerBaseController
+public class CheckoutController(CheckoutService checkout, PaymentService payments, IAddressService addresses, ILogger<CheckoutController> logger) : BuyerBaseController
 {
     private string BuyerId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
 
-    public async Task<IActionResult> Index(CancellationToken ct)
+    public async Task<IActionResult> Index(int? addressId, CancellationToken ct)
     {
         var quote = await checkout.QuoteAsync(BuyerId, ct);
         if (quote.Orders.Count == 0) return RedirectToAction("Index", "Cart");
-        // Địa chỉ: khi có sổ địa chỉ (BUY-09, Hiệp) thì điền sẵn địa chỉ mặc định ở đây.
         var form = new CheckoutForm { PaymentMethod = quote.Cart.HasEbook ? PaymentMethod.VnPay : PaymentMethod.Cod };
+        // BUY-09 (Hiệp): điền sẵn địa chỉ vừa chọn ở sổ địa chỉ (?addressId=), nếu không có thì lấy địa chỉ mặc định.
+        var saved = addressId is int id ? await addresses.GetAsync(BuyerId, id, ct) : null;
+        saved ??= await addresses.GetDefaultAsync(BuyerId, ct);
+        if (saved is not null) { form.RecipientName = saved.RecipientName; form.Phone = saved.Phone; form.Address = saved.FullAddress; }
         return View(new CheckoutViewModel { Quote = quote, Form = form });
     }
 

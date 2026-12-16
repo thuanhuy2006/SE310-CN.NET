@@ -5,94 +5,134 @@
     var shop = Model.Shop;
 }
 <h1>Mở shop trên BookHaven</h1>
+<p class="text-muted">Nộp hồ sơ người bán một lần. Admin duyệt thủ công, sau khi duyệt bạn vào Seller Center để đăng sách và nhận đơn.</p>
 @if (TempData["Success"] is string ok) { <div class="alert alert-success" role="status">@ok</div> }
 
-@if (shop is not null)
-{
-    <div class="card mb-4" style="max-width: 720px"><div class="card-body">
-        <p class="mb-1">Trạng thái hồ sơ: <span class="badge @ShopText.Badge(shop.Status)">@ShopText.Status(shop.Status)</span></p>
-        <p class="small text-muted mb-2">Shop "@shop.Name" · nộp lúc @shop.SubmittedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</p>
-        @if (!string.IsNullOrEmpty(shop.ReviewNote))
+<div class="row g-4">
+    <div class="col-lg-8">
+        @if (Model.CanSubmit)
         {
-            <p class="mb-2"><strong>Lý do từ Admin:</strong> @shop.ReviewNote</p>
+            <form method="post" enctype="multipart/form-data">
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert" style="@(ViewData.ModelState.IsValid ? "display:none" : "")"></div>
+
+                <fieldset class="card mb-3"><div class="card-body">
+                    <legend class="h5">Thông tin shop</legend>
+                    <div class="mb-3">
+                        <label asp-for="Form.Name" class="form-label"></label>
+                        <input asp-for="Form.Name" class="form-control" maxlength="150" />
+                        <span asp-validation-for="Form.Name" class="text-danger small"></span>
+                    </div>
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label asp-for="Form.BusinessType" class="form-label"></label>
+                            <select asp-for="Form.BusinessType" asp-items="Html.GetEnumSelectList<BusinessType>()" class="form-select"></select>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="Form.TaxCode" class="form-label"></label>
+                            <input asp-for="Form.TaxCode" class="form-control" inputmode="numeric" />
+                            <span asp-validation-for="Form.TaxCode" class="text-danger small"></span>
+                        </div>
+                    </div>
+                    <div class="mb-0">
+                        <label asp-for="Form.Document" class="form-label"></label>
+                        <input asp-for="Form.Document" type="file" class="form-control" accept=".jpg,.jpeg,.png,.webp" aria-describedby="shop-document-hint" />
+                        <div class="form-text" id="shop-document-hint">JPG, PNG hoặc WEBP, tối đa 5 MB. Chỉ Admin xem được ảnh này. @(shop is not null ? "Bỏ trống nếu giữ ảnh đã nộp." : "")</div>
+                    </div>
+                </div></fieldset>
+
+                <fieldset class="card mb-3"><div class="card-body">
+                    <legend class="h5">Tài khoản nhận tiền</legend>
+                    <p class="small text-muted">Dùng khi bạn rút tiền từ ví người bán.</p>
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label asp-for="Form.BankName" class="form-label"></label>
+                            <input asp-for="Form.BankName" class="form-control" />
+                            <span asp-validation-for="Form.BankName" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-4">
+                            <label asp-for="Form.BankAccountNumber" class="form-label"></label>
+                            <input asp-for="Form.BankAccountNumber" class="form-control" inputmode="numeric" />
+                            <span asp-validation-for="Form.BankAccountNumber" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-4">
+                            <label asp-for="Form.BankAccountHolder" class="form-label"></label>
+                            <input asp-for="Form.BankAccountHolder" class="form-control" />
+                            <span asp-validation-for="Form.BankAccountHolder" class="text-danger small"></span>
+                        </div>
+                    </div>
+                </div></fieldset>
+
+                <fieldset class="card mb-3"><div class="card-body">
+                    <legend class="h5">Điều khoản dành cho Người bán</legend>
+                    <ul class="small">
+                        <li>Thông tin shop và giấy tờ phải trung thực; Admin duyệt thủ công.</li>
+                        <li>Chỉ bán sách hợp pháp; ebook phải có quyền phân phối.</li>
+                        <li>Xác nhận đơn trong 48 giờ, quá hạn đơn tự hủy.</li>
+                        <li>Đổi trả trong 7 ngày nếu lỗi do Người bán.</li>
+                        <li>Phí: hoa hồng 5–8% theo danh mục + phí thanh toán 1–3%; tiền vào ví khi đơn hoàn tất.</li>
+                        <li>Rút tiền theo yêu cầu, Admin duyệt (mô phỏng, không chuyển khoản thật).</li>
+                    </ul>
+                    <div class="form-check mb-0">
+                        <input class="form-check-input" asp-for="Form.AgreeTerms" />
+                        <label class="form-check-label" asp-for="Form.AgreeTerms">Tôi đã đọc và đồng ý Điều khoản dành cho Người bán</label>
+                    </div>
+                </div></fieldset>
+
+                <button type="submit" class="btn btn-primary">@(shop is null ? "Gửi hồ sơ" : "Gửi lại hồ sơ")</button>
+            </form>
         }
-        @if (shop.Status == ShopStatus.Pending)
+        else if (shop is not null)
         {
-            <p class="mb-0">Hồ sơ đang chờ Admin duyệt. Bạn sẽ thấy kết quả tại trang này.</p>
+            <div class="card"><div class="card-body">
+                <h2 class="h5">Thông tin đã nộp</h2>
+                <dl class="row mb-0">
+                    <dt class="col-sm-5 fw-normal text-muted">Tên shop</dt><dd class="col-sm-7">@shop.Name</dd>
+                    <dt class="col-sm-5 fw-normal text-muted">Loại hình</dt><dd class="col-sm-7">@ShopText.Business(shop.BusinessType)</dd>
+                    <dt class="col-sm-5 fw-normal text-muted">Mã số thuế</dt><dd class="col-sm-7">@shop.TaxCode</dd>
+                    <dt class="col-sm-5 fw-normal text-muted">Ngân hàng</dt><dd class="col-sm-7">@shop.BankName</dd>
+                    <dt class="col-sm-5 fw-normal text-muted">Chủ tài khoản</dt><dd class="col-sm-7 mb-0">@shop.BankAccountHolder</dd>
+                </dl>
+            </div></div>
         }
-        else if (shop.Status == ShopStatus.Approved)
+    </div>
+
+    <aside class="col-lg-4">
+        @if (shop is not null)
         {
-            <a class="btn btn-primary" asp-area="Seller" asp-controller="Home" asp-action="Index">Vào Seller Center</a>
+            <div class="card"><div class="card-body">
+                <h2 class="h5">Trạng thái hồ sơ</h2>
+                <p class="mb-2"><span class="badge @ShopText.Badge(shop.Status)">@ShopText.Status(shop.Status)</span></p>
+                <p class="small text-muted">Shop "@shop.Name" · nộp lúc @shop.SubmittedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</p>
+                @if (!string.IsNullOrEmpty(shop.ReviewNote))
+                {
+                    <p class="mb-2"><strong>Lý do từ Admin:</strong> @shop.ReviewNote</p>
+                }
+                @if (shop.Status == ShopStatus.Pending)
+                {
+                    <p class="mb-0">Hồ sơ đang chờ Admin duyệt. Bạn sẽ thấy kết quả tại trang này.</p>
+                }
+                else if (shop.Status == ShopStatus.Approved)
+                {
+                    <a class="btn btn-primary w-100" asp-area="Seller" asp-controller="Home" asp-action="Index">Vào Seller Center</a>
+                }
+                else
+                {
+                    <p class="mb-0">Vui lòng sửa thông tin trong form rồi gửi lại.</p>
+                }
+            </div></div>
         }
         else
         {
-            <p class="mb-0">Vui lòng sửa thông tin bên dưới rồi gửi lại.</p>
+            <div class="card"><div class="card-body">
+                <h2 class="h5">Các bước mở shop</h2>
+                <ol class="small mb-0">
+                    <li>Điền thông tin shop, tài khoản nhận tiền và tải ảnh giấy tờ.</li>
+                    <li>Admin kiểm tra hồ sơ: duyệt, yêu cầu bổ sung hoặc từ chối kèm lý do.</li>
+                    <li>Khi được duyệt, tài khoản có thêm quyền Người bán và vào được Seller Center.</li>
+                </ol>
+            </div></div>
         }
-    </div></div>
-}
-
-@if (Model.CanSubmit)
-{
-    <form method="post" enctype="multipart/form-data" style="max-width: 720px">
-        <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert" style="@(ViewData.ModelState.IsValid ? "display:none" : "")"></div>
-
-        <div class="mb-3">
-            <label asp-for="Form.Name" class="form-label"></label>
-            <input asp-for="Form.Name" class="form-control" maxlength="150" />
-            <span asp-validation-for="Form.Name" class="text-danger small"></span>
-        </div>
-        <div class="row g-3 mb-3">
-            <div class="col-md-6">
-                <label asp-for="Form.BusinessType" class="form-label"></label>
-                <select asp-for="Form.BusinessType" asp-items="Html.GetEnumSelectList<BusinessType>()" class="form-select"></select>
-            </div>
-            <div class="col-md-6">
-                <label asp-for="Form.TaxCode" class="form-label"></label>
-                <input asp-for="Form.TaxCode" class="form-control" inputmode="numeric" />
-                <span asp-validation-for="Form.TaxCode" class="text-danger small"></span>
-            </div>
-        </div>
-        <div class="mb-3">
-            <label asp-for="Form.Document" class="form-label"></label>
-            <input asp-for="Form.Document" type="file" class="form-control" accept=".jpg,.jpeg,.png,.webp" />
-            <div class="form-text">JPG, PNG hoặc WEBP, tối đa 5 MB. Chỉ Admin xem được ảnh này. @(shop is not null ? "Bỏ trống nếu giữ ảnh đã nộp." : "")</div>
-        </div>
-        <div class="row g-3 mb-3">
-            <div class="col-md-4">
-                <label asp-for="Form.BankName" class="form-label"></label>
-                <input asp-for="Form.BankName" class="form-control" />
-                <span asp-validation-for="Form.BankName" class="text-danger small"></span>
-            </div>
-            <div class="col-md-4">
-                <label asp-for="Form.BankAccountNumber" class="form-label"></label>
-                <input asp-for="Form.BankAccountNumber" class="form-control" inputmode="numeric" />
-                <span asp-validation-for="Form.BankAccountNumber" class="text-danger small"></span>
-            </div>
-            <div class="col-md-4">
-                <label asp-for="Form.BankAccountHolder" class="form-label"></label>
-                <input asp-for="Form.BankAccountHolder" class="form-control" />
-                <span asp-validation-for="Form.BankAccountHolder" class="text-danger small"></span>
-            </div>
-        </div>
-
-        <div class="border rounded p-3 mb-3 small" style="max-height: 220px; overflow:auto">
-            <strong>Tóm tắt Điều khoản dành cho Người bán</strong>
-            <ul class="mb-0 mt-2">
-                <li>Thông tin shop và giấy tờ phải trung thực; Admin duyệt thủ công.</li>
-                <li>Chỉ bán sách hợp pháp; ebook phải có quyền phân phối.</li>
-                <li>Xác nhận đơn trong 48 giờ, quá hạn đơn tự hủy.</li>
-                <li>Đổi trả trong 7 ngày nếu lỗi do Người bán.</li>
-                <li>Phí: hoa hồng 5–8% theo danh mục + phí thanh toán 1–3%; tiền vào ví khi đơn hoàn tất.</li>
-                <li>Rút tiền theo yêu cầu, Admin duyệt (mô phỏng, không chuyển khoản thật).</li>
-            </ul>
-        </div>
-        <div class="form-check mb-3">
-            <input class="form-check-input" asp-for="Form.AgreeTerms" />
-            <label class="form-check-label" asp-for="Form.AgreeTerms">Tôi đã đọc và đồng ý Điều khoản dành cho Người bán</label>
-        </div>
-
-        <button type="submit" class="btn btn-primary">@(shop is null ? "Gửi hồ sơ" : "Gửi lại hồ sơ")</button>
-    </form>
-}
+    </aside>
+</div>
 
 @section Scripts { <partial name="_ValidationScriptsPartial" /> }

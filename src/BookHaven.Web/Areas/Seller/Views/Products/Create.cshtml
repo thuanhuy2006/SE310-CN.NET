@@ -1,18 +1,28 @@
 @model SellerProductCreateViewModel
+@* UI-05 (Hiệp): theo mockup hình 9 — Thông tin sách (trái) + Ảnh bìa (phải), phiên bản bán bên dưới. Không có Cân nặng. *@
 @{
     ViewData["Title"] = "Thêm sách mới";
 }
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h1 class="mb-0">Thêm sách mới</h1>
-    <a class="btn btn-outline-secondary btn-sm" asp-action="Index">← Danh sách sách</a>
+<nav class="bh-crumbs" aria-label="Đường dẫn">
+    <a asp-action="Index">Sách &amp; SKU</a>
+    <span aria-hidden="true">/</span>
+    <span aria-current="page">Thêm sách</span>
+</nav>
+<div class="bh-portal-head">
+    <div>
+        <h1>Thêm sách mới</h1>
+        <p>Nhập thông tin sách, ảnh bìa và ít nhất 1 phiên bản bán (sách giấy hoặc ebook).</p>
+    </div>
 </div>
 
-<form method="post" asp-action="Create" style="max-width: 780px">
+<form method="post" asp-action="Create" enctype="multipart/form-data">
     <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert" style="@(ViewData.ModelState.IsValid ? "display:none" : "")"></div>
 
-    <div class="card mb-3">
-        <div class="card-header fw-semibold">1. Thông tin chung</div>
+    <div class="row g-4 mb-3">
+    <div class="col-lg-8">
+    <div class="card h-100">
+        <div class="card-header"><strong>Thông tin sách</strong></div>
         <div class="card-body">
             <div class="mb-3">
                 <label asp-for="Form.Title" class="form-label"></label>
@@ -20,29 +30,41 @@
                 <span asp-validation-for="Form.Title" class="text-danger small"></span>
             </div>
 
-            <div class="row g-3 align-items-center">
-                <div class="col-md-7">
+            <div class="row g-3 mb-3">
+                <div class="col-md-6">
                     <label asp-for="Form.CategoryId" class="form-label"></label>
                     <select asp-for="Form.CategoryId" asp-items="Model.CategoryOptions" class="form-select"></select>
                     <span asp-validation-for="Form.CategoryId" class="text-danger small"></span>
                 </div>
-                <div class="col-md-5 pt-md-4">
-                    <div class="form-check">
-                        <input asp-for="Form.IsPublished" class="form-check-input" />
-                        <label asp-for="Form.IsPublished" class="form-check-label"></label>
-                    </div>
-                </div>
+            </div>
+            <partial name="_BookDetailsFields" for="Form.Details" />
+            <div class="form-check mt-3">
+                <input asp-for="Form.IsPublished" class="form-check-input" />
+                <label asp-for="Form.IsPublished" class="form-check-label"></label>
             </div>
         </div>
     </div>
+    </div>
+
+    <div class="col-lg-4">
+    <div class="card h-100">
+        <div class="card-header"><strong>Ảnh bìa</strong> <span class="small text-muted">(tùy chọn)</span></div>
+        <div class="card-body">
+            <label for="coverFile" class="form-label">Tải ảnh bìa</label>
+            <input id="coverFile" name="coverFile" type="file" class="form-control" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" aria-describedby="coverHelp" />
+            <div id="coverHelp" class="form-text">JPG, PNG hoặc WEBP, tối đa 2 MB, nên theo tỉ lệ 2:3. Chưa có ảnh thì cửa hàng tự vẽ bìa theo tên sách.</div>
+        </div>
+    </div>
+    </div>
+    </div>
 
     <div class="card mb-3">
-        <div class="card-header fw-semibold">2. Phiên bản bán ban đầu (chọn ít nhất 1)</div>
+        <div class="card-header"><strong>Định dạng &amp; giá (SKU) ban đầu</strong> <span class="small text-muted">— chọn ít nhất 1</span></div>
         <div class="card-body">
             <div class="border rounded p-3 mb-3">
                 <div class="form-check mb-2">
                     <input asp-for="Form.IncludePhysical" class="form-check-input" />
-                    <label asp-for="Form.IncludePhysical" class="form-check-label fw-semibold">Phiên bản Sách giấy (Physical)</label>
+                    <label asp-for="Form.IncludePhysical" class="form-check-label fw-semibold">Phiên bản sách giấy</label>
                 </div>
                 <div class="row g-3">
                     <div class="col-md-5">
@@ -66,7 +88,7 @@
             <div class="border rounded p-3">
                 <div class="form-check mb-2">
                     <input asp-for="Form.IncludeEbook" class="form-check-input" />
-                    <label asp-for="Form.IncludeEbook" class="form-check-label fw-semibold">Phiên bản Sách điện tử (Ebook — không giới hạn tồn kho)</label>
+                    <label asp-for="Form.IncludeEbook" class="form-check-label fw-semibold">Phiên bản ebook (không giới hạn tồn kho)</label>
                 </div>
                 <div class="row g-3">
                     <div class="col-md-7">

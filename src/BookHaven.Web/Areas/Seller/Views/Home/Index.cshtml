@@ -3,20 +3,22 @@
     ViewData["Title"] = "Tổng quan Seller Center";
 }
 
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+@* UI-05 (Hiệp): vẽ lại theo mockup hình 8 — đầu trang + 4 ô số liệu kiểu tối; dữ liệu giữ nguyên SellerDashboardViewModel. *@
+<div class="bh-portal-head">
     <div>
-        <h1 class="mb-1">@(Model.Shop?.Name ?? "Seller Center")</h1>
-        <p class="text-muted mb-0">
+        <p class="bh-eyebrow">Seller Center · Tổng quan</p>
+        <h1>
+            @(Model.Shop?.Name ?? "Seller Center")
             @if (Model.Shop is not null)
             {
-                <span class="badge @ShopText.Badge(Model.Shop.Status) me-2">@ShopText.Status(Model.Shop.Status)</span>
+                <span class="badge @ShopText.Badge(Model.Shop.Status) align-middle fs-6">@ShopText.Status(Model.Shop.Status)</span>
             }
-            Quản lý sách, tồn kho, đơn hàng, đổi trả, đánh giá và ví doanh thu của shop.
-        </p>
+        </h1>
+        <p>Quản lý sách, tồn kho, đơn hàng, đổi trả, đánh giá và ví doanh thu của shop.</p>
     </div>
-    <div class="d-flex flex-wrap gap-2">
-        <a class="btn btn-primary" asp-controller="Products" asp-action="Create">+ Thêm sách mới</a>
-        <a class="btn btn-outline-secondary" asp-area="Buyer" asp-controller="Shop" asp-action="Index" asp-route-sellerId="@Model.SellerId">Xem gian hàng công khai</a>
+    <div class="bh-portal-actions">
+        <a class="bh-pill bh-pill--light" asp-controller="Products" asp-action="Create">+ Thêm sách mới</a>
+        <a class="bh-pill" asp-area="Buyer" asp-controller="Shop" asp-action="Index" asp-route-sellerId="@Model.SellerId">Xem gian hàng công khai</a>
     </div>
 </div>
 
@@ -25,44 +27,31 @@
 
 <div class="row g-3 mb-4">
     <div class="col-sm-6 col-xl-3">
-        <div class="card h-100">
-            <div class="card-body">
-                <div class="small text-muted">Sách đang bán / Đang ẩn</div>
-                <div class="fs-4 fw-bold">@Model.PublishedBooks <span class="fs-6 fw-normal text-muted">/ @Model.DraftBooks ẩn</span></div>
-                <div class="small text-muted mt-1">@Model.TotalSkus phiên bản SKU · <a asp-controller="Products" asp-action="Index">Quản lý sách</a></div>
-            </div>
+        <div class="bh-stat">
+            <p class="bh-stat-label">Sách đang bán / Đang ẩn</p>
+            <p class="bh-stat-value">@Model.PublishedBooks <small>/ @Model.DraftBooks ẩn</small></p>
+            <p class="bh-stat-note">@Model.TotalSkus phiên bản SKU@(Model.PendingBooks > 0 ? $" · {Model.PendingBooks} chờ duyệt" : "") · <a asp-controller="Products" asp-action="Index">Quản lý sách</a></p>
         </div>
     </div>
     <div class="col-sm-6 col-xl-3">
-        <div class="card @(Model.AwaitingConfirmationOrders > 0 ? "border-warning" : "") h-100">
-            <div class="card-body">
-                <div class="small text-muted">Đơn chờ xác nhận</div>
-                <div class="fs-4 fw-bold @(Model.AwaitingConfirmationOrders > 0 ? "text-warning-emphasis" : "")">@Model.AwaitingConfirmationOrders</div>
-                <div class="small text-muted mt-1">@Model.ShippingOrders đang giao · @Model.CompletedOrders hoàn tất · <a asp-controller="Orders" asp-action="Index">Xem đơn</a></div>
-            </div>
+        <div class="bh-stat @(Model.AwaitingConfirmationOrders > 0 ? "is-warn" : "")">
+            <p class="bh-stat-label">Đơn chờ xác nhận</p>
+            <p class="bh-stat-value @(Model.AwaitingConfirmationOrders > 0 ? "is-gold" : "")">@Model.AwaitingConfirmationOrders</p>
+            <p class="bh-stat-note">@Model.ShippingOrders đang giao · @Model.CompletedOrders hoàn tất · <a asp-controller="Orders" asp-action="Index">Xem đơn</a></p>
         </div>
     </div>
     <div class="col-sm-6 col-xl-3">
-        <div class="card border-success h-100">
-            <div class="card-body">
-                <div class="small text-muted">Số dư ví khả dụng</div>
-                <div class="fs-4 fw-bold text-success">@OrderFormat.Vnd(Model.AvailableBalance)</div>
-                <div class="small text-muted mt-1">Tổng thu nhập: @OrderFormat.Vnd(Model.TotalEarned) · <a asp-controller="Finance" asp-action="Index">Rút tiền</a></div>
-            </div>
+        <div class="bh-stat">
+            <p class="bh-stat-label">Số dư ví khả dụng</p>
+            <p class="bh-stat-value is-good">@OrderFormat.Vnd(Model.AvailableBalance)</p>
+            <p class="bh-stat-note">Tổng thu nhập: @OrderFormat.Vnd(Model.TotalEarned) · <a asp-controller="Finance" asp-action="Index">Rút tiền</a></p>
         </div>
     </div>
     <div class="col-sm-6 col-xl-3">
-        <div class="card h-100">
-            <div class="card-body">
-                <div class="small text-muted">Đánh giá &amp; Đổi trả</div>
-                <div class="fs-4 fw-bold">
-                    @(Model.AverageRating is double avg ? $"{avg:0.0} ★" : "Chưa có")
-                    <span class="fs-6 fw-normal text-muted">(@Model.ReviewCount)</span>
-                </div>
-                <div class="small text-muted mt-1">
-                    @Model.PendingReturns đổi trả chờ xử lý · <a asp-controller="Returns" asp-action="Index">Đổi trả</a>
-                </div>
-            </div>
+        <div class="bh-stat">
+            <p class="bh-stat-label">Đánh giá &amp; Đổi trả</p>
+            <p class="bh-stat-value">@(Model.AverageRating is double avg ? $"{avg:0.0} ★" : "Chưa có") <small>(@Model.ReviewCount)</small></p>
+            <p class="bh-stat-note">@Model.PendingReturns đổi trả chờ xử lý · <a asp-controller="Returns" asp-action="Index">Đổi trả</a></p>
         </div>
     </div>
 </div>
@@ -184,7 +173,7 @@
                                 <div class="border rounded p-3 h-100">
                                     <div class="d-flex justify-content-between align-items-center mb-1">
                                         <a class="fw-semibold text-decoration-none" asp-controller="Products" asp-action="Edit" asp-route-id="@r.ProductId">@r.ProductTitle</a>
-                                        <span class="text-warning">@RatingDisplay.Stars(r.Rating)</span>
+                                        <span class="bh-stars">@RatingDisplay.Stars(r.Rating)</span>
                                     </div>
                                     <p class="small mb-1">@(string.IsNullOrWhiteSpace(r.Comment) ? "(Không có nhận xét)" : r.Comment)</p>
                                     <div class="small text-muted">@r.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</div>

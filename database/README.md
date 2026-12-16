@@ -20,7 +20,7 @@ Mở [trang chủ](http://localhost:5101/) hoặc [danh mục](http://localhost:
 | shop1@bookhaven.local đến shop7@bookhaven.local | Đối chiếu dữ liệu từng shop |
 | pending.test@bookhaven.local | Kiểm thử phê duyệt shop |
 
-Xem thêm [tài khoản của nhóm](../docs/test-accounts.md). Dùng Ctrl+C để dừng web. Lệnh `.\database\bookhaven.ps1 Stop` dừng SQL Server, giữ volume. Lần sau chỉ cần `Run`. Khi nhóm thêm migration, chạy lại `Setup` lúc web đã dừng.
+Xem thêm [tài khoản của nhóm](../docs/test-accounts.md). Dùng Ctrl+C để dừng web. Lệnh `.\database\bookhaven.ps1 Stop` dừng SQL Server, giữ volume. Lần sau chỉ cần `Run`. Khi nhóm thêm migration, dừng web, chạy `Backup` rồi chạy lại `Setup`. Migration `RemoveBannersAddNormalizedPublisher` của nhóm xóa bảng Banners cũ.
 
 - `Setup` dùng EF Core Code First để tạo hoặc cập nhật schema. Sau đó lệnh `--seed-sql-demo` chạy trong Development rồi thoát. `Run` không tự chạy migration hoặc nạp đơn mẫu.
 - `start.ps1` vẫn dùng SQLite ở cổng 5100 như trước. Script SQL phục hồi biến môi trường khi thoát. Không dùng migration SQL Server cho SQLite.
@@ -34,7 +34,7 @@ Xem thêm [tài khoản của nhóm](../docs/test-accounts.md). Dùng Ctrl+C đ�
 .\database\bookhaven.ps1 Check
 ```
 
-Trên database mới, cấu hình mặc định tạo 14 tài khoản, 10 shop đã duyệt, 1 shop chờ duyệt, 300 đầu sách, 332 SKU, 21 đơn và 16 vận đơn. Có 1 đơn kèm đánh giá từ bộ dữ liệu chung. 20 đơn COD còn lại được tạo qua giỏ hàng và checkout, có các bước xác nhận, giao, hoàn tất hoặc hủy. Các tên sách bổ sung theo tập là dữ liệu giả lập. Không tạo tệp ebook.
+Trên database mới, cấu hình mặc định tạo 14 tài khoản, 10 shop đã duyệt, 1 shop chờ duyệt, 300 đầu sách, 332 SKU, 22 đơn và 16 vận đơn. Bộ dữ liệu chung gồm 1 đơn kèm đánh giá và 1 đơn có 2 ebook. 20 đơn COD còn lại được tạo qua giỏ hàng và checkout, có các bước xác nhận, giao, hoàn tất hoặc hủy. Các tên sách bổ sung theo tập là dữ liệu giả lập. Không tạo tệp ebook.
 
 `-Books` từ 200 đến 500 chọn BookHavenDemo. Từ 1000 đến 5000 chọn BookHavenPerf. Số lượng là mức tối thiểu. Chạy lại không xóa sách nếu giảm số lượng. Seed nhận diện sách theo tên, shop theo chủ và đơn theo ghi chú `BookHaven demo #NN` của buyer mẫu. Không sửa các ghi chú này nếu cần chạy lại. Đơn dùng giao dịch riêng theo nghiệp vụ. Nếu seed bị gián đoạn, kiểm tra giỏ buyer và các đơn đã tạo trước khi chạy lại. Script không tự dọn giỏ.
 
@@ -71,10 +71,10 @@ $copy = 'BookHavenTest_' + (Get-Date -Format yyyyMMdd_HHmmss)
 
 | Hạng mục | Kết quả trên máy phát triển |
 |---|---|
-| SQL Server 2022 Developer | Áp dụng đủ 5 migration đến AddShops |
-| Chạy lại Setup trên BookHavenDemo | 29 bảng khớp bản trước khi chạy lại |
-| Backup và Restore | 29 bảng khớp, từ chối ghi đè đích đã tồn tại |
-| Tìm kiếm BookHavenPerf | 5.000 sách, 5 truy vấn sau làm nóng mất 25–49 ms mỗi truy vấn |
-| SQLite | 4 chương trình kiểm thử .NET và Shop.Api.Checks.mjs đạt |
+| SQL Server 2022 Developer | Áp dụng đủ 11 migration đến AddEbookFiles |
+| Chạy lại Setup trên BookHavenDemo | 32 bảng khớp bản trước khi chạy lại |
+| Backup và Restore | 32 bảng khớp, từ chối ghi đè đích đã tồn tại |
+| Tìm kiếm BookHavenPerf | 5.000 sách, 5 truy vấn sau làm nóng mất 36–72 ms mỗi truy vấn |
+| SQLite | Cả 5 chương trình kiểm thử .NET đều đạt |
 
 Đây là phép đo cục bộ, một người dùng. Môi trường demo dùng mật khẩu chung cho các tài khoản web và không dành cho triển khai công khai.

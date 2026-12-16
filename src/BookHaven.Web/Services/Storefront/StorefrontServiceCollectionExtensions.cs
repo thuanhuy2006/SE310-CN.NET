@@ -12,9 +12,10 @@ public static class StorefrontServiceCollectionExtensions
         services.AddScoped<IStorefrontCatalogService, StorefrontCatalogService>();
         services.AddScoped<IHomepageService, HomepageService>();
         services.AddScoped<IShopService, ShopService>();
-        services.AddScoped<IBannerImageStore, BannerImageStore>();
         services.AddScoped<IContentAdminService, ContentAdminService>();
         services.AddScoped<IDashboardService, DashboardService>();
+        services.AddScoped<IBookDetailService, BookDetailService>();       // UI-04 (Hiệp): trang chi tiết sách
+        services.AddScoped<IEbookLibraryService, EbookLibraryService>();   // UI-04 (Hiệp): Tủ ebook + trình đọc
         return services;
     }
 }

@@ -1,6 +1,14 @@
 @page
-@{ ViewData["Title"] = "Tài khoản tạm khóa"; }
+@{
+    Layout = "_LoginLayout";
+    ViewData["Title"] = "Tài khoản tạm khóa";
+}
 
-<h1 class="h3 text-danger">Tài khoản tạm thời bị khóa</h1>
-<p>Bạn đã đăng nhập sai quá 5 lần. Vui lòng thử lại sau 5 phút.</p>
-<a class="btn btn-outline-primary" asp-area="" asp-controller="Home" asp-action="Index">Về trang chủ</a>
+<main class="login-panel" aria-labelledby="lockout-title">
+    <p class="login-brand"><span class="login-mark" aria-hidden="true"></span> Foliom <small>BOOKHAVEN</small></p>
+    <h1 id="lockout-title">Tài khoản tạm khóa</h1>
+    <p class="login-intro" role="alert">Bạn đã đăng nhập sai quá 5 lần. Vì an toàn, tài khoản bị khóa trong 5 phút. Vui lòng thử lại sau.</p>
+
+    <p class="login-links">Đã hết 5 phút? <a asp-page="./Login">Đăng nhập lại</a></p>
+    <a class="login-back" href="~/">← Quay lại cửa hàng</a>
+</main>

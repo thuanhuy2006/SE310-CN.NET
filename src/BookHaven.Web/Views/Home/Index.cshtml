@@ -1,88 +1,197 @@
+@using BookHaven.Web.Controllers
 @using BookHaven.Web.Services.Storefront
-@model HomepageViewModel
+@using BookHaven.Web.Services.Ordering
+@model HomeIndexViewModel
+@*
+    UI-03 (Hiệp): trang chủ theo mockup — hero = sách nổi bật (Admin chọn ở Quản trị → Nội dung), bỏ banner và khối "Truy cập nhanh";
+    khối "Danh mục sách" lọc theo thể loại + sắp xếp; giỏ hàng mini cho người mua (khách thấy nút Đăng nhập).
+*@
 @{
-    ViewData["Title"] = "BookHaven";
+    ViewData["Title"] = "Trang chủ";
+    var home = Model.Home;
+    var showCartPanel = Model.Cart is not null || User.Identity?.IsAuthenticated != true;
+    var sortLabels = new Dictionary<StorefrontSort, string>
+    {
+        [StorefrontSort.Newest] = "Mới nhất",
+        [StorefrontSort.BestSelling] = "Bán chạy",
+        [StorefrontSort.PriceAsc] = "Giá thấp → cao"
+    };
+    var selectedCategory = home.Categories.FirstOrDefault(c => c.Id == home.CategoryId);
+    string Formats(ProductCard b) => string.Join(" · ", new[] { b.HasPhysical ? "Sách giấy" : null, b.HasEbook ? "Ebook" : null }.Where(x => x is not null));
 }
+<h1 class="visually-hidden">Foliom BookHaven — sàn sách giấy và ebook</h1>
 
-@if (Model.Banners.Count > 0)
+@if (TempData["Success"] is string ok) { <div class="alert alert-success" role="status">@ok <a asp-area="Buyer" asp-controller="Cart" asp-action="Index">Xem giỏ hàng</a></div> }
+@if (TempData["Error"] is string err) { <div class="alert alert-danger" role="alert">@err</div> }
+
+@if (home.Featured.Count > 0)
 {
-    <div id="homeBanners" class="carousel slide mb-4" data-bs-ride="carousel">
-        <div class="carousel-inner rounded">
-            @for (var i = 0; i < Model.Banners.Count; i++)
+    <section id="bh-hero" class="bh-hero carousel slide" data-bs-ride="false" data-bs-interval="false" aria-roledescription="carousel" aria-label="Sách nổi bật">
+        <div class="carousel-inner">
+            @for (var i = 0; i < home.Featured.Count; i++)
             {
-                var banner = Model.Banners[i];
-                <div class="carousel-item @(i == 0 ? "active" : "")">
-                    @if (!string.IsNullOrWhiteSpace(banner.LinkUrl))
-                    {
-                        <a href="@banner.LinkUrl"><img src="@banner.ImagePath" class="d-block w-100" alt="@banner.Title" /></a>
-                    }
-                    else
-                    {
-                        <img src="@banner.ImagePath" class="d-block w-100" alt="@banner.Title" />
-                    }
+                var book = home.Featured[i];
+                <div class="carousel-item @(i == 0 ? "active" : "")" role="group" aria-roledescription="slide" aria-label="@(i + 1) / @home.Featured.Count: @book.Title">
+                    <div class="bh-hero-slide">
+                        <div class="bh-hero-text">
+                            <div class="bh-hero-tags">
+                                <span class="bh-tag">Sách nổi bật</span>
+                                @if (!string.IsNullOrEmpty(book.CategoryName)) { <span class="bh-tag">@book.CategoryName</span> }
+                                <span class="bh-tag">@Formats(book)</span>
+                            </div>
+                            <h2 class="bh-hero-title">@book.Title</h2>
+                            @if (!string.IsNullOrEmpty(book.Author)) { <p class="bh-hero-author">@book.Author</p> }
+                            @if (!string.IsNullOrEmpty(book.Description)) { <p class="bh-hero-desc">@book.Description</p> }
+                            <p class="bh-hero-meta">
+                                <a asp-area="Buyer" asp-controller="Shop" asp-action="Index" asp-route-sellerId="@book.SellerId">@book.SellerLabel</a>
+                                ·
+                                @if (book.ReviewCount > 0)
+                                {
+                                    <span class="bh-stars" role="img" aria-label="@($"{book.AvgRating:0.0} trên 5 sao")">@RatingDisplay.Stars(book.AvgRating)</span>
+                                    <span>(@book.ReviewCount đánh giá)</span>
+                                }
+                                else
+                                {
+                                    <span>Chưa có đánh giá</span>
+                                }
+                            </p>
+                            <div class="bh-hero-actions">
+                                <partial name="_AddToCart" model="new AddToCartButton(book, Large: true)" />
+                                <a class="bh-pill" asp-route="@BookLinks.RouteName" asp-route-slug="@BookLinks.Slug(book.Title)" asp-route-id="@book.ProductId">Xem chi tiết</a>
+                            </div>
+                        </div>
+                        <div class="bh-hero-cover-wrap" aria-hidden="true">
+                            @if (!string.IsNullOrEmpty(book.CoverUrl))
+                            {
+                                <img class="bh-hero-cover" src="@book.CoverUrl" alt="" width="210" height="304" loading="@(i == 0 ? "eager" : "lazy")" />
+                            }
+                            else
+                            {
+                                <div class="bh-hero-cover bh-cover-drawn bh-cover-@(book.ProductId % 8)">
+                                    <span class="bh-cover-kicker">BOOKHAVEN EDITION</span>
+                                    <span class="bh-hero-cover-title">@book.Title</span>
+                                    <span class="bh-cover-kicker">@((book.Author ?? book.CategoryName).ToUpperInvariant())</span>
+                                </div>
+                            }
+                            <div class="bh-hero-shelf"></div>
+                        </div>
+                    </div>
                 </div>
             }
         </div>
-        @if (Model.Banners.Count > 1)
+        @if (home.Featured.Count > 1)
         {
-            <button class="carousel-control-prev" type="button" data-bs-target="#homeBanners" data-bs-slide="prev">
-                <span class="carousel-control-prev-icon" aria-hidden="true"></span>
-                <span class="visually-hidden">Trước</span>
-            </button>
-            <button class="carousel-control-next" type="button" data-bs-target="#homeBanners" data-bs-slide="next">
-                <span class="carousel-control-next-icon" aria-hidden="true"></span>
-                <span class="visually-hidden">Sau</span>
-            </button>
-        }
-    </div>
-}
-
-<div class="row g-4 align-items-stretch mb-4">
-    <div class="col-lg-7">
-        <div class="card h-100 p-4">
-            <p class="text-uppercase small fw-bold mb-2" style="letter-spacing:.14em;color:var(--foliom-gold);">Foliom · Không gian sách BookHaven</p>
-            <h1 class="mb-3">BookHaven</h1>
-            <p class="text-secondary mb-4">Khám phá kho sách giấy &amp; Ebook bản quyền trong giao diện kính mờ Foliom, hoặc tìm sách trực tiếp bằng công cụ tìm kiếm không dấu bên dưới.</p>
-            @if (Model.TopCategories.Count > 0)
-            {
-                <div class="d-flex flex-wrap gap-2 mt-auto">
-                    <a class="btn btn-primary" href="/shop/">Khám phá cửa hàng Foliom</a>
-                    @foreach (var category in Model.TopCategories)
+            <div class="bh-hero-controls">
+                <div class="carousel-indicators bh-hero-dots">
+                    @for (var i = 0; i < home.Featured.Count; i++)
                     {
-                        <a class="btn btn-outline-primary" asp-area="Buyer" asp-controller="Catalog" asp-action="Index" asp-route-categoryId="@category.Id">@category.Name</a>
+                        <button type="button" data-bs-target="#bh-hero" data-bs-slide-to="@i" class="@(i == 0 ? "active" : "")" aria-current="@(i == 0 ? "true" : null)" aria-label="Sách @(i + 1): @home.Featured[i].Title"></button>
                     }
                 </div>
-            }
-        </div>
-    </div>
-    <div class="col-lg-5">
-        <div class="card h-100 p-4">
-            <p class="text-uppercase small fw-bold mb-2" style="letter-spacing:.14em;color:var(--foliom-gold);">Khu vực hệ thống</p>
-            <h2 class="h4 mb-3">Truy cập nhanh</h2>
-            <p class="text-secondary small mb-3">Đăng nhập tài khoản Admin để thêm, sửa hoặc xóa thể loại; hoặc đăng nhập tài khoản Người mua để đặt hàng từ giỏ Foliom.</p>
-            <div class="d-grid gap-2 mt-auto">
-                <a class="btn btn-outline-secondary text-start" asp-area="Buyer" asp-controller="Catalog" asp-action="Index">Tìm sách (BUY-03/04)</a>
-                <a class="btn btn-outline-secondary text-start" asp-area="Buyer" asp-controller="Orders" asp-action="Index">Đơn mua của tôi</a>
-                <a class="btn btn-outline-secondary text-start" asp-area="Seller" asp-controller="Home" asp-action="Index">Kênh người bán (Seller Center)</a>
-                <a class="btn btn-outline-secondary text-start" asp-area="Admin" asp-controller="Home" asp-action="Index">Trang quản trị (Admin)</a>
+                <button class="bh-hero-arrow" type="button" data-bs-target="#bh-hero" data-bs-slide="prev" aria-label="Sách trước">‹</button>
+                <button class="bh-hero-arrow" type="button" data-bs-target="#bh-hero" data-bs-slide="next" aria-label="Sách sau">›</button>
             </div>
-        </div>
-    </div>
-</div>
-
-<h2 class="h4 mb-3">Sách nổi bật</h2>
-@if (Model.Featured.Count == 0)
-{
-    <p class="text-secondary">Chưa có sách nổi bật.</p>
-}
-else
-{
-    <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-3 mb-4">
-        @foreach (var card in Model.Featured)
-        {
-            <partial name="_ProductCard" model="card" />
         }
-    </div>
+    </section>
 }
 
-<a class="btn btn-primary" asp-area="Buyer" asp-controller="Catalog" asp-action="Index">Xem tất cả sách</a>
+<div class="bh-home-grid">
+    <section id="danh-muc" class="bh-panel bh-home-books" aria-labelledby="cat-title">
+        <div class="bh-panel-head">
+            <div>
+                <p class="bh-eyebrow">Khám phá</p>
+                <h2 id="cat-title" class="bh-panel-title">Danh mục sách</h2>
+            </div>
+            <form method="get" asp-area="" asp-controller="Home" asp-action="Index" asp-fragment="danh-muc" class="bh-inline-sort">
+                @if (home.CategoryId is int cid) { <input type="hidden" name="categoryId" value="@cid" /> }
+                <label for="home-sort">Sắp xếp</label>
+                <select id="home-sort" name="sort" class="bh-select" onchange="this.form.requestSubmit()">
+                    @foreach (var (value, label) in sortLabels)
+                    {
+                        <option value="@value" selected="@(home.Sort == value)">@label</option>
+                    }
+                </select>
+                <noscript><button type="submit" class="bh-pill">Xếp</button></noscript>
+            </form>
+        </div>
+
+        <nav class="bh-chips" aria-label="Lọc theo thể loại">
+            <a class="bh-chip @(home.CategoryId is null ? "is-active" : "")" aria-current="@(home.CategoryId is null ? "true" : null)"
+               asp-area="" asp-controller="Home" asp-action="Index" asp-route-sort="@home.Sort" asp-fragment="danh-muc">Tất cả</a>
+            @foreach (var c in home.Categories)
+            {
+                var on = home.CategoryId == c.Id;
+                <a class="bh-chip @(on ? "is-active" : "") @(c.ParentId is null ? "" : "bh-chip--child")" aria-current="@(on ? "true" : null)"
+                   asp-area="" asp-controller="Home" asp-action="Index" asp-route-categoryId="@c.Id" asp-route-sort="@home.Sort" asp-fragment="danh-muc">@c.Name</a>
+            }
+        </nav>
+
+        @if (home.Books.Count == 0)
+        {
+            <p class="bh-empty">Chưa có sách nào @(selectedCategory is null ? "" : $"trong thể loại \"{selectedCategory.Name}\"").</p>
+        }
+        else
+        {
+            <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 row-cols-xl-4 g-3">
+                @foreach (var card in home.Books)
+                {
+                    <partial name="_ProductCard" model="card" />
+                }
+            </div>
+        }
+
+        <div class="bh-center">
+            <a class="bh-pill" asp-area="Buyer" asp-controller="Catalog" asp-action="Index" asp-route-categoryId="@home.CategoryId" asp-route-sort="@home.Sort">
+                Xem tất cả @(home.TotalBooks > 0 ? home.TotalBooks.ToString() : "") sách@(selectedCategory is null ? "" : $" {selectedCategory.Name}") →
+            </a>
+        </div>
+    </section>
+
+    @if (showCartPanel)
+    {
+        <aside class="bh-panel bh-cart-mini" aria-labelledby="cart-title">
+            <div>
+                <p class="bh-eyebrow">Mua sắm</p>
+                <h2 id="cart-title" class="bh-panel-title">Giỏ hàng</h2>
+            </div>
+            @if (Model.Cart is null)
+            {
+                <p class="bh-muted">Đăng nhập để xem giỏ hàng và thanh toán.</p>
+                <a class="bh-pill bh-pill--gold" asp-area="Identity" asp-page="/Account/Login" asp-route-returnUrl="/">Đăng nhập</a>
+            }
+            else if (!Model.Cart.Shops.Any())
+            {
+                <p class="bh-muted">Giỏ hàng đang trống. Bấm "+ Giỏ" ở một cuốn sách để thêm vào đây.</p>
+            }
+            else
+            {
+                var lines = Model.Cart.Shops.SelectMany(s => s.Lines).ToList();
+                <ul class="bh-cart-lines">
+                    @foreach (var line in lines.Take(4))
+                    {
+                        <li class="bh-cart-line">
+                            <span class="bh-cart-title"><a asp-route="@BookLinks.RouteName" asp-route-slug="@BookLinks.Slug(line.Title)" asp-route-id="@line.ProductId">@line.Title</a></span>
+                            <span class="bh-cart-sku">@line.SkuName · SL @line.Quantity@(line.IsSelected ? "" : " · chưa chọn")</span>
+                            <span class="bh-cart-price">@OrderFormat.Vnd(line.LineTotal)</span>
+                        </li>
+                    }
+                </ul>
+                @if (lines.Count > 4)
+                {
+                    <p class="bh-muted small mb-0">và @(lines.Count - 4) món khác trong giỏ.</p>
+                }
+                <div class="bh-cart-total">
+                    <span>Tạm tính (@Model.Cart.SelectedCount món đã chọn)</span>
+                    <strong>@OrderFormat.Vnd(Model.Cart.ItemsTotal)</strong>
+                </div>
+                <div class="bh-cart-actions">
+                    <a class="bh-pill" asp-area="Buyer" asp-controller="Cart" asp-action="Index">Mở giỏ hàng</a>
+                    @if (Model.Cart.AllBuyable)
+                    {
+                        <a class="bh-pill bh-pill--gold" asp-area="Buyer" asp-controller="Checkout" asp-action="Index">Thanh toán</a>
+                    }
+                </div>
+            }
+        </aside>
+    }
+</div>

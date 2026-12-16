@@ -71,7 +71,8 @@ public class CheckoutService(ApplicationDbContext db, CartService cart, IFeeServ
         if (lines.Count == 0) throw new ValidationException("Chưa chọn sản phẩm nào để thanh toán.");
         foreach (var line in lines)
         {
-            if (!line.Sku.Product.IsPublished) throw new ValidationException($"\"{line.Sku.Product.Title}\" đã ngừng bán. Bỏ chọn hoặc xóa khỏi giỏ để tiếp tục.");
+            // ADM-02: sách chưa duyệt hoặc bị gỡ sau khi đã vào giỏ cũng không đặt được.
+            if (!line.Sku.Product.IsVisible()) throw new ValidationException($"\"{line.Sku.Product.Title}\" đã ngừng bán. Bỏ chọn hoặc xóa khỏi giỏ để tiếp tục.");
             if (line.Sku.Product.SellerId == buyerId) throw new ValidationException("Không thể mua sản phẩm của chính shop mình.");
             if (line.Quantity <= 0 || (line.Sku.Format == BookFormat.Ebook && line.Quantity != 1))
                 throw new ValidationException($"Số lượng của \"{line.Sku.Product.Title}\" không hợp lệ.");
@@ -79,6 +80,18 @@ public class CheckoutService(ApplicationDbContext db, CartService cart, IFeeServ
         // BR-16: ebook chỉ bán qua thanh toán online.
         if (form.PaymentMethod == PaymentMethod.Cod && lines.Any(x => x.Sku.Format == BookFormat.Ebook))
             throw new ValidationException("Đơn có ebook: chỉ thanh toán online qua VNPay.");
+        // SEL-11: ebook phải có tệp PDF hợp lệ mới đặt hàng được.
+        var ebookSkuIds = lines.Where(x => x.Sku.Format == BookFormat.Ebook).Select(x => x.SkuId).Distinct().ToList();
+        if (ebookSkuIds.Count > 0)
+        {
+            var availableEbooks = await db.EbookFiles.AsNoTracking()
+                .Where(f => ebookSkuIds.Contains(f.SkuId))
+                .Select(f => f.SkuId)
+                .ToHashSetAsync(ct);
+            var missing = lines.FirstOrDefault(x => x.Sku.Format == BookFormat.Ebook && !availableEbooks.Contains(x.SkuId));
+            if (missing is not null)
+                throw new ValidationException($"Ebook \"{missing.Sku.Product.Title}\" ({missing.Sku.Name}) chưa có tệp phát hành nên không thể đặt hàng.");
+        }
 
         var now = clock.GetUtcNow().UtcDateTime;
         var schedule = await fees.GetScheduleAsync(now, ct);

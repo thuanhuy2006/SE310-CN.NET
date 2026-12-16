@@ -71,7 +71,7 @@ public class ReturnService(
         var now = clock.GetUtcNow().UtcDateTime;
         var deadline = deliveredAt + orderingOptions.Value.ReturnWindow;
         if (now > deadline)
-            throw new ValidationException("Đơn hàng đã quá thời hạn yêu cầu đổi trả theo quy định (BR-06).");
+            throw new ValidationException("Đơn hàng đã quá thời hạn yêu cầu đổi trả theo quy định.");
 
         var exists = await db.ReturnRequests.AnyAsync(x => x.OrderId == orderId, ct);
         if (exists)
@@ -361,7 +361,7 @@ public class ReturnService(
         if (isEbookOnly)
         {
             if (category is not (ReturnReasonCategory.EbookCorruptFile or ReturnReasonCategory.EbookWrongContent))
-                throw new ValidationException("Ebook không hỗ trợ trả hàng vì đổi ý; chỉ được khiếu nại khi tệp lỗi/không mở được hoặc sai nội dung so với mô tả (BR-17).");
+                throw new ValidationException("Ebook không hỗ trợ trả hàng vì đổi ý; chỉ được khiếu nại khi tệp lỗi/không mở được hoặc sai nội dung so với mô tả.");
         }
         else
         {

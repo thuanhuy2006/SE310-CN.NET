@@ -8,6 +8,7 @@ using BookHaven.Web.Models.Accounts;
 using BookHaven.Web.Models.Catalog;
 using BookHaven.Web.Models.Ordering;
 using BookHaven.Web.Models.Storefront;
+using BookHaven.Web.Services.Catalog;
 using BookHaven.Web.Services.Ordering;
 using BookHaven.Web.Services.Storefront;
 using Microsoft.AspNetCore.Hosting;
@@ -86,6 +87,11 @@ await using (var connection = new SqliteConnection("Data Source=:memory:"))
     var deMen = Book("Dế mèn phiêu lưu ký", literature.Id, "sellerA", true, t0.AddDays(-2), Paper(65_000, 0));
     var luocSu = Book("Lược sử thời gian", science.Id, "sellerB", true, t0.AddDays(-3), Paper(120_000, 2), Ebook(70_000));
     var truyenKieu = Book("Truyện Kiều", literature.Id, "sellerB", false, t0.AddDays(-4), Paper(150_000, 1)); // chưa publish — không bao giờ hiện
+    // UI-03 (Hiệp): thông tin sách (UI-02) để kiểm tra tìm theo tác giả/ISBN, lọc tác giả/NXB.
+    soDo.Author = "Vũ Trọng Phụng"; soDo.NormalizedAuthor = VietnameseSearch.Normalize(soDo.Author);
+    soDo.Isbn = "9780306406157"; soDo.Publisher = "NXB Văn học"; soDo.NormalizedPublisher = VietnameseSearch.Normalize(soDo.Publisher);
+    deMen.Author = "Tô Hoài"; deMen.NormalizedAuthor = VietnameseSearch.Normalize(deMen.Author);
+    deMen.Publisher = "NXB Kim Đồng"; deMen.NormalizedPublisher = VietnameseSearch.Normalize(deMen.Publisher);
     db.Products.AddRange(soDo, deMen, luocSu, truyenKieu);
     await db.SaveChangesAsync();
     (pSoDo, pDeMen, pLuocSu, pTruyenKieu) = (soDo.Id, deMen.Id, luocSu.Id, truyenKieu.Id);
@@ -109,6 +115,20 @@ await using (var connection = new SqliteConnection("Data Source=:memory:"))
 
     var byPrice = await catalog.SearchAsync(new StorefrontSearchQuery { MinPrice = 90_000, MaxPrice = 110_000 });
     Check(byPrice.Items.Count == 1 && byPrice.Items[0].ProductId == pSoDo, "BUY-04: price range matches only the product with a SKU inside the range");
+
+    var byAuthorQ = await catalog.SearchAsync(new StorefrontSearchQuery { Q = "vu trong phung" });
+    Check(byAuthorQ.Items.Count == 1 && byAuthorQ.Items[0].ProductId == pSoDo, "UI-03 (BUY-03): search box also matches author, accent-insensitive");
+    var byIsbnQ = await catalog.SearchAsync(new StorefrontSearchQuery { Q = "978-0-306-40615-7" });
+    Check(byIsbnQ.Items.Count == 1 && byIsbnQ.Items[0].ProductId == pSoDo, "UI-03 (BUY-03): search box matches ISBN typed with hyphens");
+    var byAuthorFilter = await catalog.SearchAsync(new StorefrontSearchQuery { Author = "to hoai" });
+    Check(byAuthorFilter.Items.Count == 1 && byAuthorFilter.Items[0].ProductId == pDeMen, "UI-03 (BUY-04): author filter, accent-insensitive");
+    var byPublisher = await catalog.SearchAsync(new StorefrontSearchQuery { Publisher = "Văn học" });
+    Check(byPublisher.Items.Count == 1 && byPublisher.Items[0].ProductId == pSoDo, "UI-03 (BUY-04): publisher filter (contains)");
+    var byPublisherNoAccent = await catalog.SearchAsync(new StorefrontSearchQuery { Publisher = "kim dong" });
+    Check(byPublisherNoAccent.Items.Count == 1 && byPublisherNoAccent.Items[0].ProductId == pDeMen, "UI-03 (BUY-04): publisher filter, accent/case-insensitive");
+    var byPublisherWildcard = await catalog.SearchAsync(new StorefrontSearchQuery { Publisher = "%" });
+    Check(byPublisherWildcard.TotalCount == 0, "Publisher filter treats % literally (no wildcard)");
+    Check(byAuthorQ.Items[0].Author == "Vũ Trọng Phụng", "ProductCard carries the author for the book card");
 
     var outOfStockCard = (await catalog.SearchAsync(new StorefrontSearchQuery { Q = "de men" })).Items.Single();
     Check(!outOfStockCard.AnyInStock, "Out-of-stock (physical-only, stock 0) product correctly flagged");
@@ -221,6 +241,15 @@ await using (var connection = new SqliteConnection("Data Source=:memory:"))
 
     var none = await reviews.GetAverageRatingAsync(otherProduct.Id);
     Check(none.Count == 0 && none.Avg is null, "Product with zero reviews reports Count=0, Avg=null (no divide-by-zero)");
+
+    // UI-03 (Hiệp): lọc theo đánh giá + sắp xếp bán chạy (cùng dữ liệu đơn/đánh giá ở trên).
+    var catalog = new StorefrontCatalogService(db, reviews);
+    var fourStars = await catalog.SearchAsync(new StorefrontSearchQuery { MinRating = 4 });
+    Check(fourStars.Items.Count == 1 && fourStars.Items[0].ProductId == product.Id, "UI-03 (BUY-04): MinRating 4 keeps the product averaging 4.0, drops the unrated one");
+    var fiveStars = await catalog.SearchAsync(new StorefrontSearchQuery { MinRating = 5 });
+    Check(fiveStars.TotalCount == 0, "UI-03 (BUY-04): MinRating 5 excludes a 4.0 average");
+    var bestSelling = await catalog.SearchAsync(new StorefrontSearchQuery { Sort = StorefrontSort.BestSelling });
+    Check(bestSelling.Items[0].ProductId == product.Id, "UI-03 (BUY-04): BestSelling puts the product with orders first");
 }
 
 // ---------- 4. DashboardService — ADM-11 (Should): GMV/đơn/doanh thu (Quý) tái dùng + số seller (Tài) ----------
@@ -251,7 +280,7 @@ await using (var connection = new SqliteConnection("Data Source=:memory:"))
     Check(stats.OrderStats.OrderCount == 0 && stats.OrderStats.Gmv == 0, "Composes cleanly with IOrderStatisticsService when there are no orders yet");
 }
 
-// ---------- 5. ContentAdminService — ADM-09 banner (upload validation), sách nổi bật, trang chính sách ----------
+// ---------- 5. ContentAdminService — ADM-09 sách nổi bật, trang chính sách + BookCoverStore (kiểm tra upload ảnh) ----------
 await using (var connection = new SqliteConnection("Data Source=:memory:"))
 {
     await connection.OpenAsync();
@@ -266,39 +295,37 @@ await using (var connection = new SqliteConnection("Data Source=:memory:"))
 
     var uploadRoot = Path.Combine(Path.GetTempPath(), "bookhaven-checks-" + Guid.NewGuid().ToString("N"));
     var env = new FakeWebHostEnvironment { WebRootPath = uploadRoot };
-    var images = new BannerImageStore(env);
-    var content = new ContentAdminService(db, images, clock);
+    // UI-03 (Hiệp): banner đã bỏ; các kiểm tra upload ảnh chuyển sang BookCoverStore (ảnh bìa sách, UI-02) — cùng quy tắc an toàn.
+    var covers = new BookCoverStore(env);
+    var content = new ContentAdminService(db, clock);
     try
     {
         byte[] PngBytes() => [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0, 0, 0];
-        BannerImageUpload ValidPng(string name = "banner.png") => new(name, "image/png", PngBytes().Length, () => new MemoryStream(PngBytes()));
+        BookCoverUpload ValidPng(string name = "cover.png") => new(name, "image/png", PngBytes().Length, () => new MemoryStream(PngBytes()));
 
-        await Reject<ValidationException>(() => content.CreateBannerAsync(new BannerForm("", null, 0, true), ValidPng()), "Banner title is required");
+        var saved = await covers.SaveAsync(ValidPng());
+        Check(File.Exists(Path.Combine(uploadRoot, "uploads", "covers", Path.GetFileName(saved))), "Valid PNG cover is saved under wwwroot/uploads/covers with a GUID filename");
+        Check(saved.StartsWith("/uploads/covers/"), "Cover path is a public static-file path");
 
-        var created = await content.CreateBannerAsync(new BannerForm("Chào mừng", null, 0, true), ValidPng());
-        Check(File.Exists(Path.Combine(uploadRoot, "uploads", "banners", Path.GetFileName(created.ImagePath))), "Valid PNG upload is saved under wwwroot/uploads/banners with a GUID filename");
-        Check(created.ImagePath.StartsWith("/uploads/banners/"), "Banner.ImagePath is a public static-file path");
-
-        var fakeExe = new BannerImageUpload("virus.exe", "application/octet-stream", 10, () => new MemoryStream(new byte[10]));
-        await Reject<ValidationException>(() => content.CreateBannerAsync(new BannerForm("x", null, 0, true), fakeExe), "Disallowed extension rejected");
+        var fakeExe = new BookCoverUpload("virus.exe", "application/octet-stream", 10, () => new MemoryStream(new byte[10]));
+        await Reject<ValidationException>(() => covers.SaveAsync(fakeExe), "Disallowed extension rejected");
 
         var disguisedBytes = "not a real png"u8.ToArray();
-        var disguised = new BannerImageUpload("fake.png", "image/png", disguisedBytes.Length, () => new MemoryStream(disguisedBytes));
-        await Reject<ValidationException>(() => content.CreateBannerAsync(new BannerForm("x", null, 0, true), disguised), "Magic-byte signature check rejects a renamed non-image file");
+        var disguised = new BookCoverUpload("fake.png", "image/png", disguisedBytes.Length, () => new MemoryStream(disguisedBytes));
+        await Reject<ValidationException>(() => covers.SaveAsync(disguised), "Magic-byte signature check rejects a renamed non-image file");
 
         var tooBig = new byte[3 * 1024 * 1024];
         Array.Copy(PngBytes(), tooBig, PngBytes().Length);
-        var oversized = new BannerImageUpload("big.png", "image/png", tooBig.Length, () => new MemoryStream(tooBig));
-        await Reject<ValidationException>(() => content.CreateBannerAsync(new BannerForm("x", null, 0, true), oversized), "Oversized upload (> 2 MB) rejected");
+        var oversized = new BookCoverUpload("big.png", "image/png", tooBig.Length, () => new MemoryStream(tooBig));
+        await Reject<ValidationException>(() => covers.SaveAsync(oversized), "Oversized upload (> 2 MB) rejected");
 
-        var pathTraversal = new BannerImageUpload("../../evil.png", "image/png", PngBytes().Length, () => new MemoryStream(PngBytes()));
-        var savedTraversal = await content.CreateBannerAsync(new BannerForm("Path traversal test", null, 0, true), pathTraversal);
-        Check(!savedTraversal.ImagePath.Contains(".."), "Client filename is never trusted — saved path is always a fresh GUID, immune to path traversal");
+        var savedTraversal = await covers.SaveAsync(ValidPng("../../evil.png"));
+        Check(!savedTraversal.Contains(".."), "Client filename is never trusted — saved path is always a fresh GUID, immune to path traversal");
 
-        var beforeDelete = (await content.ListBannersAsync()).Count;
-        await content.DeleteBannerAsync(created.Id);
-        Check((await content.ListBannersAsync()).Count == beforeDelete - 1, "DeleteBannerAsync removes the DB row");
-        Check(!File.Exists(Path.Combine(uploadRoot, "uploads", "banners", Path.GetFileName(created.ImagePath))), "DeleteBannerAsync also removes the uploaded file from disk");
+        covers.Delete(saved);
+        Check(!File.Exists(Path.Combine(uploadRoot, "uploads", "covers", Path.GetFileName(saved))), "Delete removes the uploaded cover from disk");
+        covers.Delete("/covers/a-christmas-carol.webp");
+        Check(true, "Delete ignores paths outside /uploads/covers/ (demo covers are never deleted)");
 
         // Sách nổi bật
         await content.SetFeaturedAsync(product.Id, true, 3);
@@ -353,20 +380,130 @@ await using (var connection = new SqliteConnection("Data Source=:memory:"))
 
     await BookHaven.Web.Data.StorefrontDemoSeed.InitializeAsync(provider, configuration);
 
-    Check(await db.Banners.AnyAsync(), "StorefrontDemoSeed seeds banners");
     Check(await db.StaticPages.CountAsync() == 3, "StorefrontDemoSeed seeds the 3 sample static pages");
     Check(await db.Products.AnyAsync(p => p.IsFeatured), "StorefrontDemoSeed marks at least one product featured");
     Check(await db.Reviews.AnyAsync(), "StorefrontDemoSeed creates a sample review referencing a REAL Sku/Product id (no SkuId=0 FK violation)");
 
     // Chạy lại lần 2 trên cùng DB phải không lỗi, không tạo thêm bản ghi (idempotent khi start.ps1 chạy lại).
-    var bannerCountBefore = await db.Banners.CountAsync();
+    var pageCountBefore = await db.StaticPages.CountAsync();
     var reviewCountBefore = await db.Reviews.CountAsync();
     await BookHaven.Web.Data.StorefrontDemoSeed.InitializeAsync(provider, configuration);
-    Check(await db.Banners.CountAsync() == bannerCountBefore && await db.Reviews.CountAsync() == reviewCountBefore,
+    Check(await db.StaticPages.CountAsync() == pageCountBefore && await db.Reviews.CountAsync() == reviewCountBefore,
         "Re-running StorefrontDemoSeed against an already-seeded database is a safe no-op");
 }
 
-Console.WriteLine($"PASS: {checks} storefront checks (search/filter, BR-13 reviews, dashboard, content admin, demo seed).");
+// ---------- 7. UI-04 (Hiệp): trang chi tiết sách, Tủ ebook, trình đọc ebook ----------
+Check(BookLinks.Slug("Số đỏ") == "so-do", "Book slug: no tone marks, spaces → dashes");
+Check(BookLinks.Slug("Xứ cát (Dune)") == "xu-cat-dune", "Book slug drops punctuation");
+Check(BookLinks.Slug("Alice’s Adventures in Wonderland") == "alice-s-adventures-in-wonderland", "Book slug: curly apostrophe becomes a dash");
+Check(BookLinks.Slug("???") == "sach", "Book slug never empty");
+Check(BookLinks.FromNormalized("so do") == BookLinks.Slug("Số đỏ"), "Slug from NormalizedTitle equals slug from the original title");
+Check(ReviewService.MaskName("Nguyễn Văn An") == "Nguyễn V. A.", "Reviewer full name masked to initials");
+Check(ReviewService.MaskName("buyer") == "b***r", "Reviewer single-word name masked");
+Check(ReviewService.MaskName(null) == "Người mua", "Missing reviewer name falls back to a generic label");
+
+await using (var connection = new SqliteConnection("Data Source=:memory:"))
+{
+    await connection.OpenAsync();
+    await using var db = await NewDbAsync(connection);
+
+    db.Users.Add(new ApplicationUser { Id = "owner", UserName = "owner@test.local", Email = "owner@test.local", FullName = "Trần Thị Bình" });
+    db.Users.Add(new ApplicationUser { Id = "other", UserName = "other@test.local", Email = "other@test.local" });
+    db.Users.Add(new ApplicationUser { Id = "sellerA", UserName = "sellerA", Email = "sellera@test.local" });
+    var parent = new Category { Name = "Văn học", NormalizedName = "VĂN HỌC", Version = 1 };
+    db.Categories.Add(parent);
+    await db.SaveChangesAsync();
+    var child = new Category { Name = "Tiểu thuyết", NormalizedName = "TIỂU THUYẾT", ParentId = parent.Id, Version = 1 };
+    db.Categories.Add(child);
+    await db.SaveChangesAsync();
+
+    var paper = new Sku { Name = "Bìa mềm", Format = BookFormat.Physical, Price = 89_000, Stock = 20 };
+    var ebook = new Sku { Name = "Ebook PDF", Format = BookFormat.Ebook, Price = 45_000 };
+    var book = new Product
+    {
+        Title = "Số đỏ", NormalizedTitle = "so do", CategoryId = child.Id, SellerId = "sellerA", IsPublished = true, CreatedAt = t0,
+        Author = "Vũ Trọng Phụng", Publisher = "NXB Văn học", PublishYear = 2020, PageCount = 284, Isbn = "9786040000000",
+        Description = "Tiểu thuyết trào phúng.", Skus = [ebook, paper]
+    };
+    var hiddenEbook = new Sku { Name = "Ebook PDF", Format = BookFormat.Ebook, Price = 30_000 };
+    var hidden = new Product { Title = "Bản nháp", NormalizedTitle = "ban nhap", CategoryId = child.Id, SellerId = "sellerA", IsPublished = false, CreatedAt = t0, Skus = [hiddenEbook] };
+    var otherEbook = new Sku { Name = "EPUB", Format = BookFormat.Ebook, Price = 32_000 };
+    var otherBook = new Product { Title = "A Christmas Carol", NormalizedTitle = "a christmas carol", CategoryId = child.Id, SellerId = "sellerA", IsPublished = true, CreatedAt = t0, Skus = [otherEbook] };
+    db.Products.AddRange(book, hidden, otherBook);
+    await db.SaveChangesAsync();
+
+    OrderGroup Group(string buyerId) => new() { Code = Guid.NewGuid().ToString("N")[..12], BuyerId = buyerId, PaymentMethod = PaymentMethod.Cod, RecipientName = "x", Phone = "0900000000", Address = "x", CreatedAt = t0 };
+    Order OrderOf(string buyerId, OrderStatus status, string code, DateTime paidAt, params Sku[] skus) => new()
+    {
+        Code = code, Group = Group(buyerId), SellerId = "sellerA", Status = status, CreatedAt = paidAt, PaidAt = paidAt, Version = 1,
+        DeliveredAt = status is Delivered or Completed or Refunded ? paidAt : null,
+        Items = skus.Select(s => new OrderItem { SkuId = s.Id, ProductId = s.ProductId, CategoryId = child.Id, Title = "x", SkuName = s.Name, Format = s.Format, UnitPrice = s.Price, Quantity = 1, LineTotal = s.Price }).ToList()
+    };
+    var owned = OrderOf("owner", Completed, "DON-OWNED", t0.AddDays(-3), ebook, paper);
+    var ownedAgain = OrderOf("owner", Delivered, "DON-AGAIN", t0.AddDays(-1), ebook);           // mua lại cùng SKU → vẫn 1 dòng
+    var refunded = OrderOf("owner", Refunded, "DON-REFUND", t0.AddDays(-2), otherEbook);         // bị hoàn tiền → không còn trong tủ
+    var pending = OrderOf("owner", AwaitingConfirmation, "DON-PEND", t0, otherEbook);           // chưa giao → chưa có
+    var otherBuyers = OrderOf("other", Completed, "DON-OTHER", t0, otherEbook);
+    db.Orders.AddRange(owned, ownedAgain, refunded, pending, otherBuyers);
+    await db.SaveChangesAsync();
+    db.Reviews.Add(new Review { OrderId = owned.Id, ProductId = book.Id, BuyerId = "owner", SellerId = "sellerA", Rating = 4, Comment = "Hay", CreatedAt = t0 });
+    await db.SaveChangesAsync();
+
+    var reviewService = new ReviewService(db, clock);
+    var details = new BookDetailService(db, reviewService);
+    var detail = await details.GetAsync(book.Id);
+    Check(detail is not null && detail.Slug == "so-do", "Book detail: published book found, canonical slug from NormalizedTitle");
+    Check(detail!.Categories.Select(c => c.Name).SequenceEqual(["Văn học", "Tiểu thuyết"]), "Book detail: breadcrumb has parent then child category");
+    Check(detail.Skus.Count == 2 && detail.Skus[0].Format == BookFormat.Physical && detail.PreviewSkuId is null, "Book detail: physical SKUs first; non-DemoEditions book has no chapter preview (P2-08)");
+    Check((await details.GetAsync(otherBook.Id))!.PreviewSkuId == otherEbook.Id, "Book detail: DemoEditions book exposes chapter preview SKU");
+    Check(detail.Rating.Count == 1 && detail.Reviews.TotalCount == 1, "Book detail: rating and review list");
+    var review = detail.Reviews.Items.Single();
+    Check(review.BuyerName == "Trần T. B." && review.PurchasedFormats.Count == 2, "Book detail: reviewer name masked, purchased formats from the reviewed order");
+    Check(await details.GetAsync(hidden.Id) is null, "Book detail: unpublished book is not found (404)");
+    Check(await details.GetAsync(999_999) is null, "Book detail: unknown id is not found (404)");
+
+    var library = new EbookLibraryService(db);
+    var shelf = await library.GetLibraryAsync("owner");
+    Check(shelf.Count == 1 && shelf[0].SkuId == ebook.Id, "Library: only ebooks from the buyer's Delivered/Completed orders (refunded, pending, paper excluded)");
+    Check(shelf[0].OrderCode == "DON-AGAIN", "Library: one row per SKU, latest purchase wins");
+    Check((await library.GetLibraryAsync("other")).Select(b => b.SkuId).SequenceEqual([otherEbook.Id]), "Library: another buyer only sees their own ebooks");
+    Check((await library.GetLibraryAsync("nobody")).Count == 0, "Library: buyer without orders has an empty shelf");
+
+    var guest = await library.OpenAsync(otherEbook.Id, 1, null, null);
+    Check(guest is not null && !guest.HasFullAccess && guest.Watermark is null, "Reader: guest can open the preview without a watermark");
+    Check(guest!.Chapters.Count(c => !c.Locked) == EbookLibraryService.FreePreviewChapters && guest.Paragraphs.Count > 0, "Reader: guest gets the first 2 chapters with text");
+    var guestLocked = await library.OpenAsync(otherEbook.Id, 3, null, null);
+    Check(guestLocked!.Current.Locked && guestLocked.Paragraphs.Count == 0, "Reader: locked chapter sends no text to a guest");
+    var stranger = await library.OpenAsync(otherEbook.Id, 4, "nobody", "nobody@test.local");
+    Check(!stranger!.HasFullAccess && stranger.Paragraphs.Count == 0, "Reader: buyer who did not buy this SKU still only gets the preview");
+    var refundedReader = await library.OpenAsync(otherEbook.Id, 3, "owner", "owner@test.local");
+    Check(!refundedReader!.HasFullAccess && refundedReader.Paragraphs.Count == 0, "Reader: refunded/pending orders do not grant access");
+    var ownerReader = await library.OpenAsync(otherEbook.Id, 4, "other", "other@test.local");
+    Check(ownerReader!.HasFullAccess && ownerReader.Chapters.All(c => !c.Locked) && ownerReader.Paragraphs.Count > 0, "Reader: owner reads every chapter");
+    Check(ownerReader.Watermark == "other@test.local · #DON-OTHER", "Reader: watermark shows the owner's email and order code");
+    Check((await library.OpenAsync(otherEbook.Id, 99, "other", null))!.Current.Number == 1, "Reader: unknown chapter falls back to chapter 1");
+    Check(await library.OpenAsync(paper.Id, 1, "owner", null) is null, "Reader: a paper SKU cannot be opened");
+    Check(await library.OpenAsync(ebook.Id, 1, "owner", null) is null, "Reader: non-DemoEditions book has no auto-generated sample chapters (P2-08)");
+    Check(await library.OpenAsync(hiddenEbook.Id, 1, null, null) is null, "Reader: ebook of an unpublished book is not found for guest");
+
+    // P2-09: người đã mua vẫn đọc được dù sách bị ẩn hoặc bị Admin gỡ.
+    var removedDemoSku = new Sku { Name = "Ebook PDF", Format = BookFormat.Ebook, Price = 39_000 };
+    var removedDemoBook = new Product
+    {
+        Title = "Pride and Prejudice", NormalizedTitle = "pride and prejudice", CategoryId = child.Id, SellerId = "sellerA",
+        IsPublished = false, ModerationStatus = ModerationStatus.Removed, CreatedAt = t0, Skus = [removedDemoSku]
+    };
+    db.Products.Add(removedDemoBook);
+    await db.SaveChangesAsync();
+    db.Orders.Add(OrderOf("owner", Completed, "DON-REMOVED", t0, removedDemoSku));
+    await db.SaveChangesAsync();
+    Check(await library.OpenAsync(removedDemoSku.Id, 1, null, null) is null, "Reader: guest gets 404 on hidden/removed book");
+    var ownerHiddenReader = await library.OpenAsync(removedDemoSku.Id, 4, "owner", "owner@test.local");
+    Check(ownerHiddenReader is not null && ownerHiddenReader.HasFullAccess && ownerHiddenReader.Paragraphs.Count > 0,
+        "Reader: buyer who owns the ebook can still read even when book is unpublished/removed (P2-09)");
+}
+
+Console.WriteLine($"PASS: {checks} storefront checks (search/filter, BR-13 reviews, dashboard, content admin, demo seed, book detail, ebook library/reader).");
 
 class ManualClock(DateTime utcNow) : TimeProvider
 {

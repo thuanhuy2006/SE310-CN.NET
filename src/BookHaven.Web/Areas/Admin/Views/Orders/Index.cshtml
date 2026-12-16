@@ -1,53 +1,95 @@
 @model AdminOrdersViewModel
+@* UI-05 (Hiệp): vẽ lại theo mockup hình 10 — 3 ô số liệu, khung lọc, bảng đơn, phân trang. Dữ liệu và tham số lọc giữ nguyên. *@
 @{
     ViewData["Title"] = "Đơn hàng toàn sàn";
     var f = Model.Filter;
+    var from = f.From?.ToString("yyyy-MM-dd");
+    var to = f.To?.ToString("yyyy-MM-dd");
 }
-<h1>Đơn hàng toàn sàn</h1>
-<div class="row g-3 mb-3" aria-label="Số liệu theo bộ lọc ngày">
-    <div class="col-sm-4"><div class="card"><div class="card-body"><div class="small text-muted">GMV (đơn hoàn tất)</div><div class="fs-5 fw-semibold">@OrderFormat.Vnd(Model.Statistics.Gmv)</div></div></div></div>
-    <div class="col-sm-4"><div class="card"><div class="card-body"><div class="small text-muted">Số đơn con / hoàn tất</div><div class="fs-5 fw-semibold">@Model.Statistics.OrderCount / @Model.Statistics.CompletedCount</div></div></div></div>
-    <div class="col-sm-4"><div class="card"><div class="card-body"><div class="small text-muted">Doanh thu sàn · take rate</div><div class="fs-5 fw-semibold">@OrderFormat.Vnd(Model.Statistics.PlatformRevenue) · @OrderFormat.Percent(Model.Statistics.TakeRatePercent)</div></div></div></div>
+<div class="bh-portal-head">
+    <div>
+        <p class="bh-eyebrow">Quản trị · Đơn hàng</p>
+        <h1>Đơn hàng toàn sàn</h1>
+        <p>Số liệu bên dưới tính theo bộ lọc ngày đang chọn.</p>
+    </div>
 </div>
-<form method="get" asp-action="Index" class="row g-2 align-items-end mb-3" role="search">
-    <div class="col-md-3"><label class="form-label" for="q">Mã đơn / email</label><input id="q" name="q" value="@f.Q" class="form-control" /></div>
-    <div class="col-md-2"><label class="form-label" for="status">Trạng thái</label>
-        <select id="status" name="status" class="form-select"><option value="">Tất cả</option>
-            @foreach (var s in Enum.GetValues<OrderStatus>()) { <option value="@s" selected="@(f.Status == s)">@OrderStateMachine.Label(s)</option> }
-        </select></div>
-    <div class="col-md-2"><label class="form-label" for="method">Thanh toán</label>
-        <select id="method" name="method" class="form-select"><option value="">Tất cả</option>
-            <option value="@PaymentMethod.Cod" selected="@(f.Method == PaymentMethod.Cod)">COD</option>
-            <option value="@PaymentMethod.VnPay" selected="@(f.Method == PaymentMethod.VnPay)">VNPay</option>
-        </select></div>
-    <div class="col-6 col-md-2"><label class="form-label" for="from">Từ ngày</label><input id="from" name="from" type="date" value="@f.From?.ToString("yyyy-MM-dd")" class="form-control" /></div>
-    <div class="col-6 col-md-2"><label class="form-label" for="to">Đến ngày</label><input id="to" name="to" type="date" value="@f.To?.ToString("yyyy-MM-dd")" class="form-control" /></div>
-    <div class="col-md-1 d-grid"><button class="btn btn-primary" type="submit">Lọc</button></div>
+
+<div class="row g-3 mb-3" aria-label="Số liệu theo bộ lọc ngày">
+    <div class="col-md-4">
+        <div class="bh-stat">
+            <p class="bh-stat-label">GMV (đơn hoàn tất)</p>
+            <p class="bh-stat-value">@OrderFormat.Vnd(Model.Statistics.Gmv)</p>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="bh-stat">
+            <p class="bh-stat-label">Số đơn con / hoàn tất</p>
+            <p class="bh-stat-value">@Model.Statistics.OrderCount <small>/ @Model.Statistics.CompletedCount</small></p>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="bh-stat is-warn">
+            <p class="bh-stat-label">Doanh thu sàn · take rate</p>
+            <p class="bh-stat-value is-gold">@OrderFormat.Vnd(Model.Statistics.PlatformRevenue) <small>@OrderFormat.Percent(Model.Statistics.TakeRatePercent)</small></p>
+        </div>
+    </div>
+</div>
+
+<form method="get" asp-action="Index" class="card mb-3" role="search">
+    <div class="card-body row g-2 align-items-end">
+        <div class="col-md-3"><label class="form-label small" for="q">Mã đơn / email</label><input id="q" name="q" value="@f.Q" class="form-control" placeholder="BH2611… hoặc email" /></div>
+        <div class="col-md-2"><label class="form-label small" for="status">Trạng thái</label>
+            <select id="status" name="status" class="form-select"><option value="">Tất cả</option>
+                @foreach (var s in Enum.GetValues<OrderStatus>()) { <option value="@s" selected="@(f.Status == s)">@OrderStateMachine.Label(s)</option> }
+            </select></div>
+        <div class="col-md-2"><label class="form-label small" for="method">Thanh toán</label>
+            <select id="method" name="method" class="form-select"><option value="">Tất cả</option>
+                <option value="@PaymentMethod.Cod" selected="@(f.Method == PaymentMethod.Cod)">COD</option>
+                <option value="@PaymentMethod.VnPay" selected="@(f.Method == PaymentMethod.VnPay)">VNPay</option>
+            </select></div>
+        <div class="col-6 col-md-2"><label class="form-label small" for="from">Từ ngày</label><input id="from" name="from" type="date" value="@from" class="form-control" /></div>
+        <div class="col-6 col-md-2"><label class="form-label small" for="to">Đến ngày</label><input id="to" name="to" type="date" value="@to" class="form-control" /></div>
+        <div class="col-md-1 d-grid"><button class="btn btn-primary" type="submit">Lọc</button></div>
+    </div>
 </form>
+
 @if (TempData["Error"] is string error) { <div class="alert alert-danger" role="alert">@error</div> }
-@if (Model.Rows.Count == 0) { <p>Không có đơn hàng phù hợp.</p> }
-else
-{
-    <div class="table-responsive"><table class="table align-middle">
-        <caption>@Model.TotalCount đơn con · trang @f.Page/@Model.PageCount</caption>
-        <thead><tr><th scope="col">Mã đơn</th><th scope="col">Người mua</th><th scope="col">Người bán</th><th scope="col">Thanh toán</th><th scope="col" class="text-end">Tổng</th><th scope="col">Trạng thái</th><th scope="col">Ngày đặt</th></tr></thead>
-        <tbody>
-        @foreach (var r in Model.Rows)
-        {
-            <tr>
-                <th scope="row"><a asp-action="Details" asp-route-id="@r.Id">@r.Code</a></th>
-                <td>@r.BuyerEmail</td><td>@r.SellerEmail</td>
-                <td>@(r.Method == PaymentMethod.VnPay ? "VNPay" : "COD")</td>
-                <td class="text-end">@OrderFormat.Vnd(r.Total)</td>
-                <td><span class="badge @OrderStateMachine.BadgeClass(r.Status)">@OrderStateMachine.Label(r.Status)</span>
-                    @if (r.RefundStatus != RefundStatus.None) { <span class="badge text-bg-light">@OrderFormat.Refund(r.RefundStatus)</span> }
-                <td>@OrderFormat.Time(r.CreatedAt)</td>
-            </tr>
-        }
-        </tbody>
-    </table></div>
-    <nav aria-label="Phân trang" class="d-flex gap-2">
-        @if (f.Page > 1) { <a class="btn btn-outline-secondary" asp-action="Index" asp-route-q="@f.Q" asp-route-status="@f.Status" asp-route-method="@f.Method" asp-route-from="@f.From?.ToString("yyyy-MM-dd")" asp-route-to="@f.To?.ToString("yyyy-MM-dd")" asp-route-page="@(f.Page - 1)">Trang trước</a> }
-        @if (f.Page < Model.PageCount) { <a class="btn btn-outline-secondary" asp-action="Index" asp-route-q="@f.Q" asp-route-status="@f.Status" asp-route-method="@f.Method" asp-route-from="@f.From?.ToString("yyyy-MM-dd")" asp-route-to="@f.To?.ToString("yyyy-MM-dd")" asp-route-page="@(f.Page + 1)">Trang sau</a> }
-    </nav>
-}
+
+<div class="card">
+    @if (Model.Rows.Count == 0)
+    {
+        <div class="card-body text-muted">Không có đơn hàng phù hợp.</div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead><tr><th scope="col" class="ps-3">Mã đơn</th><th scope="col">Người mua</th><th scope="col">Người bán</th><th scope="col">Thanh toán</th><th scope="col" class="text-end">Tổng</th><th scope="col">Trạng thái</th><th scope="col" class="pe-3">Ngày đặt</th></tr></thead>
+                <tbody>
+                @foreach (var r in Model.Rows)
+                {
+                    <tr>
+                        <th scope="row" class="ps-3"><a asp-action="Details" asp-route-id="@r.Id">@r.Code</a></th>
+                        <td>@r.BuyerEmail</td>
+                        <td>@r.SellerEmail</td>
+                        <td>@(r.Method == PaymentMethod.VnPay ? "VNPay" : "COD")</td>
+                        <td class="text-end text-nowrap">@OrderFormat.Vnd(r.Total)</td>
+                        <td>
+                            <span class="badge @OrderStateMachine.BadgeClass(r.Status)">@OrderStateMachine.Label(r.Status)</span>
+                            @if (r.RefundStatus != RefundStatus.None) { <span class="badge text-bg-light">@OrderFormat.Refund(r.RefundStatus)</span> }
+                        </td>
+                        <td class="pe-3 text-nowrap">@OrderFormat.Time(r.CreatedAt)</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+        <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span class="small text-muted">@Model.TotalCount đơn con · trang @f.Page/@Model.PageCount</span>
+            <nav aria-label="Phân trang" class="d-flex gap-2">
+                @if (f.Page > 1) { <a class="bh-pill" asp-action="Index" asp-route-q="@f.Q" asp-route-status="@f.Status" asp-route-method="@f.Method" asp-route-from="@from" asp-route-to="@to" asp-route-page="@(f.Page - 1)">← Trang trước</a> }
+                @if (f.Page < Model.PageCount) { <a class="bh-pill" asp-action="Index" asp-route-q="@f.Q" asp-route-status="@f.Status" asp-route-method="@f.Method" asp-route-from="@from" asp-route-to="@to" asp-route-page="@(f.Page + 1)">Trang sau →</a> }
+            </nav>
+        </div>
+    }
+</div>

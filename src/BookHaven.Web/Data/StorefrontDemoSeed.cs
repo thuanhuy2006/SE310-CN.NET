@@ -16,7 +16,6 @@ public static class StorefrontDemoSeed
         var db = services.GetRequiredService<ApplicationDbContext>();
 
         await BackfillProductFieldsAsync(db);
-        await SeedBannersAsync(db);
         await SeedStaticPagesAsync(db);
         await SeedFeaturedAsync(db);
         await SeedSampleReviewAsync(db);
@@ -36,16 +35,6 @@ public static class StorefrontDemoSeed
 
         if (missingNormalized.Count > 0 || missingCreatedAt.Count > 0)
             await db.SaveChangesAsync();
-    }
-
-    private static async Task SeedBannersAsync(ApplicationDbContext db)
-    {
-        if (await db.Banners.AnyAsync()) return;
-        var now = DateTime.UtcNow;
-        db.Banners.AddRange(
-            new Banner { Title = "Chào mừng đến BookHaven", ImagePath = "/uploads/banners/placeholder-1.svg", DisplayOrder = 0, IsActive = true, CreatedAt = now, UpdatedAt = now },
-            new Banner { Title = "Ưu đãi sách khoa học", ImagePath = "/uploads/banners/placeholder-2.svg", DisplayOrder = 1, IsActive = true, CreatedAt = now, UpdatedAt = now });
-        await db.SaveChangesAsync();
     }
 
     private static async Task SeedStaticPagesAsync(ApplicationDbContext db)
@@ -82,7 +71,9 @@ public static class StorefrontDemoSeed
     private static async Task SeedFeaturedAsync(ApplicationDbContext db)
     {
         if (await db.Products.AnyAsync(p => p.IsFeatured)) return;
-        var candidates = await db.Products.Where(p => p.IsPublished).OrderBy(p => p.Id).Take(2).ToListAsync();
+        // UI-03 (Hiệp): hero trang chủ lấy từ sách nổi bật (đã bỏ banner) — chọn 4 sách, ưu tiên sách có ảnh bìa.
+        var candidates = await db.Products.Where(p => p.IsPublished)
+            .OrderByDescending(p => p.CoverImagePath != null).ThenBy(p => p.Id).Take(4).ToListAsync();
         for (var i = 0; i < candidates.Count; i++)
         {
             candidates[i].IsFeatured = true;

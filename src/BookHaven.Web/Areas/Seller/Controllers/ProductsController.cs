@@ -2,6 +2,8 @@ using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using BookHaven.Web.Areas.Buyer.Controllers;
 using BookHaven.Web.Data;
+using BookHaven.Web.Models.Accounts;
+using BookHaven.Web.Services.Accounts;
 using BookHaven.Web.Services.Catalog;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
@@ -30,8 +32,8 @@ public sealed class SellerProductEditViewModel
     public required List<SelectListItem> CategoryOptions { get; init; }
 }
 
-/// <summary>SEL-02: Quản lý sách, phiên bản SKU, giá bán và tồn kho của Seller.</summary>
-public class ProductsController(ApplicationDbContext db, ISellerCatalogService catalog) : SellerBaseController
+/// <summary>SEL-02 &amp; SEL-11: Quản lý sách, phiên bản SKU, tệp PDF ebook, giá bán và tồn kho của Seller.</summary>
+public class ProductsController(ApplicationDbContext db, ISellerCatalogService catalog, IBookCoverStore covers, IEbookFileStore ebookFiles, NotificationCenter notifier) : SellerBaseController
 {
     private string CurrentSellerId => User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
 
@@ -61,7 +63,8 @@ public class ProductsController(ApplicationDbContext db, ISellerCatalogService c
     }
 
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create([Bind(Prefix = "Form")] SellerProductCreateForm form, CancellationToken ct)
+    [RequestSizeLimit(BookCoverStore.MaxFileSizeBytes + 1024 * 1024)]
+    public async Task<IActionResult> Create([Bind(Prefix = "Form")] SellerProductCreateForm form, IFormFile? coverFile, CancellationToken ct)
     {
         if (!form.IncludePhysical)
         {
@@ -77,14 +80,22 @@ public class ProductsController(ApplicationDbContext db, ISellerCatalogService c
 
         if (ModelState.IsValid)
         {
+            string? savedCover = null;
             try
             {
+                // UI-02: kiểm tra + lưu ảnh bìa trước, để ảnh sai thì không tạo sách.
+                if (coverFile is { Length: > 0 })
+                    savedCover = await covers.SaveAsync(BookCoverUpload.From(coverFile), ct);
                 var id = await catalog.CreateAsync(CurrentSellerId, form, ct);
-                TempData["Success"] = $"Đã thêm sách \"{form.Title.Trim()}\" thành công.";
+                if (savedCover is not null)
+                    await catalog.SetCoverAsync(CurrentSellerId, id, savedCover, ct);
+                await NotifyAdminsPendingAsync(id, form.Title.Trim(), resubmitted: false, ct);   // ADM-02
+                TempData["Success"] = $"Đã thêm sách \"{form.Title.Trim()}\". Sách sẽ hiển thị sau khi quản trị viên duyệt.";
                 return RedirectToAction(nameof(Edit), new { id });
             }
             catch (ValidationException ex)
             {
+                covers.Delete(savedCover);
                 ModelState.AddModelError(string.Empty, ex.Message);
             }
         }
@@ -112,7 +123,16 @@ public class ProductsController(ApplicationDbContext db, ISellerCatalogService c
                 Id = detail.Id,
                 Title = detail.Title,
                 CategoryId = detail.CategoryId,
-                IsPublished = detail.IsPublished
+                IsPublished = detail.IsPublished,
+                Details = new SellerBookDetails
+                {
+                    Author = detail.Author,
+                    Publisher = detail.Publisher,
+                    PublishYear = detail.PublishYear,
+                    PageCount = detail.PageCount,
+                    Isbn = detail.Isbn,
+                    Description = detail.Description
+                }
             },
             NewSku = new SellerSkuForm(),
             CategoryOptions = BuildRequiredCategoryOptions(categories, detail.CategoryId)
@@ -120,18 +140,31 @@ public class ProductsController(ApplicationDbContext db, ISellerCatalogService c
     }
 
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit([Bind(Prefix = "Form")] SellerProductEditForm form, CancellationToken ct)
+    [RequestSizeLimit(BookCoverStore.MaxFileSizeBytes + 1024 * 1024)]
+    public async Task<IActionResult> Edit([Bind(Prefix = "Form")] SellerProductEditForm form, IFormFile? coverFile, CancellationToken ct)
     {
         if (ModelState.IsValid)
         {
+            string? savedCover = null;
             try
             {
-                await catalog.UpdateAsync(CurrentSellerId, form, ct);
-                TempData["Success"] = $"Đã lưu thay đổi cho sách \"{form.Title.Trim()}\".";
+                if (coverFile is { Length: > 0 })
+                    savedCover = await covers.SaveAsync(BookCoverUpload.From(coverFile), ct);
+                var resubmitted = await catalog.UpdateAsync(CurrentSellerId, form, ct);
+                // UI-02: ảnh mới thay ảnh cũ; hoặc seller chọn "Xóa ảnh bìa". Tệp cũ chỉ bị xóa sau khi lưu xong.
+                if (savedCover is not null)
+                    covers.Delete(await catalog.SetCoverAsync(CurrentSellerId, form.Id, savedCover, ct));
+                else if (form.RemoveCover)
+                    covers.Delete(await catalog.SetCoverAsync(CurrentSellerId, form.Id, null, ct));
+                if (resubmitted) await NotifyAdminsPendingAsync(form.Id, form.Title.Trim(), resubmitted: true, ct);   // ADM-02
+                TempData["Success"] = resubmitted
+                    ? $"Đã lưu thay đổi và gửi lại sách \"{form.Title.Trim()}\" cho quản trị viên duyệt."
+                    : $"Đã lưu thay đổi cho sách \"{form.Title.Trim()}\".";
                 return RedirectToAction(nameof(Edit), new { id = form.Id });
             }
             catch (ValidationException ex)
             {
+                covers.Delete(savedCover);
                 ModelState.AddModelError(string.Empty, ex.Message);
             }
         }
@@ -154,7 +187,10 @@ public class ProductsController(ApplicationDbContext db, ISellerCatalogService c
         try
         {
             var published = await catalog.TogglePublishAsync(CurrentSellerId, id, ct);
-            TempData["Success"] = published ? "Đã chuyển sách sang trạng thái Đang bán." : "Đã ẩn sách khỏi gian hàng.";
+            // ADM-02: bật hiển thị sách chưa duyệt thì nói rõ sách chỉ hiện sau khi được duyệt.
+            var approved = (await catalog.GetAsync(CurrentSellerId, id, ct))?.ModerationStatus == Models.Catalog.ModerationStatus.Approved;
+            TempData["Success"] = !published ? "Đã ẩn sách khỏi gian hàng."
+                : approved ? "Đã chuyển sách sang trạng thái Đang bán." : "Đã bật hiển thị. Sách sẽ hiện trên sàn sau khi quản trị viên duyệt.";
         }
         catch (ValidationException ex)
         {
@@ -170,7 +206,11 @@ public class ProductsController(ApplicationDbContext db, ISellerCatalogService c
     {
         try
         {
+            var cover = (await catalog.GetAsync(CurrentSellerId, id, ct))?.CoverImagePath;
+            var storedEbooks = await catalog.GetEbookStoredFilesAsync(CurrentSellerId, id, null, ct);
             await catalog.DeleteProductAsync(CurrentSellerId, id, ct);
+            covers.Delete(cover);   // UI-02: dọn ảnh bìa của sách đã xóa
+            foreach (var name in storedEbooks) ebookFiles.Delete(name);
             TempData["Success"] = "Đã xóa sách thành công.";
             return RedirectToAction(nameof(Index));
         }
@@ -201,7 +241,11 @@ public class ProductsController(ApplicationDbContext db, ISellerCatalogService c
     {
         try
         {
+            var storedToDelete = form.Format == Models.Catalog.BookFormat.Physical
+                ? await catalog.GetEbookStoredFilesAsync(CurrentSellerId, productId, skuId, ct)
+                : [];
             await catalog.UpdateSkuAsync(CurrentSellerId, productId, skuId, form, ct);
+            foreach (var name in storedToDelete) ebookFiles.Delete(name);
             TempData["Success"] = $"Đã cập nhật phiên bản \"{form.Name.Trim()}\".";
         }
         catch (ValidationException ex)
@@ -233,7 +277,9 @@ public class ProductsController(ApplicationDbContext db, ISellerCatalogService c
     {
         try
         {
+            var storedEbooks = await catalog.GetEbookStoredFilesAsync(CurrentSellerId, productId, skuId, ct);
             await catalog.DeleteSkuAsync(CurrentSellerId, productId, skuId, ct);
+            foreach (var name in storedEbooks) ebookFiles.Delete(name);
             TempData["Success"] = "Đã xóa phiên bản SKU.";
         }
         catch (ValidationException ex)
@@ -242,6 +288,58 @@ public class ProductsController(ApplicationDbContext db, ISellerCatalogService c
         }
         return RedirectToAction(nameof(Edit), new { id = productId });
     }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    [RequestSizeLimit(28 * 1024 * 1024)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 28 * 1024 * 1024)]
+    public async Task<IActionResult> UploadEbook(int productId, int skuId, IFormFile? pdfFile, IFormFile? licenseFile, CancellationToken ct)
+    {
+        if (pdfFile is not { Length: > 0 })
+        {
+            TempData["Error"] = "Vui lòng chọn tệp PDF ebook (tối đa 20 MB).";
+            return RedirectToAction(nameof(Edit), new { id = productId });
+        }
+
+        string? savedPdf = null;
+        string? savedLicense = null;
+        try
+        {
+            var hasExisting = await catalog.HasEbookFileAsync(CurrentSellerId, productId, skuId, ct);
+            if (!hasExisting && licenseFile is not { Length: > 0 })
+                throw new ValidationException("Lần đầu tải tệp ebook cần kèm ảnh giấy tờ quyền phân phối (JPG, PNG hoặc WEBP).");
+
+            var pdf = await ebookFiles.SavePdfAsync(EbookUpload.From(pdfFile), ct);
+            savedPdf = pdf.StoredName;
+            if (licenseFile is { Length: > 0 })
+                savedLicense = await ebookFiles.SaveLicenseImageAsync(EbookUpload.From(licenseFile), ct);
+
+            var outcome = await catalog.SetEbookFileAsync(CurrentSellerId, productId, skuId, pdf.StoredName, pdf.OriginalName, pdf.SizeBytes, savedLicense, ct);
+            ebookFiles.Delete(outcome.OldPdfName);
+            ebookFiles.Delete(outcome.OldLicenseImageName);
+
+            if (outcome.SentToReview)
+                await NotifyAdminsPendingAsync(productId, outcome.ProductTitle, resubmitted: true, ct);
+
+            TempData["Success"] = outcome.SentToReview
+                ? $"Đã tải tệp \"{pdf.OriginalName}\". Sách được đưa về trạng thái chờ quản trị viên duyệt lại."
+                : $"Đã tải tệp \"{pdf.OriginalName}\" cho phiên bản ebook.";
+        }
+        catch (ValidationException ex)
+        {
+            ebookFiles.Delete(savedPdf);
+            ebookFiles.Delete(savedLicense);
+            TempData["Error"] = ex.Message;
+        }
+
+        return RedirectToAction(nameof(Edit), new { id = productId });
+    }
+
+    /// <summary>ADM-02: báo Admin có sách chờ duyệt (sách mới hoặc sách bị từ chối đã sửa lại). Lỗi thông báo không làm hỏng thao tác.</summary>
+    private Task NotifyAdminsPendingAsync(int productId, string title, bool resubmitted, CancellationToken ct) =>
+        notifier.TryAsync(c => c.NotifyAdminsAsync(NotificationType.AdminProductSubmitted, productId,
+            resubmitted ? "Sách sửa lại chờ duyệt" : "Sách mới chờ duyệt",
+            $"\"{title}\" {(resubmitted ? "đã được người bán sửa lại sau khi bị từ chối" : "vừa được đăng")} và đang chờ duyệt.",
+            Url.Action("Details", "ProductApprovals", new { area = "Admin", id = productId }), ct), "sách chờ duyệt");
 
     private static List<SelectListItem> BuildRequiredCategoryOptions(IReadOnlyList<Models.Category> categories, int selectedId)
     {

@@ -1,45 +1,16 @@
-@{ var controller = ViewContext.RouteData.Values["controller"]?.ToString(); }
-<!DOCTYPE html>
-<html lang="vi">
-<head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - BookHaven Quản trị</title>
-    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
-    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
-</head>
-<body>
-<nav class="navbar navbar-light bg-light border-bottom px-3">
-    <a class="navbar-brand fw-semibold" asp-area="Admin" asp-controller="Home" asp-action="Index">BookHaven · Quản trị</a>
-    <div class="d-flex align-items-center gap-3">
-        <a class="text-dark" asp-area="" asp-controller="Home" asp-action="Index">Về trang mua hàng</a>
-        <partial name="_LoginPartial" />
-    </div>
-</nav>
-<div class="container-fluid">
-    <div class="row">
-        <aside class="col-md-3 col-lg-2 bg-light border-end py-3">
-            <ul class="nav nav-pills flex-column gap-1">
-                <li class="nav-item"><a class="nav-link @(controller == "Home" ? "active" : "")" asp-area="Admin" asp-controller="Home" asp-action="Index">Tổng quan</a></li>
-                <li class="nav-item"><a class="nav-link @(controller == "Categories" ? "active" : "")" asp-area="Admin" asp-controller="Categories" asp-action="Index">Thể loại sách</a></li>
-                <li class="nav-item"><a class="nav-link @(controller == "Orders" ? "active" : "")" asp-area="Admin" asp-controller="Orders" asp-action="Index">Đơn hàng</a></li>
-                <li class="nav-item"><a class="nav-link @(controller == "Fees" ? "active" : "")" asp-area="Admin" asp-controller="Fees" asp-action="Index">Cấu hình phí</a></li>
-                <li class="nav-item"><a class="nav-link @(controller == "Jobs" ? "active" : "")" asp-area="Admin" asp-controller="Jobs" asp-action="Index">Chạy job</a></li>
-                <li class="nav-item"><a class="nav-link @(controller == "Payouts" ? "active" : "")" asp-area="Admin" asp-controller="Payouts" asp-action="Index">Chi trả seller</a></li>
-                <li class="nav-item"><a class="nav-link @(controller == "Disputes" ? "active" : "")" asp-area="Admin" asp-controller="Disputes" asp-action="Index">Tranh chấp</a></li>
-                <li class="nav-item"><a class="nav-link @(controller == "Content" ? "active" : "")" asp-area="Admin" asp-controller="Content" asp-action="Banners">Nội dung</a></li>
-                 <li class="nav-item"><a class="nav-link @(controller == "SellerApprovals" ? "active" : "")" asp-area="Admin" asp-controller="SellerApprovals" asp-action="Index">Duyệt seller</a></li>
-                @* Thắng: Kiểm duyệt sản phẩm *@
-            </ul>
-        </aside>
-        <main class="col-md-9 col-lg-10 py-4">
-            @RenderBody()
-        </main>
+@*
+    UI-05 (Hiệp): Quản trị dùng chung khung kính tối + header cửa hàng (_FoliomLayout, nút "Quản trị" sáng khi đang ở đây),
+    menu bên dùng chung với Seller Center (PortalNav). Bỏ link "Về trang mua hàng" và _LoginPartial cũ — header chung đã có.
+*@
+@{
+    Layout = "/Views/Shared/_FoliomLayout.cshtml";
+}
+<div class="bh-portal-shell">
+    @await Component.InvokeAsync("PortalNav", new { portal = "admin" })
+    <div class="bh-portal-content">
+        @RenderBody()
     </div>
 </div>
-<script src="~/lib/jquery/dist/jquery.min.js"></script>
-<script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
-<script src="~/js/site.js" asp-append-version="true"></script>
-@await RenderSectionAsync("Scripts", required: false)
-</body>
-</html>
+@section Scripts {
+    @await RenderSectionAsync("Scripts", required: false)
+}

@@ -11,7 +11,7 @@ try {
         $timer = [Diagnostics.Stopwatch]::StartNew()
         $html = $client.GetStringAsync($url).GetAwaiter().GetResult()
         $timer.Stop()
-        if ($html -notmatch 'class="text-muted small">([1-9][0-9]*) ') { throw "No results for $term" }
+        if ($html -notmatch 'role="status">\s*<strong>([1-9][0-9]*)</strong>') { throw "No results for $term" }
         [pscustomobject]@{ Query = $term; Results = $Matches[1]; Milliseconds = $timer.ElapsedMilliseconds }
         if ($timer.ElapsedMilliseconds -ge 1000) { throw "Search exceeded 1 second: $term" }
     }

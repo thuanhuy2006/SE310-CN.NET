@@ -1,0 +1,133 @@
+@using BookHaven.Web.Models.Catalog
+@using BookHaven.Web.Services.Ordering
+@using BookHaven.Web.Services.Storefront
+@model ReaderPage
+@*
+    UI-04 (Hiệp): trình đọc ebook theo mockup (hình 5). Chữ của chương bị khóa không bao giờ được gửi xuống trình duyệt
+    (EbookLibraryService chỉ trả đoạn văn khi có quyền). Đã mua: watermark mờ "<email> · #<mã đơn>".
+    A-/A+/Nền sáng là JavaScript nhỏ; lựa chọn lưu localStorage (bọc try/catch).
+*@
+@{
+    ViewData["Title"] = $"{Model.Current.Title} · {Model.Title}";
+    var current = Model.Current;
+    var isBuyer = User.IsInRole(Roles.Buyer);
+    var readUrl = Url.Action("Read", "Library", new { area = "Buyer", id = Model.SkuId, chapter = current.Number });
+}
+<div class="bh-reader" data-bh-reader>
+    <header class="bh-reader-bar">
+        @if (isBuyer)
+        {
+            <a class="bh-pill" asp-area="Buyer" asp-controller="Library" asp-action="Index">← Tủ sách</a>
+        }
+        else
+        {
+            <a class="bh-pill" asp-route="@BookLinks.RouteName" asp-route-slug="@Model.Slug" asp-route-id="@Model.ProductId">← Về trang sách</a>
+        }
+        <div class="bh-reader-heading">
+            <h1 class="bh-reader-title">@Model.Title</h1>
+            <p class="bh-muted mb-0">@(string.IsNullOrWhiteSpace(Model.Author) ? "" : Model.Author + " · ")@Model.SkuName · Chương @(Model.Chapters.ToList().IndexOf(current) + 1)/@Model.TotalChapters</p>
+        </div>
+        <div class="bh-reader-tools">
+            <span class="bh-reader-status @(Model.HasFullAccess ? "is-owned" : "")">@(Model.HasFullAccess ? "Đã mua" : "Đọc thử")</span>
+            <button type="button" class="bh-pill bh-reader-tool" data-font="-1" aria-label="Giảm cỡ chữ">A−</button>
+            <button type="button" class="bh-pill bh-reader-tool" data-font="1" aria-label="Tăng cỡ chữ">A+</button>
+            <button type="button" class="bh-pill bh-reader-tool" data-theme-toggle aria-pressed="false">Nền sáng</button>
+        </div>
+    </header>
+
+    <div class="bh-reader-layout">
+        <nav class="bh-reader-toc" aria-label="Mục lục">
+            <p class="bh-eyebrow">Mục lục</p>
+            <ol>
+                @foreach (var ch in Model.Chapters)
+                {
+                    var on = ch.Number == current.Number;
+                    <li>
+                        <a class="@(on ? "is-active" : "") @(ch.Locked ? "is-locked" : "")" aria-current="@(on ? "page" : null)"
+                           asp-area="Buyer" asp-controller="Library" asp-action="Read" asp-route-id="@Model.SkuId" asp-route-chapter="@ch.Number">
+                            @ch.Title @if (ch.Locked) { <span class="visually-hidden">(cần mua để đọc)</span><span aria-hidden="true"> 🔒</span> }
+                        </a>
+                    </li>
+                }
+            </ol>
+        </nav>
+
+        <article class="bh-reader-page" aria-labelledby="chapter-title">
+            @if (Model.Watermark is string mark)
+            {
+                <div class="bh-reader-watermark" aria-hidden="true">
+                    @for (var i = 0; i < 6; i++) { <span>@mark</span> }
+                </div>
+            }
+            <p class="bh-eyebrow">Chương @(Model.Chapters.ToList().IndexOf(current) + 1)</p>
+            <h2 id="chapter-title" class="bh-reader-chapter">@current.Title</h2>
+
+            @if (current.Locked)
+            {
+                <div class="bh-reader-locked">
+                    <p>Bạn đang đọc thử. Chương này chỉ mở khi đã mua ebook <strong>@Model.Title</strong> (@Model.SkuName, @OrderFormat.Vnd(Model.Price)).</p>
+                    @if (User.Identity?.IsAuthenticated != true)
+                    {
+                        <a class="bh-pill bh-pill--gold" asp-area="Identity" asp-page="/Account/Login" asp-route-returnUrl="@readUrl">Đăng nhập để mua</a>
+                    }
+                    else if (isBuyer)
+                    {
+                        <form asp-area="Buyer" asp-controller="Cart" asp-action="Add" method="post">
+                            <input type="hidden" name="skuId" value="@Model.SkuId" />
+                            <input type="hidden" name="quantity" value="1" />
+                            <input type="hidden" name="returnUrl" value="@readUrl" />
+                            <button type="submit" class="bh-pill bh-pill--gold" disabled="@(Model.Stock == 0)">Thêm ebook vào giỏ</button>
+                        </form>
+                    }
+                    <a class="bh-pill" asp-route="@BookLinks.RouteName" asp-route-slug="@Model.Slug" asp-route-id="@Model.ProductId">Xem trang sách</a>
+                </div>
+            }
+            else
+            {
+                <div class="bh-reader-text">
+                    @foreach (var paragraph in Model.Paragraphs) { <p>@paragraph</p> }
+                </div>
+            }
+
+            <nav class="bh-reader-nav" aria-label="Chuyển chương">
+                @if (Model.Previous is { } prev)
+                {
+                    <a class="bh-pill" asp-area="Buyer" asp-controller="Library" asp-action="Read" asp-route-id="@Model.SkuId" asp-route-chapter="@prev.Number">‹ Chương trước</a>
+                }
+                else { <span></span> }
+                @if (Model.Next is { } next)
+                {
+                    <a class="bh-pill" asp-area="Buyer" asp-controller="Library" asp-action="Read" asp-route-id="@Model.SkuId" asp-route-chapter="@next.Number">Chương sau ›</a>
+                }
+            </nav>
+        </article>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            var reader = document.querySelector('[data-bh-reader]');
+            if (!reader) return;
+            var key = 'bh-reader';
+            var state = { font: 0, light: false };
+            try { state = Object.assign(state, JSON.parse(localStorage.getItem(key) || '{}')); } catch (e) { }
+            var themeBtn = reader.querySelector('[data-theme-toggle]');
+            function apply() {
+                reader.style.setProperty('--bh-reader-font', (1.05 + state.font * 0.1) + 'rem');
+                reader.classList.toggle('is-light', !!state.light);
+                themeBtn.setAttribute('aria-pressed', state.light ? 'true' : 'false');
+                themeBtn.textContent = state.light ? 'Nền tối' : 'Nền sáng';
+                try { localStorage.setItem(key, JSON.stringify(state)); } catch (e) { }
+            }
+            reader.querySelectorAll('[data-font]').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    state.font = Math.min(Math.max(state.font + parseInt(btn.dataset.font, 10), -2), 4);
+                    apply();
+                });
+            });
+            themeBtn.addEventListener('click', function () { state.light = !state.light; apply(); });
+            apply();
+        })();
+    </script>
+}

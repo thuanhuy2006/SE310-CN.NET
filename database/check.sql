@@ -4,7 +4,8 @@ SET NOCOUNT ON;
 IF (SELECT COUNT(*) FROM Products) < $(BookCount)
     OR (SELECT COUNT(*) FROM Shops WHERE Status = 'Approved') < 10
     OR (SELECT COUNT(DISTINCT Status) FROM Orders) < 5
-    OR (SELECT COUNT(*) FROM Orders) < 21
+    OR (SELECT COUNT(*) FROM Orders) < 22
+    OR NOT EXISTS (SELECT 1 FROM OrderGroups WHERE Code = 'DEMO-EBOOK-1')
     OR EXISTS (SELECT 1 FROM Products p WHERE p.NormalizedTitle = ''
         OR NOT EXISTS (SELECT 1 FROM Skus s WHERE s.ProductId = p.Id))
     OR EXISTS (SELECT 1 FROM Orders o WHERE o.Total <> o.ItemsTotal + o.ShippingFee

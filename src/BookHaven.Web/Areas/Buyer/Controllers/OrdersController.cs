@@ -76,7 +76,7 @@ public class OrdersController(ApplicationDbContext db, OrderService orders) : Bu
         }
         catch (Exception ex) when (ex is ValidationException or InvalidOrderTransitionException)
         {
-            TempData["Error"] = ex is InvalidOrderTransitionException ? "Chỉ hủy được khi đơn còn \"Chờ xác nhận\" (BR-01)." : ex.Message;
+            TempData["Error"] = ex is InvalidOrderTransitionException ? "Chỉ hủy được khi đơn còn \"Chờ xác nhận\"." : ex.Message;
         }
         return RedirectToAction(nameof(Details), new { id });
     }

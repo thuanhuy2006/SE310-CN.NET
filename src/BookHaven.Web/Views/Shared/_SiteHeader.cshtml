@@ -1,0 +1,114 @@
+@using System.Security.Claims
+@using BookHaven.Web.Services.Ordering
+@inject CartService Cart
+@*
+    UI-01 (Hiệp): header dùng chung cho mọi trang dùng _FoliomLayout.
+    Style theo thanh menu trên của trang /shop/ (logo, ô tìm bo tròn, menu chữ, nút Tài khoản dạng viên).
+    Link hiện theo vai trò: Seller thấy "Seller Center", Admin thấy "Quản trị". UI-05: nút sáng lên khi đang ở khu tương ứng.
+*@
+@{
+    var area = ViewContext.RouteData.Values["area"]?.ToString() ?? "";
+    var controller = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+    var signedIn = User.Identity?.IsAuthenticated == true;
+    var isBuyer = User.IsInRole(Roles.Buyer);
+    var isSeller = User.IsInRole(Roles.Seller);
+    var isAdmin = User.IsInRole(Roles.Admin);
+    var userName = User.Identity?.Name ?? "";
+    var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+    var cartCount = isBuyer && !string.IsNullOrEmpty(userId)
+        ? await Cart.CountAsync(userId, Context.RequestAborted)
+        : 0;
+    var initial = string.IsNullOrEmpty(userName) ? "?" : userName.Substring(0, 1).ToUpperInvariant();
+    var searchQuery = Context.Request.Query["q"].ToString();
+
+    var onHome = area == "" && controller == "Home";
+    var onSearch = area == "Buyer" && controller == "Catalog";
+    var onCart = area == "Buyer" && controller == "Cart";
+    var onOrders = area == "Buyer" && controller == "Orders";
+    var onLibrary = area == "Buyer" && controller == "Library";
+    var onSeller = area == "Seller" || (controller == "Notifications" && Context.Request.Query["portal"] == "seller");
+    var onAdmin = area == "Admin" || (controller == "Notifications" && Context.Request.Query["portal"] == "admin");
+    string? Current(bool on) => on ? "page" : null;
+    string ActiveClass(bool on) => on ? "bh-link is-active" : "bh-link";
+}
+<header class="bh-header">
+    <a class="bh-brand" asp-area="" asp-controller="Home" asp-action="Index" aria-label="Foliom BookHaven, về trang chủ">
+        <span class="bh-brand-mark" aria-hidden="true"></span>
+        <span class="bh-brand-name">Foliom <small>BOOKHAVEN</small></span>
+    </a>
+
+    <form class="bh-search" role="search" method="get" asp-area="Buyer" asp-controller="Catalog" asp-action="Index">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.6" y2="16.6"></line></svg>
+        <label class="visually-hidden" for="bh-search-q">Tìm sách</label>
+        <input id="bh-search-q" type="search" name="q" value="@(onSearch ? searchQuery : "")" placeholder="Tìm tên sách, tác giả… (không cần dấu)" />
+    </form>
+
+    <nav class="bh-nav" aria-label="Điều hướng chính">
+        <a class="@ActiveClass(onHome)" aria-current="@Current(onHome)" asp-area="" asp-controller="Home" asp-action="Index">Cửa hàng</a>
+        <a class="@ActiveClass(onSearch)" aria-current="@Current(onSearch)" asp-area="Buyer" asp-controller="Catalog" asp-action="Index">Tìm sách</a>
+        @if (isBuyer)
+        {
+            <a class="@ActiveClass(onLibrary)" aria-current="@Current(onLibrary)" asp-area="Buyer" asp-controller="Library" asp-action="Index">Tủ ebook</a>
+            <a class="@ActiveClass(onCart)" aria-current="@Current(onCart)" asp-area="Buyer" asp-controller="Cart" asp-action="Index"
+               aria-label="@(cartCount > 0 ? $"Giỏ hàng, {cartCount} sản phẩm" : "Giỏ hàng")">
+                Giỏ hàng
+                @if (cartCount > 0)
+                {
+                    <span class="bh-badge" aria-hidden="true">@(cartCount > 99 ? "99+" : cartCount.ToString())</span>
+                }
+            </a>
+            <a class="@ActiveClass(onOrders)" aria-current="@Current(onOrders)" asp-area="Buyer" asp-controller="Orders" asp-action="Index">Đơn mua</a>
+        }
+
+        @if (signedIn)
+        {
+            @await Component.InvokeAsync("NotificationBell") @* BUY-13 (Hiệp): chuông thông báo *@
+
+            @if (isSeller)
+            {
+                <a class="bh-portal @(onSeller ? "is-active" : "")" aria-current="@Current(onSeller)" asp-area="Seller" asp-controller="Home" asp-action="Index">Seller Center</a>
+            }
+            @if (isAdmin)
+            {
+                <a class="bh-portal @(onAdmin ? "is-active" : "")" aria-current="@Current(onAdmin)" asp-area="Admin" asp-controller="Home" asp-action="Index">Quản trị</a>
+            }
+
+            <div class="dropdown">
+                <button class="bh-account dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                    <span class="bh-avatar" aria-hidden="true">@initial</span>
+                    Tài khoản
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end bh-menu">
+                    <li class="bh-menu-head">Đăng nhập bằng<br /><strong>@userName</strong></li>
+                    @if (isBuyer)
+                    {
+                        <li><a class="dropdown-item" asp-area="Buyer" asp-controller="Home" asp-action="Index">Trang của tôi</a></li>
+                        <li><a class="dropdown-item" asp-area="Buyer" asp-controller="Addresses" asp-action="Index">Sổ địa chỉ</a></li>
+                        <li><a class="dropdown-item" asp-area="Buyer" asp-controller="Returns" asp-action="Index">Đổi trả &amp; khiếu nại</a></li>
+                        <li><a class="dropdown-item" asp-area="Buyer" asp-controller="Reviews" asp-action="Index">Đánh giá của tôi</a></li>
+                        @if (isSeller)
+                        {
+                            <li><a class="dropdown-item" asp-area="Seller" asp-controller="ShopProfile" asp-action="Index">Hồ sơ shop</a></li>
+                        }
+                        else
+                        {
+                            <li><a class="dropdown-item" asp-area="Buyer" asp-controller="ShopRegistration" asp-action="Index">Mở shop trên BookHaven</a></li>
+                        }
+                    }
+                    <li><a class="dropdown-item" asp-area="Identity" asp-page="/Account/Manage/Index">Quản lý tài khoản</a></li>
+                    <li><hr class="dropdown-divider" /></li>
+                    <li>
+                        <form method="post" asp-area="Identity" asp-page="/Account/Logout" asp-route-returnUrl="@Url.Action("Index", "Home", new { area = "" })">
+                            <button class="dropdown-item bh-danger" type="submit">Đăng xuất</button>
+                        </form>
+                    </li>
+                </ul>
+            </div>
+        }
+        else
+        {
+            <a class="bh-link" asp-area="Identity" asp-page="/Account/Register">Đăng ký</a>
+            <a class="bh-pill-primary" asp-area="Identity" asp-page="/Account/Login">Đăng nhập</a>
+        }
+    </nav>
+</header>

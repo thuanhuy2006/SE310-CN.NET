@@ -177,7 +177,7 @@
                     <dd>@OrderFormat.Time(order.CreatedAt)</dd>
                     @if (order.Status == OrderStatus.AwaitingConfirmation)
                     {
-                        <dt>Hạn xác nhận (BR-02)</dt>
+                        <dt>Hạn xác nhận</dt>
                         <dd class="text-warning-emphasis fw-semibold">@OrderFormat.Time(Model.ConfirmationDeadlineUtc)</dd>
                     }
                 </dl>

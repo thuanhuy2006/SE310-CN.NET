@@ -57,22 +57,22 @@ public class JobsController(
             case "payment":
             {
                 var count = await automation.CancelExpiredPaymentsAsync(ct);
-                statusStore.Record(new OrderAutomationRunSummary(now, "Thủ công (BR-03 thanh toán)", count, 0, 0, 0));
-                TempData["Success"] = $"Đã chạy job BR-03 (quá hạn thanh toán): hủy {count} đơn.";
+                statusStore.Record(new OrderAutomationRunSummary(now, "Thủ công (quá hạn thanh toán)", count, 0, 0, 0));
+                TempData["Success"] = $"Đã chạy job quá hạn thanh toán: hủy {count} đơn.";
                 break;
             }
             case "confirmation":
             {
                 var count = await automation.CancelUnconfirmedOrdersAsync(ct);
-                statusStore.Record(new OrderAutomationRunSummary(now, "Thủ công (BR-02 xác nhận)", 0, count, 0, 0));
-                TempData["Success"] = $"Đã chạy job BR-02 (quá hạn xác nhận): hủy {count} đơn.";
+                statusStore.Record(new OrderAutomationRunSummary(now, "Thủ công (quá hạn xác nhận)", 0, count, 0, 0));
+                TempData["Success"] = $"Đã chạy job quá hạn xác nhận: hủy {count} đơn.";
                 break;
             }
             case "completion":
             {
                 var count = await automation.CompleteDeliveredOrdersAsync(ct);
-                statusStore.Record(new OrderAutomationRunSummary(now, "Thủ công (BR-08 hoàn tất)", 0, 0, count, 0));
-                TempData["Success"] = $"Đã chạy job BR-08 (tự hoàn tất): hoàn tất & ghi có ví {count} đơn.";
+                statusStore.Record(new OrderAutomationRunSummary(now, "Thủ công (tự hoàn tất)", 0, 0, count, 0));
+                TempData["Success"] = $"Đã chạy job tự hoàn tất: hoàn tất & ghi có ví {count} đơn.";
                 break;
             }
             default:

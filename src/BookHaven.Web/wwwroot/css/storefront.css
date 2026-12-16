@@ -1,0 +1,218 @@
+/* UI-03 (Hiệp): trang chủ (hero sách nổi bật, Danh mục sách, giỏ mini) + trang Tìm sách, style theo mockup / trang /shop/. */
+
+/* ---------- Dùng chung ---------- */
+.bh-eyebrow { margin: 0; color: #f4d4a1; font-size: .7rem; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; }
+.foliom .bh-page-title, .foliom .bh-panel-title { margin: .3rem 0 0; font-family: 'Noto Serif', Georgia, serif; font-weight: 700; }
+.foliom .bh-page-title { font-size: clamp(1.9rem, 4vw, 2.4rem); }
+.foliom .bh-panel-title { font-size: 1.5rem; }
+.bh-page-head { margin-bottom: 1.25rem; }
+.bh-muted { color: rgba(250, 245, 235, 0.78); }
+.bh-center { display: flex; justify-content: center; margin-top: 1.25rem; }
+
+.bh-panel {
+    box-sizing: border-box;
+    padding: 1.5rem;
+    border: 1px solid rgba(255, 255, 255, 0.13);
+    border-radius: 1.5rem;
+    background: rgba(255, 255, 255, 0.065);
+}
+.bh-panel-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: .75rem; margin-bottom: 1rem; }
+.bh-empty { color: rgba(250, 245, 235, 0.85); }
+
+.bh-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .35rem;
+    min-height: 2.75rem;
+    padding: 0 1.15rem;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.1);
+    color: #faf8f5;
+    font: inherit;
+    font-size: .9rem;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+}
+.bh-pill:hover { border-color: #f4d4a1; color: #fff; }
+.bh-pill--gold { background: #f4d4a1; border-color: #f4d4a1; color: #1b1712; }
+.bh-pill--gold:hover { background: #fde6b8; border-color: #fde6b8; color: #1b1712; }
+
+.bh-tag {
+    display: inline-flex;
+    align-items: center;
+    padding: .2rem .7rem;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.12);
+    color: rgba(255, 255, 255, 0.94);
+    font-size: .72rem;
+    font-weight: 600;
+}
+
+.bh-chips { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1.1rem; }
+.bh-chips--tight { margin-bottom: 0; }
+.bh-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    min-height: 2.5rem;
+    padding: 0 .95rem;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 999px;
+    color: rgba(250, 245, 235, 0.9);
+    font-size: .84rem;
+    font-weight: 600;
+    text-decoration: none;
+}
+.bh-chip:hover { border-color: #f4d4a1; color: #fff; }
+.bh-chip.is-active { background: #faf8f5; border-color: #faf8f5; color: #141210; }
+.bh-chip--child { font-weight: 500; }
+
+.bh-select, .bh-input {
+    box-sizing: border-box;
+    min-height: 2.75rem;
+    padding: 0 .9rem;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: .9rem;
+    background: rgba(0, 0, 0, 0.32);
+    color: #fff;
+    font: inherit;
+    font-size: .9rem;
+    color-scheme: dark;
+}
+.bh-input::placeholder { color: rgba(255, 255, 255, 0.6); }
+.bh-select:focus, .bh-input:focus { border-color: #f4d4a1; }
+
+/* ---------- Hero: sách nổi bật ---------- */
+.bh-hero {
+    position: relative;
+    margin-bottom: 1.5rem;
+    padding: clamp(1.5rem, 4vw, 2.5rem) clamp(1.25rem, 4vw, 3rem);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 1.75rem;
+    background: radial-gradient(circle at 74% 45%, rgba(148, 163, 184, 0.22) 0%, transparent 52%), linear-gradient(100deg, #080b11 0%, #101722 52%, #1a202c 100%);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+}
+.bh-hero-slide { display: flex; flex-wrap: wrap; align-items: center; gap: 1.75rem; }
+.bh-hero-text { flex: 999 1 26rem; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: .85rem; }
+.bh-hero-tags { display: flex; flex-wrap: wrap; gap: .5rem; }
+.foliom .bh-hero-title { margin: 0; font: 700 clamp(2rem, 5vw, 3.4rem)/1.08 'Noto Serif', Georgia, serif; overflow-wrap: anywhere; }
+.bh-hero-author { margin: 0; font-size: 1.05rem; font-weight: 500; }
+.bh-hero-desc { margin: 0; max-width: 33rem; color: rgba(250, 245, 235, 0.82); font-size: .92rem; line-height: 1.6; }
+.bh-hero-meta { margin: 0; color: rgba(250, 245, 235, 0.8); font-size: .82rem; }
+.bh-hero-meta a { color: #faf8f5; }
+.bh-hero-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: .35rem; }
+.bh-hero-cover-wrap { flex: 1 1 15rem; display: flex; flex-direction: column; align-items: center; gap: 1rem; padding-bottom: 3.25rem; }
+.bh-hero-cover {
+    width: 13rem;
+    height: 19rem;
+    border-radius: 4px 10px 10px 4px;
+    object-fit: cover;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    box-shadow: -8px 0 0 rgba(0, 0, 0, 0.35) inset, 0 30px 50px rgba(0, 0, 0, 0.6), 6px 6px 0 #e9e2d6;
+}
+.bh-hero-cover.bh-cover-drawn { padding: 1.75rem 1.25rem; }
+.bh-hero-cover .bh-cover-kicker { font-size: .56rem; }
+.bh-hero-cover-title { font: 700 1.35rem/1.25 'Noto Serif', Georgia, serif; overflow-wrap: anywhere; }
+.bh-hero-shelf { width: 15.5rem; height: .75rem; border-radius: .4rem; background: linear-gradient(180deg, #3a414e, #1b2029); box-shadow: 0 10px 24px rgba(0, 0, 0, 0.6); }
+
+.bh-hero-controls {
+    position: absolute;
+    right: clamp(1.25rem, 4vw, 3rem);
+    bottom: clamp(1rem, 3vw, 1.75rem);
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+}
+.bh-hero .bh-hero-dots { position: static; margin: 0; gap: .4rem; justify-content: flex-start; }
+.bh-hero .bh-hero-dots [data-bs-target] {
+    box-sizing: border-box;
+    width: .5rem;
+    height: .5rem;
+    margin: 0;
+    border: 0;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.45);
+    opacity: 1;
+    text-indent: 0;
+    transition: width .2s ease, background-color .2s ease;
+}
+.bh-hero .bh-hero-dots .active { width: 1.4rem; background: #faf8f5; }
+.bh-hero-arrow {
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.08);
+    color: #fff;
+    font-size: 1.2rem;
+    line-height: 1;
+    cursor: pointer;
+}
+.bh-hero-arrow:hover { border-color: #f4d4a1; }
+
+/* Nút "Thêm vào giỏ" to ở hero (partial _AddToCart, Large = true) */
+.bh-add-btn--large { min-height: 2.75rem; padding: 0 1.25rem; font-size: .9rem; }
+.bh-add-price { color: #8a5a12; font-weight: 700; }
+.bh-add--start .bh-add-menu { left: 0; right: auto; }
+
+/* ---------- Danh mục sách + giỏ mini ---------- */
+.bh-home-grid { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 1.25rem; }
+.bh-home-books { flex: 999 1 40rem; min-width: 0; }
+.bh-inline-sort { display: flex; align-items: center; gap: .5rem; margin: 0; color: rgba(250, 245, 235, 0.82); font-size: .84rem; }
+
+.bh-cart-mini { flex: 1 1 18rem; display: flex; flex-direction: column; gap: .9rem; }
+.bh-cart-lines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .6rem; }
+.bh-cart-line {
+    display: flex;
+    flex-direction: column;
+    gap: .15rem;
+    padding: .75rem .85rem;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 1rem;
+    background: rgba(0, 0, 0, 0.22);
+}
+.bh-cart-title { font: 600 .9rem/1.3 'Noto Serif', Georgia, serif; overflow-wrap: anywhere; }
+.bh-cart-sku { color: rgba(255, 255, 255, 0.78); font-size: .76rem; }
+.bh-cart-price { color: #f4d4a1; font-size: .84rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.bh-cart-total { display: flex; justify-content: space-between; gap: .5rem; padding-top: .75rem; border-top: 1px solid rgba(255, 255, 255, 0.14); font-size: .9rem; }
+.bh-cart-total strong { color: #f4d4a1; font-variant-numeric: tabular-nums; }
+.bh-cart-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
+.bh-cart-actions .bh-pill { flex: 1 1 8rem; }
+
+/* ---------- Tìm sách ---------- */
+.bh-filter {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: .9rem;
+    align-items: end;
+    margin-bottom: 1.25rem;
+    padding: 1.25rem;
+    border: 1px solid rgba(255, 255, 255, 0.13);
+    border-radius: 1.5rem;
+    background: rgba(255, 255, 255, 0.065);
+}
+.bh-field { display: flex; flex-direction: column; gap: .35rem; min-width: 0; margin: 0; color: rgba(250, 245, 235, 0.88); font-size: .8rem; font-weight: 600; }
+.bh-field--wide { grid-column: span 2; }
+.bh-results-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .75rem; margin-bottom: 1rem; color: rgba(250, 245, 235, 0.88); font-size: .9rem; }
+
+.bh-pager { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .5rem; margin-top: 1.5rem; }
+.bh-pager-num { min-width: 2.75rem; padding: 0; }
+.bh-pager-num.is-current { background: rgba(255, 255, 255, 0.22); border-color: rgba(255, 255, 255, 0.4); color: #fff; }
+.bh-pager-gap { color: rgba(250, 245, 235, 0.7); }
+
+/* ---------- Footer ---------- */
+.bh-footer-links { display: flex; flex-wrap: wrap; gap: .5rem 1rem; }
+
+@media (max-width: 991.98px) {
+    .bh-filter { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 575.98px) {
+    .bh-filter { grid-template-columns: minmax(0, 1fr); }
+    .bh-field--wide { grid-column: auto; }
+    .bh-hero-controls { position: static; justify-content: center; margin-top: 1rem; }
+    .bh-hero-cover-wrap { padding-bottom: 0; }
+}

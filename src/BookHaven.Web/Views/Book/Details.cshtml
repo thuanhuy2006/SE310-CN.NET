@@ -1,0 +1,203 @@
+@using BookHaven.Web.Models.Catalog
+@using BookHaven.Web.Services.Finance
+@using BookHaven.Web.Services.Ordering
+@using BookHaven.Web.Services.Storefront
+@model BookDetail
+@*
+    UI-04 (Hiệp): trang chi tiết sách theo mockup (hình 3) — bìa, định dạng, chọn phiên bản + số lượng, giới thiệu, thông tin sách, đánh giá.
+    Không có dòng "Cân nặng" (đã chốt bỏ). Nút "Đọc thử" chỉ hiện khi sách có bản ebook.
+*@
+@{
+    ViewData["Title"] = Model.Title;
+    var returnUrl = Context.Request.Path + Context.Request.QueryString;
+    var formats = string.Join(" · ", new[] { Model.HasPhysical ? "Sách giấy" : null, Model.HasEbook ? "Ebook" : null }.Where(x => x is not null));
+    var firstBuyable = Model.Skus.FirstOrDefault(s => s.Stock != 0 && (s.Format != BookFormat.Ebook || s.HasEbookFile));
+    var reviews = Model.Reviews;
+    var info = new List<(string Label, string Value)>();
+    if (!string.IsNullOrWhiteSpace(Model.Author)) info.Add(("Tác giả", Model.Author));
+    if (!string.IsNullOrWhiteSpace(Model.Publisher)) info.Add(("Nhà xuất bản", Model.Publisher));
+    if (Model.PublishYear is int year) info.Add(("Năm xuất bản", year.ToString()));
+    if (Model.PageCount is int pages) info.Add(("Số trang", pages.ToString()));
+    if (!string.IsNullOrWhiteSpace(Model.Isbn)) info.Add(("ISBN", Model.Isbn));
+    if (Model.Categories.Count > 0) info.Add(("Thể loại", string.Join(" / ", Model.Categories.Select(c => c.Name))));
+    string FormatsBought(IReadOnlyList<BookFormat> f) => f.Count == 0 ? "" : "Đã mua " + string.Join(", ", f.Select(x => x == BookFormat.Ebook ? "ebook" : "sách giấy"));
+}
+
+<nav class="bh-crumbs" aria-label="Đường dẫn">
+    <a asp-area="" asp-controller="Home" asp-action="Index">Cửa hàng</a>
+    @foreach (var c in Model.Categories)
+    {
+        <span aria-hidden="true">/</span>
+        <a asp-area="Buyer" asp-controller="Catalog" asp-action="Index" asp-route-categoryId="@c.Id">@c.Name</a>
+    }
+    <span aria-hidden="true">/</span>
+    <span aria-current="page">@Model.Title</span>
+</nav>
+
+@if (TempData["Success"] is string ok) { <div class="alert alert-success" role="status">@ok <a asp-area="Buyer" asp-controller="Cart" asp-action="Index">Xem giỏ hàng</a></div> }
+@if (TempData["Error"] is string err) { <div class="alert alert-danger" role="alert">@err</div> }
+
+<section class="bh-detail" aria-labelledby="book-title">
+    <div class="bh-detail-cover">
+        @if (!string.IsNullOrEmpty(Model.CoverUrl))
+        {
+            <img class="bh-hero-cover" src="@Model.CoverUrl" alt="Bìa sách @Model.Title" width="210" height="304" />
+        }
+        else
+        {
+            <div class="bh-hero-cover bh-cover-drawn bh-cover-@(Model.ProductId % 8)" role="img" aria-label="Bìa sách @Model.Title">
+                <span class="bh-cover-kicker">BOOKHAVEN EDITION</span>
+                <span class="bh-hero-cover-title">@Model.Title</span>
+                <span class="bh-cover-kicker">@((Model.Author ?? Model.CategoryName).ToUpperInvariant())</span>
+            </div>
+        }
+        @if (Model.PreviewSkuId is int previewSku)
+        {
+            <a class="bh-pill" asp-area="Buyer" asp-controller="Library" asp-action="Read" asp-route-id="@previewSku">Đọc thử 2 chương đầu</a>
+        }
+    </div>
+
+    <div class="bh-detail-main">
+        <div class="bh-hero-tags">
+            @if (!string.IsNullOrEmpty(Model.CategoryName)) { <span class="bh-tag">@Model.CategoryName</span> }
+            @if (formats.Length > 0) { <span class="bh-tag">@formats</span> }
+        </div>
+        <h1 id="book-title" class="bh-detail-title">@Model.Title</h1>
+        @if (!string.IsNullOrWhiteSpace(Model.Author)) { <p class="bh-hero-author">@Model.Author</p> }
+        <p class="bh-hero-meta">
+            Bán bởi <a asp-area="Buyer" asp-controller="Shop" asp-action="Index" asp-route-sellerId="@Model.SellerId">@Model.SellerName</a>
+            ·
+            @if (Model.Rating.Count > 0)
+            {
+                <span class="bh-stars" role="img" aria-label="@($"{Model.Rating.Avg:0.0} trên 5 sao")">@RatingDisplay.Stars(Model.Rating.Avg)</span>
+                <span>@($"{Model.Rating.Avg:0.0}") (@Model.Rating.Count đánh giá)</span>
+            }
+            else
+            {
+                <span>Chưa có đánh giá</span>
+            }
+        </p>
+
+        @if (Model.Skus.Count == 0)
+        {
+            <p class="bh-muted">Sách này chưa có phiên bản để bán.</p>
+        }
+        else
+        {
+            <form class="bh-buy" asp-area="Buyer" asp-controller="Cart" asp-action="Add" method="post">
+                <input type="hidden" name="returnUrl" value="@returnUrl" />
+                <fieldset>
+                    <legend class="bh-eyebrow">Chọn định dạng</legend>
+                    <div class="bh-sku-list">
+                        @foreach (var sku in Model.Skus)
+                        {
+                            var soldOut = sku.Stock == 0 || (sku.Format == BookFormat.Ebook && !sku.HasEbookFile);
+                            var note = sku.Format == BookFormat.Ebook
+                                ? (sku.HasEbookFile ? "Đọc ngay trong Tủ ebook sau khi thanh toán" : "Chưa có tệp phát hành")
+                                : soldOut ? "Hết hàng" : sku.Stock is int stock ? $"Còn {stock} cuốn" : "Còn hàng";
+                            <label class="bh-sku @(soldOut ? "is-disabled" : "")">
+                                <input type="radio" name="skuId" value="@sku.SkuId" checked="@(sku.SkuId == firstBuyable?.SkuId)" disabled="@soldOut" />
+                                <span class="bh-sku-text">
+                                    <strong>@sku.Name · @OrderFormat.Format(sku.Format)</strong>
+                                    <small>@note</small>
+                                </span>
+                                <span class="bh-sku-price">@OrderFormat.Vnd(sku.Price)</span>
+                            </label>
+                        }
+                    </div>
+                </fieldset>
+                <div class="bh-buy-row">
+                    <div class="bh-qty" data-bh-qty>
+                        <button type="button" class="bh-qty-btn" data-step="-1" aria-label="Giảm số lượng">−</button>
+                        <label class="visually-hidden" for="bh-qty-input">Số lượng</label>
+                        <input id="bh-qty-input" type="number" name="quantity" value="1" min="1" max="@CartService.MaxQuantityPerLine" inputmode="numeric" />
+                        <button type="button" class="bh-qty-btn" data-step="1" aria-label="Tăng số lượng">+</button>
+                    </div>
+                    <button type="submit" class="bh-pill bh-pill--gold" disabled="@(firstBuyable is null)">Thêm vào giỏ</button>
+                </div>
+                @if (Model.HasPhysical)
+                {
+                    <p class="bh-muted small mb-0">Phí ship dự kiến cho sách giấy: @OrderFormat.Vnd(ShippingService.FlatFee) (tính riêng từng shop khi thanh toán; ebook không mất phí ship).</p>
+                }
+            </form>
+        }
+    </div>
+</section>
+
+<div class="bh-detail-grid">
+    <div class="bh-panel">
+        <h2 class="bh-panel-title">Giới thiệu sách</h2>
+        @if (string.IsNullOrWhiteSpace(Model.Description))
+        {
+            <p class="bh-muted">Người bán chưa thêm giới thiệu cho sách này.</p>
+        }
+        else
+        {
+            <p class="bh-detail-desc">@Model.Description</p>
+        }
+
+        <h2 id="danh-gia" class="bh-panel-title mt-4">Đánh giá (@reviews.TotalCount)</h2>
+        @if (reviews.TotalCount == 0)
+        {
+            <p class="bh-muted">Chưa có đánh giá. Người mua đã nhận hàng có thể đánh giá trong mục "Đánh giá của tôi".</p>
+        }
+        else
+        {
+            <ul class="bh-reviews">
+                @foreach (var r in reviews.Items)
+                {
+                    <li class="bh-review">
+                        <p class="bh-review-head">
+                            <strong>@r.BuyerName</strong>
+                            <span class="bh-stars" role="img" aria-label="@r.Rating trên 5 sao">@RatingDisplay.Stars(r.Rating)</span>
+                            <span class="bh-muted">@FormatsBought(r.PurchasedFormats)@(r.PurchasedFormats.Count > 0 ? " · " : "")@OrderFormat.Time(r.CreatedAt)</span>
+                        </p>
+                        @if (!string.IsNullOrWhiteSpace(r.Comment)) { <p class="bh-review-body">@r.Comment</p> }
+                    </li>
+                }
+            </ul>
+            @if (reviews.TotalPages > 1)
+            {
+                <nav class="bh-pager" aria-label="Trang đánh giá">
+                    @for (var p = 1; p <= reviews.TotalPages; p++)
+                    {
+                        <a class="bh-pill bh-pager-num @(p == reviews.Page ? "is-current" : "")" aria-current="@(p == reviews.Page ? "page" : null)"
+                           asp-route="@BookLinks.RouteName" asp-route-slug="@Model.Slug" asp-route-id="@Model.ProductId" asp-route-page="@p" asp-fragment="danh-gia">@p</a>
+                    }
+                </nav>
+            }
+        }
+    </div>
+
+    <aside class="bh-panel" aria-labelledby="info-title">
+        <h2 id="info-title" class="bh-panel-title">Thông tin sách</h2>
+        @if (info.Count == 0)
+        {
+            <p class="bh-muted">Chưa có thông tin chi tiết.</p>
+        }
+        else
+        {
+            <dl class="bh-info">
+                @foreach (var (label, value) in info)
+                {
+                    <dt>@label</dt>
+                    <dd>@value</dd>
+                }
+            </dl>
+        }
+    </aside>
+</div>
+
+@section Scripts {
+    <script>
+        document.querySelectorAll('[data-bh-qty]').forEach(function (box) {
+            var input = box.querySelector('input');
+            box.querySelectorAll('[data-step]').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    var v = (parseInt(input.value, 10) || 1) + parseInt(btn.dataset.step, 10);
+                    input.value = Math.min(Math.max(v, +input.min || 1), +input.max || 99);
+                });
+            });
+        });
+    </script>
+}

@@ -1,0 +1,97 @@
+@model ModerationListResult
+@* ADM-02: danh sách sách cần kiểm duyệt, lọc theo trạng thái (mặc định Chờ duyệt). *@
+@{
+    ViewData["Title"] = "Duyệt sách";
+    var current = Model.Status;
+    string Tab(ModerationStatus? s) => current == s ? "btn-primary" : "btn-outline-primary";
+    var all = current is null;
+}
+
+<div class="bh-portal-head">
+    <div>
+        <p class="bh-eyebrow">Quản trị · Kiểm duyệt</p>
+        <h1>Duyệt sách</h1>
+        <p>Sách mới do người bán đăng phải được duyệt trước khi hiển thị. Gỡ sách vi phạm đang bán kèm lý do.</p>
+    </div>
+    <div class="btn-group btn-group-sm flex-wrap" role="group" aria-label="Lọc theo trạng thái">
+        @foreach (var s in new[] { ModerationStatus.Pending, ModerationStatus.Approved, ModerationStatus.Rejected, ModerationStatus.Removed })
+        {
+            <a class="btn @Tab(s)" aria-current="@(current == s ? "page" : null)" asp-action="Index" asp-route-status="@s">@ModerationText.Label(s) (@Model.Counts[s])</a>
+        }
+        <a class="btn @Tab(null)" aria-current="@(all ? "page" : null)" asp-action="Index" asp-route-all="true">Tất cả</a>
+    </div>
+</div>
+
+@if (TempData["Success"] is string ok) { <div class="alert alert-success" role="status">@ok</div> }
+@if (TempData["Error"] is string err) { <div class="alert alert-danger" role="alert">@err</div> }
+
+<div class="card">
+    @if (Model.Rows.Count == 0)
+    {
+        <div class="card-body text-muted">@(current == ModerationStatus.Pending ? "Không có sách nào đang chờ duyệt." : "Không có sách nào trong bộ lọc này.")</div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead>
+                    <tr>
+                        <th class="ps-3">Sách</th>
+                        <th>Người bán</th>
+                        <th>Thể loại</th>
+                        <th>Phiên bản</th>
+                        <th>@(current == ModerationStatus.Pending ? "Gửi lúc" : "Xử lý lúc")</th>
+                        <th>Trạng thái</th>
+                        <th class="pe-3"></th>
+                    </tr>
+                </thead>
+                <tbody>
+                @foreach (var p in Model.Rows)
+                {
+                    <tr>
+                        <td class="ps-3">
+                            <span class="d-flex align-items-center gap-3">
+                                @if (!string.IsNullOrEmpty(p.CoverUrl))
+                                {
+                                    <img src="@p.CoverUrl" alt="" width="34" height="48" class="rounded-1 flex-shrink-0" style="object-fit:cover" />
+                                }
+                                else
+                                {
+                                    <span class="bh-cover-drawn bh-cover-@(p.Id % 8) rounded-1 flex-shrink-0" style="width:34px;height:48px" aria-hidden="true"></span>
+                                }
+                                <span>
+                                    <span class="fw-semibold d-block">@p.Title</span>
+                                    @if (!string.IsNullOrWhiteSpace(p.Author)) { <span class="small text-muted">@p.Author</span> }
+                                </span>
+                            </span>
+                        </td>
+                        <td>@p.SellerName</td>
+                        <td>@p.CategoryName</td>
+                        <td class="text-nowrap">@p.SkuCount · từ @OrderFormat.Vnd(p.MinPrice)</td>
+                        <td class="text-nowrap">@OrderFormat.Time(current == ModerationStatus.Pending ? p.CreatedAt : p.ReviewedAt ?? p.CreatedAt)</td>
+                        <td>
+                            <span class="badge @ModerationText.Badge(p.Status)">@ModerationText.Label(p.Status)</span>
+                            @if (p.Status == ModerationStatus.Approved && !p.IsPublished) { <span class="badge text-bg-light">Người bán đang ẩn</span> }
+                        </td>
+                        <td class="pe-3 text-end">
+                            <a class="btn btn-sm @(p.Status == ModerationStatus.Pending ? "btn-primary" : "btn-outline-primary")" asp-action="Details" asp-route-id="@p.Id">
+                                @(p.Status == ModerationStatus.Pending ? "Xét duyệt" : "Xem")
+                            </a>
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+        @if (Model.PageCount > 1)
+        {
+            <div class="card-body d-flex justify-content-between align-items-center">
+                <span class="small text-muted">@Model.TotalCount sách · trang @Model.Page/@Model.PageCount</span>
+                <nav aria-label="Phân trang" class="d-flex gap-2">
+                    @if (Model.Page > 1) { <a class="bh-pill" asp-action="Index" asp-route-status="@current" asp-route-all="@all" asp-route-page="@(Model.Page - 1)">← Trang trước</a> }
+                    @if (Model.Page < Model.PageCount) { <a class="bh-pill" asp-action="Index" asp-route-status="@current" asp-route-all="@all" asp-route-page="@(Model.Page + 1)">Trang sau →</a> }
+                </nav>
+            </div>
+        }
+    }
+</div>

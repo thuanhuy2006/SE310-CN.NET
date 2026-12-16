@@ -102,6 +102,8 @@ try {
     if ($Action -eq 'Setup') {
         dotnet tool restore
         Assert-Success 'Tool restore'
+        dotnet restore $web
+        Assert-Success 'Project restore'
         dotnet ef database update --project $web
         Assert-Success 'Migrations'
         Invoke-DemoSql 'login.sql'

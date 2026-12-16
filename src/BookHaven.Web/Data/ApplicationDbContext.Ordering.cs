@@ -26,6 +26,10 @@ public partial class ApplicationDbContext
         var product = builder.Entity<Product>();
         product.HasOne<Category>().WithMany().HasForeignKey(x => x.CategoryId).OnDelete(DeleteBehavior.Restrict);
         product.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.SellerId).OnDelete(DeleteBehavior.Restrict);
+        // ADM-02: trạng thái kiểm duyệt lưu dạng chuỗi; dòng cũ mặc định Approved (migration AddProductModeration).
+        product.Property(x => x.ModerationStatus).HasConversion<string>().HasMaxLength(20).HasDefaultValue(ModerationStatus.Approved).HasSentinel((ModerationStatus)(-1));
+        product.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.ReviewedById).OnDelete(DeleteBehavior.Restrict);
+        product.HasIndex(x => x.ModerationStatus);
         var sku = builder.Entity<Sku>();
         sku.Property(x => x.Format).HasConversion<string>().HasMaxLength(20);
         sku.ToTable(t => t.HasCheckConstraint("CK_Sku_Stock", "[Stock] IS NULL OR [Stock] >= 0"));

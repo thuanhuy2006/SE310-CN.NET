@@ -135,7 +135,16 @@ else
                             }
                         </td>
                         <td>
-                            @if (book.IsPublished)
+                            @* ADM-02: sách chưa duyệt / bị từ chối / bị gỡ thì hiện trạng thái duyệt và lý do *@
+                            @if (book.ModerationStatus != ModerationStatus.Approved)
+                            {
+                                <span class="badge @ModerationText.Badge(book.ModerationStatus)">@ModerationText.Label(book.ModerationStatus)</span>
+                                @if (!string.IsNullOrEmpty(book.ModerationNote))
+                                {
+                                    <div class="small text-muted mt-1" style="max-width:16rem">Lý do: @book.ModerationNote</div>
+                                }
+                            }
+                            else if (book.IsPublished)
                             {
                                 <span class="badge text-bg-success">Đang bán</span>
                             }
@@ -151,13 +160,16 @@ else
                         <td class="text-end text-nowrap">
                             <div class="d-inline-flex gap-1">
                                 <a class="btn btn-sm btn-outline-primary" asp-action="Edit" asp-route-id="@book.Id">Sửa / SKU</a>
-                                <form method="post" asp-action="TogglePublish" class="d-inline">
-                                    <input type="hidden" name="id" value="@book.Id" />
-                                    <input type="hidden" name="returnUrl" value="@currentUrl" />
-                                    <button type="submit" class="btn btn-sm @(book.IsPublished ? "btn-outline-warning" : "btn-outline-success")">
-                                        @(book.IsPublished ? "Ẩn bán" : "Đăng bán")
-                                    </button>
-                                </form>
+                                @if (book.ModerationStatus != ModerationStatus.Removed)
+                                {
+                                    <form method="post" asp-action="TogglePublish" class="d-inline">
+                                        <input type="hidden" name="id" value="@book.Id" />
+                                        <input type="hidden" name="returnUrl" value="@currentUrl" />
+                                        <button type="submit" class="btn btn-sm @(book.IsPublished ? "btn-outline-warning" : "btn-outline-success")">
+                                            @(book.IsPublished ? "Ẩn bán" : "Đăng bán")
+                                        </button>
+                                    </form>
+                                }
                                 @if (book.CanHardDelete)
                                 {
                                     <form method="post" asp-action="Delete" class="d-inline" onsubmit="return confirm('Xóa hẳn sách này cùng các phiên bản SKU?');">

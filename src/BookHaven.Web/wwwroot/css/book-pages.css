@@ -1,0 +1,179 @@
+/* UI-04 (Hiệp): trang chi tiết sách, Tủ ebook, trình đọc ebook — theo mockup hình 3, 4, 5. Dùng chung bảng màu với storefront.css. */
+
+/* ---------- Dùng chung ---------- */
+.bh-pill--light { background: #faf8f5; border-color: #faf8f5; color: #141210; }
+.bh-pill--light:hover { background: #fff; color: #141210; }
+.bh-crumbs { display: flex; flex-wrap: wrap; gap: .45rem; margin-bottom: 1rem; color: rgba(250, 245, 235, 0.75); font-size: .82rem; }
+.bh-crumbs a { color: rgba(250, 245, 235, 0.92); }
+.bh-crumbs [aria-current] { color: rgba(250, 245, 235, 0.75); }
+
+/* Link trên thẻ sách / giỏ mini sang trang chi tiết */
+.bh-book-title a, .bh-cart-title a { color: inherit; text-decoration: none; }
+.bh-book-title a:hover, .bh-cart-title a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.bh-book-cover-wrap a { display: inline-flex; border-radius: 7px; }
+
+/* ---------- Chi tiết sách ---------- */
+.bh-detail {
+    display: flex;
+    flex-wrap: wrap;
+    gap: clamp(1.25rem, 4vw, 2.5rem);
+    margin-bottom: 1.5rem;
+    padding: clamp(1.25rem, 4vw, 2.25rem);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 1.75rem;
+    background: radial-gradient(circle at 20% 40%, rgba(148, 163, 184, 0.16) 0%, transparent 50%), linear-gradient(100deg, #080b11 0%, #101722 55%, #1a202c 100%);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+}
+.bh-detail-cover { flex: 0 1 15rem; display: flex; flex-direction: column; align-items: center; gap: 1.25rem; }
+.bh-detail-main { flex: 999 1 22rem; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: .75rem; }
+.foliom .bh-detail-title { margin: 0; font: 700 clamp(1.9rem, 4.5vw, 2.9rem)/1.1 'Noto Serif', Georgia, serif; overflow-wrap: anywhere; }
+
+.bh-buy { width: 100%; display: flex; flex-direction: column; gap: .9rem; margin-top: .35rem; }
+.bh-buy fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+.bh-buy legend { float: none; width: auto; margin-bottom: .55rem; padding: 0; }
+.bh-sku-list { display: flex; flex-direction: column; gap: .55rem; }
+.bh-sku {
+    display: flex;
+    align-items: center;
+    gap: .8rem;
+    padding: .8rem 1rem;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 1rem;
+    background: rgba(255, 255, 255, 0.04);
+    cursor: pointer;
+}
+.bh-sku:hover { border-color: rgba(244, 212, 161, 0.6); }
+.bh-sku:has(input:checked) { border-color: #f4d4a1; background: rgba(244, 212, 161, 0.08); }
+.bh-sku:has(input:focus-visible) { outline: 2px solid #f4d4a1; outline-offset: 2px; }
+.bh-sku.is-disabled { opacity: .55; cursor: not-allowed; }
+.bh-sku input { accent-color: #f4d4a1; flex: none; }
+.bh-sku-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.bh-sku-text small { color: rgba(250, 245, 235, 0.75); }
+.bh-sku-price { color: #f4d4a1; font-weight: 700; white-space: nowrap; }
+
+.bh-buy-row { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+.bh-qty { display: inline-flex; align-items: center; min-height: 2.75rem; border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 999px; }
+.bh-qty input {
+    width: 3rem;
+    border: 0;
+    background: transparent;
+    color: #fff;
+    text-align: center;
+    font: inherit;
+    font-weight: 600;
+    -moz-appearance: textfield;
+}
+.bh-qty input::-webkit-outer-spin-button, .bh-qty input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.bh-qty-btn { width: 2.75rem; height: 2.75rem; border: 0; background: transparent; color: #fff; font-size: 1.1rem; }
+.bh-qty-btn:hover { color: #f4d4a1; }
+
+.bh-detail-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr); gap: 1.5rem; align-items: start; }
+.bh-detail-desc { white-space: pre-line; color: rgba(250, 245, 235, 0.88); line-height: 1.7; }
+.bh-info { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .5rem 1rem; margin: 0; font-size: .9rem; }
+.bh-info dt { color: rgba(250, 245, 235, 0.72); font-weight: 500; }
+.bh-info dd { margin: 0; overflow-wrap: anywhere; font-weight: 600; }
+.bh-reviews { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .65rem; }
+.bh-review { padding: .85rem 1rem; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 1rem; background: rgba(0, 0, 0, 0.25); }
+.bh-review-head { display: flex; flex-wrap: wrap; gap: .5rem; align-items: baseline; margin: 0; font-size: .85rem; }
+.bh-review-body { margin: .4rem 0 0; color: rgba(250, 245, 235, 0.88); white-space: pre-line; }
+
+/* ---------- Tủ ebook ---------- */
+.bh-library { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr)); gap: 1rem; }
+.bh-library-item {
+    display: flex;
+    gap: 1.1rem;
+    padding: 1.1rem;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 1.4rem;
+    background: linear-gradient(180deg, rgba(24, 24, 28, 0.9) 0%, rgba(12, 12, 15, 0.97) 100%);
+}
+.bh-library-cover { flex: none; }
+.bh-library-cover .bh-book-cover { width: 5.25rem; height: 7.6rem; }
+.bh-library-body { min-width: 0; display: flex; flex-direction: column; gap: .3rem; }
+.bh-library-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: auto; padding-top: .5rem; }
+.bh-library-actions .bh-pill { min-height: 2.5rem; }
+.bh-library-empty { text-align: center; display: flex; flex-direction: column; align-items: center; gap: .5rem; }
+
+/* ---------- Trình đọc ---------- */
+.bh-reader { --bh-reader-font: 1.05rem; }
+.bh-reader-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .9rem 1.25rem;
+    margin-bottom: 1rem;
+    padding: .75rem 1rem;
+    border: 1px solid rgba(255, 255, 255, 0.13);
+    border-radius: 1.4rem;
+    background: rgba(255, 255, 255, 0.065);
+}
+.bh-reader-heading { flex: 1 1 14rem; min-width: 0; }
+.foliom .bh-reader-title { margin: 0; font: 700 1.15rem/1.3 'Noto Serif', Georgia, serif; overflow-wrap: anywhere; }
+.bh-reader-heading p { font-size: .8rem; }
+.bh-reader-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
+.bh-reader-tool { min-height: 2.5rem; padding: 0 .9rem; }
+.bh-reader-status { padding: .3rem .8rem; border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 999px; font-size: .78rem; font-weight: 700; }
+.bh-reader-status.is-owned { background: #faf8f5; border-color: #faf8f5; color: #141210; }
+
+.bh-reader-layout { display: grid; grid-template-columns: minmax(12rem, 15rem) minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+.bh-reader-toc { padding: 1rem; border: 1px solid rgba(255, 255, 255, 0.13); border-radius: 1.25rem; background: rgba(255, 255, 255, 0.05); }
+.bh-reader-toc ol { list-style: none; margin: .6rem 0 0; padding: 0; display: flex; flex-direction: column; gap: .25rem; }
+.bh-reader-toc a { display: block; padding: .5rem .7rem; border-radius: .75rem; color: rgba(250, 245, 235, 0.85); font-size: .84rem; text-decoration: none; }
+.bh-reader-toc a:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
+.bh-reader-toc a.is-active { background: rgba(255, 255, 255, 0.16); color: #fff; font-weight: 600; }
+.bh-reader-toc a.is-locked { color: rgba(250, 245, 235, 0.6); }
+
+.bh-reader-page {
+    position: relative;
+    overflow: hidden;
+    padding: clamp(1.25rem, 4vw, 2.5rem);
+    border: 1px solid rgba(255, 255, 255, 0.13);
+    border-radius: 1.5rem;
+    background: #0f1115;
+}
+.bh-reader-page > :not(.bh-reader-watermark) { position: relative; }
+.foliom .bh-reader-chapter { margin: .35rem 0 1.25rem; font: 700 clamp(1.4rem, 3vw, 1.9rem)/1.25 'Noto Serif', Georgia, serif; }
+.bh-reader-text { max-width: 42rem; font-family: 'Noto Serif', Georgia, serif; font-size: var(--bh-reader-font); line-height: 1.85; color: rgba(250, 245, 235, 0.92); }
+.bh-reader-text p { margin: 0 0 1.1em; }
+.bh-reader-locked { max-width: 36rem; display: flex; flex-wrap: wrap; gap: .75rem; padding: 1.25rem; border: 1px dashed rgba(244, 212, 161, 0.5); border-radius: 1rem; }
+.bh-reader-locked p { flex-basis: 100%; margin: 0; }
+.bh-reader-nav { display: flex; justify-content: space-between; gap: .75rem; margin-top: 2rem; }
+
+.bh-reader-watermark {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-around;
+    align-items: center;
+    pointer-events: none;
+    user-select: none;
+    color: rgba(255, 255, 255, 0.06);
+    font-size: 1.1rem;
+    font-weight: 700;
+    transform: rotate(-18deg) scale(1.3);
+    white-space: nowrap;
+}
+
+/* Nền sáng (nút trong thanh trình đọc) */
+.bh-reader.is-light .bh-reader-page { background: #f7f2e8; border-color: #e2d8c6; }
+.bh-reader.is-light .bh-reader-text, .bh-reader.is-light .bh-reader-chapter, .bh-reader.is-light .bh-reader-locked { color: #2a241c; }
+.bh-reader.is-light .bh-reader-page .bh-eyebrow { color: #8a5a1c; }
+.bh-reader.is-light .bh-reader-page .bh-pill { color: #2a241c; border-color: rgba(42, 36, 28, 0.35); background: rgba(42, 36, 28, 0.05); }
+.bh-reader.is-light .bh-reader-page .bh-pill--gold { color: #1b1712; background: #f4d4a1; border-color: #e3bd7f; }
+.bh-reader.is-light .bh-reader-watermark { color: rgba(42, 36, 28, 0.07); }
+
+.bh-pdf-frame {
+    width: 100%;
+    height: calc(100vh - 13rem);
+    min-height: 36rem;
+    border: 1px solid rgba(255, 255, 255, 0.13);
+    border-radius: 1.25rem;
+    background: #0f1115;
+}
+.bh-pill:disabled { opacity: 0.55; cursor: not-allowed; }
+
+@media (max-width: 991.98px) {
+    .bh-detail-grid { grid-template-columns: minmax(0, 1fr); }
+    .bh-reader-layout { grid-template-columns: minmax(0, 1fr); }
+}

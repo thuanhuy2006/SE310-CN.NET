@@ -35,6 +35,7 @@ internal static class SqlDemoSeed
         {
             await AdminBootstrap.InitializeAsync(services, config);
             await OrderingDemoSeed.InitializeAsync(services, config);
+            await CatalogDemoSeed.InitializeAsync(services);
             await AccountsDemoSeed.InitializeAsync(services, config);
             await StorefrontDemoSeed.InitializeAsync(services, config);
             var users = services.GetRequiredService<UserManager<ApplicationUser>>();
