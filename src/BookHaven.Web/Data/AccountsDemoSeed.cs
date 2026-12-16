@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 namespace BookHaven.Web.Data;
 
 /// <summary>
-/// Dữ liệu tài khoản demo (Hiệp) — CHỈ chạy ở Development + SQLite (xem Program.cs).
+/// Dữ liệu tài khoản demo (Hiệp) — Development, tự động với SQLite hoặc theo lệnh seed SQL (xem Program.cs).
 /// 1. Tạo shop đã duyệt cho 2 seller demo mà OrderingDemoSeed (Quý) tạo sẵn và đặt mật khẩu cho họ.
 /// 2. Tạo các tài khoản test theo role, dùng chung mật khẩu Admin nhập lúc khởi động (BootstrapAdmin:Password).
 ///
@@ -58,7 +58,7 @@ public static class AccountsDemoSeed
         await db.SaveChangesAsync();
     }
 
-    private static async Task<ApplicationUser> EnsureUserAsync(UserManager<ApplicationUser> users,
+    internal static async Task<ApplicationUser> EnsureUserAsync(UserManager<ApplicationUser> users,
         string email, string fullName, string password, params string[] roles)
     {
         var user = await users.FindByEmailAsync(email);
@@ -72,7 +72,7 @@ public static class AccountsDemoSeed
         return user;
     }
 
-    private static async Task EnsureShopAsync(ApplicationDbContext db, string ownerId, string name, ShopStatus status, DateTime now)
+    internal static async Task EnsureShopAsync(ApplicationDbContext db, string ownerId, string name, ShopStatus status, DateTime now)
     {
         if (await db.Shops.AnyAsync(s => s.OwnerId == ownerId) || db.Shops.Local.Any(s => s.OwnerId == ownerId)) return;
         db.Shops.Add(new Shop

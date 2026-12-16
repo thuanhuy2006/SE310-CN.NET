@@ -492,3 +492,7 @@ src/BookHaven.Web/App_Data/
 
 # Agent Bridge local state & configs
 .gptalks/
+
+# SQL Server demo backups
+*.bak
+/database/backups/

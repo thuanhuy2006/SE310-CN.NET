@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 namespace BookHaven.Web.Data;
 
 /// <summary>
-/// Dữ liệu demo cho storefront (chỉ Development + SQLite). Mỗi nhánh seed tự kiểm tra rỗng trước khi
+/// Dữ liệu demo cho storefront (Development, SQLite hoặc lệnh seed SQL). Mỗi nhánh seed tự kiểm tra rỗng trước khi
 /// thêm nên chạy lại start.ps1 trên database demo cũ không bị lỗi hay thêm trùng.
 /// </summary>
 public static class StorefrontDemoSeed

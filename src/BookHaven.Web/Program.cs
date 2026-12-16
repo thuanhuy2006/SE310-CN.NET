@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;              // MỚI
 using Microsoft.EntityFrameworkCore;
 
-var builder = WebApplication.CreateBuilder(args);
+var builder = WebApplication.CreateBuilder(args.Where(a => a != "--seed-sql-demo").ToArray());
 var sqlite = builder.Configuration["Database:Provider"] == "Sqlite";
 if (sqlite && !builder.Environment.IsDevelopment())
     throw new InvalidOperationException("SQLite chỉ dùng cho demo Development.");
@@ -66,6 +66,13 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+    if (args.Contains("--seed-sql-demo"))
+    {
+        if (sqlite || !app.Environment.IsDevelopment())
+            throw new InvalidOperationException("Seed SQL chỉ dành cho SQL Server Development.");
+        await SqlDemoSeed.RunAsync(scope.ServiceProvider, app.Configuration);
+        return;
+    }
     if (sqlite) await db.Database.EnsureCreatedAsync();
     await AdminBootstrap.InitializeAsync(scope.ServiceProvider, app.Configuration);
     if (sqlite) await OrderingDemoSeed.InitializeAsync(scope.ServiceProvider, app.Configuration);

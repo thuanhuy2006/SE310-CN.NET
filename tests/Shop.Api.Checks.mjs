@@ -81,7 +81,10 @@ try {
   const readJson = result => JSON.parse(result.body);
   const guest = session();
   assert.match((await guest('/', 200)).body, /href="\/shop\/"/);
-  await guest('/Home/Privacy', 200);
+  const privacy = await guest('/Home/Privacy', 301);
+  const policy = privacy.response.headers.get('location');
+  assert.match(policy, /^\/Home\/Policy(?:\?|\/)\S*bao-mat/i);
+  await guest(policy, 200);
   await guest('/Buyer/Catalog', 200);
   const shop = (await guest('/shop/', 200)).body;
   for (const [attribute, ext, mime] of [['src', 'js', /javascript/], ['href', 'css', /text\/css/]]) {
@@ -196,7 +199,10 @@ try {
     db.prepare('UPDATE Skus SET Price = ?, Stock = ? WHERE Id = ?').run(65432, 7, book.skuId);
     const original = 'Pride and Prejudice';
     const seller = db.prepare('SELECT SellerId, CategoryId FROM Products WHERE Id = (SELECT ProductId FROM Skus WHERE Id = ?)').get(book.skuId);
-    const { lastInsertRowid } = db.prepare('INSERT INTO Products (Title, CategoryId, SellerId, IsPublished) VALUES (?, ?, ?, 1)').run(original, seller.CategoryId, seller.SellerId);
+    const { lastInsertRowid } = db.prepare(`
+      INSERT INTO Products (Title, NormalizedTitle, CategoryId, SellerId, IsPublished, IsFeatured, FeaturedSortOrder, CreatedAt)
+      VALUES (?, ?, ?, ?, 1, 0, 0, CURRENT_TIMESTAMP)
+    `).run(original, original.toLowerCase(), seller.CategoryId, seller.SellerId);
     db.prepare('INSERT INTO Skus (ProductId, Name, Format, Price) VALUES (?, ?, ?, ?)').run(lastInsertRowid, 'EPUB · Standard Ebooks', 'Ebook', 1);
     return {
       baseline: ['Products', 'Skus', 'OrderGroups', 'Orders', 'OrderItems', 'CartItems'].map(table => db.prepare(`SELECT * FROM ${table} ORDER BY Id`).all()),

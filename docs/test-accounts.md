@@ -4,7 +4,9 @@
 > Muốn thêm tài khoản: thêm vào `src/BookHaven.Web/Data/AccountsDemoSeed.cs` rồi cập nhật bảng dưới.
 
 Các tài khoản được tạo **tự động mỗi lần chạy app ở Development + SQLite** (`bookhaven-demo.db`).
-Xóa database demo thì lần chạy sau chúng được tạo lại y như cũ. SQL Server / Production **không** có các tài khoản này.
+Xóa database demo thì lần chạy sau chúng được tạo lại y như cũ. SQL Server chỉ tạo các tài khoản này khi gọi lệnh [Setup dành cho demo](../database/README.md) ở Development. Production không tự tạo tài khoản mẫu.
+
+SQL demo có thêm các seller `shop1@bookhaven.local` đến `shop7@bookhaven.local`. Xem mật khẩu chung của bản SQL demo bằng `.\database\bookhaven.ps1 Password`. Phần dưới đây mô tả cách chạy SQLite.
 
 **Mật khẩu:** tất cả dùng chung **mật khẩu Admin nhập lúc khởi động** (`.\start.ps1` hỏi mật khẩu, hoặc biến
 môi trường `BootstrapAdmin__Password`). Repo không chứa mật khẩu nào. Chạy app mà không có mật khẩu Admin thì
