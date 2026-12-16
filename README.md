@@ -8,9 +8,9 @@ Phần khởi đầu của Thắng: CRUD thể loại sách tối đa 2 cấp tr
 .\start.ps1
 ```
 
-Yêu cầu .NET 10 SDK. Script nhận SDK cục bộ tại `%USERPROFILE%\.codex\runtimes\dotnet-10` nếu có. Mở http://localhost:5100, đăng nhập `admin@bookhaven.local` bằng mật khẩu nhập lúc khởi động, chọn **Thể loại sách**. Những lần sau dùng mật khẩu lần đầu; script không đổi mật khẩu tài khoản đã tồn tại. Không có mật khẩu mặc định trong repo.
+Yêu cầu .NET 10 SDK và ASP.NET Core Runtime 10.0.16 trở lên trong nhánh 10.0 để dùng bản vá Identity. SDK 10.0.405 đã kèm runtime này. Kiểm tra bằng `dotnet --list-runtimes`. Script nhận SDK cục bộ tại `%USERPROFILE%\.codex\runtimes\dotnet-10` nếu có. Mở http://localhost:5100, đăng nhập `admin@bookhaven.local` bằng mật khẩu nhập lúc khởi động, chọn **Thể loại sách**. Những lần sau dùng mật khẩu lần đầu; script không đổi mật khẩu tài khoản đã tồn tại. Không có mật khẩu mặc định trong repo.
 
-Máy hiện tại không có SQL Server. Development dùng SQLite `bookhaven-demo.db` (bỏ qua trong Git), tự tạo schema lần đầu; dữ liệu giữ sau khi tắt app. Không chạy migration SQL Server lên SQLite. Khi schema thay đổi, tạo database demo mới hoặc chuyển sang SQL Server; không xóa database có dữ liệu cần giữ.
+Development mặc định dùng SQLite `bookhaven-demo.db` (bỏ qua trong Git), tự tạo schema lần đầu; dữ liệu giữ sau khi tắt app. Không chạy migration SQL Server lên SQLite. Khi schema thay đổi, tạo database demo mới hoặc chuyển sang SQL Server; không xóa database có dữ liệu cần giữ.
 
 ## Cửa hàng (Razor)
 
@@ -26,6 +26,17 @@ dotnet run --project tests/BookHaven.Orders.Checks
 dotnet run --project tests/BookHaven.Finance.Checks
 dotnet run --project tests/BookHaven.Accounts.Checks
 ```
+
+## SQL Server demo, dữ liệu mẫu và backup (phần 3)
+
+Trên Windows với Docker Desktop đang chạy, dùng PowerShell tại thư mục chứa BookHaven.sln.
+
+```powershell
+.\database\bookhaven.ps1 Setup
+.\database\bookhaven.ps1 Run
+```
+
+Mở http://localhost:5101. Xem [hướng dẫn SQL Server](database/README.md) để lấy mật khẩu, thử 5.000 sách, sao lưu, phục hồi và đối chiếu. `start.ps1` vẫn dùng SQLite mặc định ở cổng 5100.
 
 ## SQL Server của nhóm
 
@@ -55,7 +66,7 @@ Kiểm tra CRUD, tên rỗng/dài/trùng, cha không tồn tại, cấp 3, tự 
 - Nhánh hiện tại: feature/ADM-03-categories. PR về develop khi nhóm có nhánh đó, một người khác review.
 - Tiếp theo: SEL-02 sách/SKU. Phí hoa hồng thuộc phần Quý.
 
-Đã đạt: build không warning/error, 15 kiểm tra nghiệp vụ với SQLite, 16 kiểm tra HTTP (đăng nhập, CRUD, cây 2 cấp, CSRF, encode XSS). Migration SQL Server và script idempotent sinh thành công; chưa chạy trên SQL Server thực tế. UI/demo trước được giữ trong workspace bên ngoài repo.
+Đã đạt: build không warning/error, 15 kiểm tra nghiệp vụ với SQLite, 16 kiểm tra HTTP (đăng nhập, CRUD, cây 2 cấp, CSRF, encode XSS). Đã chạy cả 11 migration trên SQL Server 2022 Developer trong Docker. UI/demo trước được giữ trong workspace bên ngoài repo.
 
 ## Giỏ hàng, checkout, thanh toán, đơn hàng (Quý)
 

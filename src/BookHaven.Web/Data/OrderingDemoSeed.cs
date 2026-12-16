@@ -9,8 +9,8 @@ using Microsoft.EntityFrameworkCore;
 namespace BookHaven.Web.Data;
 
 /// <summary>
-/// Dữ liệu demo cho SQLite Development; giữ nguyên SKU cũ, bổ sung các ấn bản mới nếu thiếu.
-/// Seed chính thức 200–500 đầu sách là phần của Thắng.
+/// Dữ liệu demo cho Development; giữ nguyên SKU cũ, bổ sung các ấn bản mới nếu thiếu.
+/// SqlDemoSeed bổ sung danh mục lớn cho SQL Server.
 /// </summary>
 public static class OrderingDemoSeed
 {

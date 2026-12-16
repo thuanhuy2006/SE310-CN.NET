@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 namespace BookHaven.Web.Data;
 
 /// <summary>
-/// UI-02 (Hiệp): bổ sung tác giả + mô tả ngắn cho sách demo (chỉ Development + SQLite), chạy sau OrderingDemoSeed.
+/// UI-02 (Hiệp): bổ sung tác giả + mô tả ngắn cho sách demo (Development, SQLite hoặc lệnh seed SQL), chạy sau OrderingDemoSeed.
 /// Chỉ điền vào sách chưa có tác giả, nên chạy lại nhiều lần không ghi đè dữ liệu seller đã sửa.
 /// NXB, năm xuất bản, số trang, ISBN để trống: đây là thông tin của từng ấn bản, seller tự nhập (không bịa số liệu).
 /// Riêng 6 ấn bản Standard Ebooks (DemoEditions) có sẵn ảnh bìa trong wwwroot/covers và NXB là Standard Ebooks.
