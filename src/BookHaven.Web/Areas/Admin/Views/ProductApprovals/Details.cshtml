@@ -3,6 +3,19 @@
 @{
     ViewData["Title"] = "Duyệt sách: " + Model.Title;
     var visible = Model.IsPublished && Model.Status == ModerationStatus.Approved;
+    var missingFiles = Model.MissingEbookFileCount;
+    var hasEbook = Model.Skus.Any(s => s.Format == BookFormat.Ebook);
+    var approveHint = Model.Skus.Count == 0 ? "Sách chưa có phiên bản nào nên chưa duyệt được."
+        : missingFiles > 0 ? $"Còn {missingFiles} phiên bản ebook chưa có tệp PDF nên chưa duyệt được. Người bán cần tải tệp lên trước."
+        : "Sách hiện trên sàn ngay nếu người bán đang bật hiển thị.";
+}
+@functions {
+    private static string FileSize(long? bytes) => bytes switch
+    {
+        null => "",
+        < 1024 * 1024 => $"{Math.Max(1, bytes.Value / 1024)} KB",
+        _ => $"{bytes.Value / 1024d / 1024d:0.#} MB"
+    };
 }
 
 <nav class="bh-crumbs" aria-label="Đường dẫn">
@@ -70,7 +83,7 @@
             {
                 <div class="table-responsive">
                     <table class="table align-middle">
-                        <thead><tr><th class="ps-3">Tên phiên bản</th><th>Định dạng</th><th class="text-end">Giá</th><th class="pe-3 text-end">Tồn kho</th></tr></thead>
+                        <thead><tr><th class="ps-3">Tên phiên bản</th><th>Định dạng</th><th class="text-end">Giá</th><th class="text-end">Tồn kho</th><th class="pe-3">Tệp ebook</th></tr></thead>
                         <tbody>
                         @foreach (var s in Model.Skus)
                         {
@@ -78,12 +91,36 @@
                                 <td class="ps-3">@s.Name</td>
                                 <td>@OrderFormat.Format(s.Format)</td>
                                 <td class="text-end text-nowrap">@OrderFormat.Vnd(s.Price)</td>
-                                <td class="pe-3 text-end">@(s.Format == BookFormat.Ebook ? "Không giới hạn" : s.Stock?.ToString())</td>
+                                <td class="text-end">@(s.Format == BookFormat.Ebook ? "Không giới hạn" : s.Stock?.ToString())</td>
+                                <td class="pe-3">
+                                    @if (s.Format != BookFormat.Ebook)
+                                    {
+                                        <span class="text-muted">—</span>
+                                    }
+                                    else if (s.HasEbookFile)
+                                    {
+                                        <div class="small text-break">@s.EbookFileName · @FileSize(s.EbookSizeBytes)</div>
+                                        <a asp-action="EbookPdf" asp-route-skuId="@s.Id" target="_blank" rel="noopener">Xem PDF</a>
+                                        @if (s.HasLicenseImage)
+                                        {
+                                            <span aria-hidden="true">·</span>
+                                            <a asp-action="LicenseImage" asp-route-skuId="@s.Id" target="_blank" rel="noopener">Xem giấy tờ</a>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <span class="text-danger fw-semibold">Chưa có tệp</span>
+                                    }
+                                </td>
                             </tr>
                         }
                         </tbody>
                     </table>
                 </div>
+                @if (hasEbook)
+                {
+                    <div class="card-body pt-0 small text-muted">Với ebook: mở tệp PDF và giấy tờ quyền phân phối để kiểm tra trước khi duyệt.</div>
+                }
             }
         </div>
     </div>
@@ -106,10 +143,10 @@
                 @if (Model.Status != ModerationStatus.Approved)
                 {
                     <form asp-action="Approve" asp-route-id="@Model.Id" method="post">
-                        <button type="submit" class="btn btn-success w-100" disabled="@(Model.Skus.Count == 0)">
+                        <button type="submit" class="btn btn-success w-100" disabled="@(Model.Skus.Count == 0 || missingFiles > 0)">
                             @(Model.Status == ModerationStatus.Removed ? "Khôi phục (duyệt lại)" : "Duyệt sách")
                         </button>
-                        <div class="form-text">@(Model.Skus.Count == 0 ? "Sách chưa có phiên bản nào nên chưa duyệt được." : "Sách hiện trên sàn ngay nếu người bán đang bật hiển thị.")</div>
+                        <div class="form-text@(missingFiles > 0 ? " text-danger" : "")">@approveHint</div>
                     </form>
                 }
                 @if (Model.Status == ModerationStatus.Pending)

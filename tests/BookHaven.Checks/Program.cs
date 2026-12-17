@@ -337,7 +337,11 @@ try
         IncludePhysical = true, PhysicalSkuName = "Bìa mềm", PhysicalPrice = 100_000, PhysicalStock = 5,
         IncludeEbook = true, EbookSkuName = "Ebook PDF", EbookPrice = 50_000
     });
-    await moderation.ApproveAsync(ebBookId, admin.Id);
+    // P1-06: sách có SKU ebook chưa có tệp thì không duyệt được (kiểm tra ở mục "P1-06" bên dưới).
+    // Ở đây đặt thẳng Approved, giống sách cũ đã duyệt trước khi có quy tắc này, để thử luồng "upload lần đầu → về Chờ duyệt".
+    var ebProduct = await db.Products.SingleAsync(p => p.Id == ebBookId);
+    ebProduct.ModerationStatus = ModerationStatus.Approved;
+    await db.SaveChangesAsync();
     var ebDetail = (await catalog.GetAsync(sellerA.Id, ebBookId))!;
     var ebSkuId = ebDetail.Skus.Single(s => s.Format == BookFormat.Ebook).Id;
     var paperForEbSkuId = ebDetail.Skus.Single(s => s.Format == BookFormat.Physical).Id;
@@ -376,6 +380,35 @@ try
     await EReject(() => checkout.PlaceOrderAsync(buyer.Id, new CheckoutForm { RecipientName = "Người mua", Phone = "0900000000", Address = "1 Đường A, TP.HCM", PaymentMethod = PaymentMethod.VnPay }),
         "Checkout blocks converted ebook SKU without EbookFile");
     await cartService.RemoveAsync(buyer.Id, cartAfterFormatSwitch.Shops.SelectMany(s => s.Lines).Single(l => l.SkuId == paperForEbSkuId).CartItemId);
+
+    // P1-06: Admin không duyệt được sách có SKU ebook chưa có tệp; trang duyệt thấy tên, dung lượng tệp và mở được PDF, ảnh giấy tờ.
+    var noFileBookId = await catalog.CreateAsync(sellerA.Id, new SellerProductCreateForm
+    {
+        Title = "Sách ebook chờ tệp", CategoryId = catLit.Id, IsPublished = true,
+        IncludePhysical = false, IncludeEbook = true, EbookSkuName = "Ebook PDF", EbookPrice = 40_000
+    });
+    var noFileDetail = (await moderation.GetAsync(noFileBookId))!;
+    var noFileSku = noFileDetail.Skus.Single();
+    ECheck(noFileSku.Format == BookFormat.Ebook && !noFileSku.HasEbookFile && noFileDetail.MissingEbookFileCount == 1,
+        "P1-06: Admin detail flags ebook SKU without file");
+    await EReject(() => moderation.ApproveAsync(noFileBookId, admin.Id), "P1-06: Admin cannot approve a book whose ebook SKU has no file");
+    ECheck((await db.Products.AsNoTracking().SingleAsync(p => p.Id == noFileBookId)).ModerationStatus == ModerationStatus.Pending,
+        "P1-06: Blocked approval keeps the book Pending");
+    var noFilePdf = await fileStore.SavePdfAsync(MemUpload("cho-duyet.pdf", "application/pdf", validPdfBytes));
+    var noFileLic = await fileStore.SaveLicenseImageAsync(MemUpload("giay-to.png", "image/png", validPngBytes));
+    await catalog.SetEbookFileAsync(sellerA.Id, noFileBookId, noFileSku.Id, noFilePdf.StoredName, noFilePdf.OriginalName, noFilePdf.SizeBytes, noFileLic);
+    var withFileDetail = (await moderation.GetAsync(noFileBookId))!;
+    var withFileSku = withFileDetail.Skus.Single();
+    ECheck(withFileSku.HasEbookFile && withFileSku.HasLicenseImage && withFileSku.EbookFileName == "cho-duyet.pdf"
+        && withFileSku.EbookSizeBytes == validPdfBytes.Length && withFileDetail.MissingEbookFileCount == 0,
+        "P1-06: Admin detail shows PDF name, size and license image after upload");
+    var adminFile = await moderation.GetEbookFileAsync(noFileSku.Id);
+    ECheck(fileStore.OpenPdf(adminFile?.StoredName) is not null && fileStore.OpenLicenseImage(adminFile?.LicenseImageName) is not null,
+        "P1-06: Admin can open the PDF and the license image");
+    ECheck(await moderation.GetEbookFileAsync(paperForEbSkuId) is null, "P1-06: SKU without file returns no ebook file");
+    await moderation.ApproveAsync(noFileBookId, admin.Id);
+    ECheck((await db.Products.AsNoTracking().SingleAsync(p => p.Id == noFileBookId)).ModerationStatus == ModerationStatus.Approved,
+        "P1-06: Book is approved once the ebook file is uploaded");
 
     // 3. Đặt mua ebook qua Checkout + thanh toán VNPay giả lập → tự cấp quyền thật (P2-05)
     var realLicenses = new EbookLicenseService(db, TimeProvider.System);

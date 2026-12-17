@@ -17,13 +17,22 @@ public sealed record ModerationListResult(
     public int PageCount => Math.Max(1, (TotalCount + PageSize - 1) / PageSize);
 }
 
-public sealed record ModerationSku(int Id, string Name, BookFormat Format, long Price, int? Stock);
+/// <summary>
+/// 1 phiên bản bán trên trang duyệt. P1-06: với SKU ebook có thêm thông tin tệp PDF và ảnh giấy tờ quyền phân phối
+/// (các tham số tệp để cuối, có giá trị mặc định, để code tạo ModerationSku cũ vẫn chạy).
+/// </summary>
+public sealed record ModerationSku(int Id, string Name, BookFormat Format, long Price, int? Stock,
+    bool HasEbookFile = false, string? EbookFileName = null, long? EbookSizeBytes = null, bool HasLicenseImage = false);
 
 public sealed record ModerationDetail(
     int Id, string Title, string? Author, string? Publisher, int? PublishYear, int? PageCount, string? Isbn,
     string? Description, string? CoverUrl, string SellerId, string SellerName, string? SellerEmail, string CategoryName,
     ModerationStatus Status, string? Note, bool IsPublished, DateTime CreatedAt, DateTime? ReviewedAt, string? ReviewedByEmail,
-    IReadOnlyList<ModerationSku> Skus);
+    IReadOnlyList<ModerationSku> Skus)
+{
+    /// <summary>P1-06: số phiên bản ebook chưa có tệp PDF. Lớn hơn 0 thì không duyệt được.</summary>
+    public int MissingEbookFileCount => Skus.Count(s => s.Format == BookFormat.Ebook && !s.HasEbookFile);
+}
 
 /// <summary>Kết quả 1 quyết định — controller dùng để gửi thông báo cho seller.</summary>
 public sealed record ModerationOutcome(int ProductId, string Title, string SellerId, ModerationStatus Status, string? Note);
@@ -31,6 +40,7 @@ public sealed record ModerationOutcome(int ProductId, string Title, string Selle
 /// <summary>
 /// ADM-02 / BR-15: Admin duyệt sách mới, từ chối (bắt buộc lý do) hoặc gỡ sách vi phạm đang bán (bắt buộc lý do).
 /// Duyệt được sách đang chờ, bị từ chối hoặc bị gỡ (khôi phục). Từ chối chỉ áp cho sách đang chờ. Gỡ chỉ áp cho sách đã duyệt.
+/// P1-06: Admin xem được tệp PDF + ảnh giấy tờ quyền phân phối của từng SKU ebook; không duyệt được khi còn SKU ebook chưa có tệp.
 /// </summary>
 public sealed class ProductModerationService(ApplicationDbContext db, TimeProvider clock)
 {
@@ -79,11 +89,23 @@ public sealed class ProductModerationService(ApplicationDbContext db, TimeProvid
         var reviewer = p.ReviewedById is null ? null
             : await db.Users.AsNoTracking().Where(u => u.Id == p.ReviewedById).Select(u => u.Email).SingleOrDefaultAsync(ct);
         var category = await db.Categories.AsNoTracking().Where(c => c.Id == p.CategoryId).Select(c => c.Name).SingleOrDefaultAsync(ct);
+        var skuIds = p.Skus.Select(s => s.Id).ToList();
+        var files = await db.EbookFiles.AsNoTracking().Where(f => skuIds.Contains(f.SkuId)).ToDictionaryAsync(f => f.SkuId, ct);
+        ModerationSku ToRow(Sku s)
+        {
+            var file = files.GetValueOrDefault(s.Id);
+            return new ModerationSku(s.Id, s.Name, s.Format, s.Price, s.Stock,
+                file is not null, file?.OriginalName, file?.SizeBytes, !string.IsNullOrEmpty(file?.LicenseImageName));
+        }
         return new ModerationDetail(p.Id, p.Title, p.Author, p.Publisher, p.PublishYear, p.PageCount, p.Isbn, p.Description,
             p.CoverImagePath, p.SellerId, sellerNames.GetValueOrDefault(p.SellerId, "Người bán"), sellerEmail, category ?? "",
             p.ModerationStatus, p.ModerationNote, p.IsPublished, p.CreatedAt, p.ReviewedAt, reviewer,
-            p.Skus.OrderBy(s => s.Format).ThenBy(s => s.Price).Select(s => new ModerationSku(s.Id, s.Name, s.Format, s.Price, s.Stock)).ToList());
+            p.Skus.OrderBy(s => s.Format).ThenBy(s => s.Price).Select(ToRow).ToList());
     }
+
+    /// <summary>P1-06: tệp ebook của 1 SKU để Admin mở PDF / ảnh giấy tờ (null nếu chưa có).</summary>
+    public Task<EbookFile?> GetEbookFileAsync(int skuId, CancellationToken ct = default) =>
+        db.EbookFiles.AsNoTracking().SingleOrDefaultAsync(f => f.SkuId == skuId, ct);
 
     public Task<ModerationOutcome> ApproveAsync(int productId, string adminId, CancellationToken ct = default) =>
         DecideAsync(productId, adminId, null, ModerationStatus.Approved,
@@ -105,6 +127,16 @@ public sealed class ProductModerationService(ApplicationDbContext db, TimeProvid
         if (!allowedFrom.Contains(product.ModerationStatus)) throw new ValidationException(notAllowedMessage);
         if (target == ModerationStatus.Approved && !await db.Skus.AnyAsync(s => s.ProductId == productId, ct))
             throw new ValidationException("Sách chưa có phiên bản bán nào nên chưa duyệt được.");
+        if (target == ModerationStatus.Approved)
+        {
+            // P1-06: ebook chưa có tệp PDF thì người mua mua xong không có gì để đọc.
+            var missing = await db.Skus
+                .Where(s => s.ProductId == productId && s.Format == BookFormat.Ebook && !db.EbookFiles.Any(f => f.SkuId == s.Id))
+                .OrderBy(s => s.Id).Select(s => s.Name).ToListAsync(ct);
+            if (missing.Count > 0)
+                throw new ValidationException($"Phiên bản ebook chưa có tệp PDF: {string.Join(", ", missing)}. " +
+                    "Người bán cần tải tệp PDF và ảnh giấy tờ quyền phân phối lên trước khi duyệt.");
+        }
 
         product.ModerationStatus = target;
         product.ModerationNote = note;
