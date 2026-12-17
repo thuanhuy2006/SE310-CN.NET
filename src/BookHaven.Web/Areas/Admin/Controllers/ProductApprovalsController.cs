@@ -5,14 +5,17 @@ using BookHaven.Web.Models.Catalog;
 using BookHaven.Web.Services.Accounts;
 using BookHaven.Web.Services.Catalog;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Net.Http.Headers;
 
 namespace BookHaven.Web.Areas.Admin.Controllers;
 
 /// <summary>
 /// ADM-02 / BR-15: kiểm duyệt sách. Danh sách lọc theo trạng thái (mặc định Chờ duyệt), trang chi tiết,
 /// Duyệt / Từ chối (bắt buộc lý do) / Gỡ sách vi phạm đang bán (bắt buộc lý do). Theo mẫu SellerApprovalsController.
+/// P1-06: xem tệp PDF ebook và ảnh giấy tờ quyền phân phối (lưu ngoài wwwroot, chỉ Admin mở được qua controller này).
 /// </summary>
-public class ProductApprovalsController(ProductModerationService moderation, NotificationCenter notifier) : AdminBaseController
+public class ProductApprovalsController(ProductModerationService moderation, NotificationCenter notifier, IEbookFileStore ebookFiles)
+    : AdminBaseController
 {
     private string AdminId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
 
@@ -26,6 +29,27 @@ public class ProductApprovalsController(ProductModerationService moderation, Not
     {
         var product = await moderation.GetAsync(id, ct);
         return product is null ? NotFound() : View(product);
+    }
+
+    /// <summary>P1-06: mở tệp PDF ebook của 1 SKU ngay trong trình duyệt.</summary>
+    [HttpGet]
+    public async Task<IActionResult> EbookPdf(int skuId, CancellationToken ct)
+    {
+        var file = await moderation.GetEbookFileAsync(skuId, ct);
+        if (file is null || ebookFiles.OpenPdf(file.StoredName) is not { } opened) return NotFound();
+        Response.Headers.CacheControl = "no-store";
+        Response.Headers.ContentDisposition = new ContentDispositionHeaderValue("inline") { FileNameStar = file.OriginalName }.ToString();
+        return PhysicalFile(opened.Path, opened.ContentType, enableRangeProcessing: true);
+    }
+
+    /// <summary>P1-06: ảnh giấy tờ quyền phân phối của 1 SKU ebook.</summary>
+    [HttpGet]
+    public async Task<IActionResult> LicenseImage(int skuId, CancellationToken ct)
+    {
+        var file = await moderation.GetEbookFileAsync(skuId, ct);
+        if (file is null || ebookFiles.OpenLicenseImage(file.LicenseImageName) is not { } opened) return NotFound();
+        Response.Headers.CacheControl = "no-store";
+        return PhysicalFile(opened.Path, opened.ContentType);
     }
 
     [HttpPost, ValidateAntiForgeryToken]

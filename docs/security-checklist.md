@@ -59,7 +59,21 @@ Mọi truy vấn theo id đều lọc thêm theo người đang đăng nhập (`
 | Tệp tải lên | `ShopDocumentStore`, `ReturnEvidenceStore`, `BookCoverStore` | **Đạt.** Kiểm tra đuôi, dung lượng, magic bytes; tên tệp là GUID do server sinh; chặn path traversal bằng `Path.GetFullPath` |
 | Không commit dữ liệu thật | `.gitignore` bỏ `App_Data/`, `wwwroot/uploads/covers/`, `bookhaven-demo.db` | **Đạt** |
 
-## 7. Trang lỗi (NFR-12)
+## 7. Tệp ebook (SEL-11, BUY-18, BR-18, NFR-08)
+
+Bổ sung ngày 17/12/2026 (PR `fix/P1-06-duyet-ebook`). Cột "Kết quả" do người thử điền sau khi chạy thật.
+
+| Kiểm tra | Cách làm | Kết quả |
+|---|---|---|
+| PDF và ảnh giấy tờ lưu ngoài `wwwroot` | `EbookFileStore` lưu `App_Data/ebooks`, tên tệp là GUID, kiểm tra đuôi, dung lượng, chữ ký `%PDF-` / magic bytes ảnh, chặn path traversal. Mở thẳng `/App_Data/ebooks/<tên tệp>` | **Đạt** (kiểm tra tự động trong `tests/BookHaven.Checks`). Thử thật 17/12: tệp PDF và ảnh có trên đĩa, nhưng mở thẳng `/App_Data/ebooks/<tên tệp>` (cả khi chưa đăng nhập và khi là Admin), `/ebooks/<tên tệp>`, `/..%2FApp_Data/...` đều trả 404 |
+| Chỉ người đã mua đọc, tải được | `buyer.test@` mở `/Buyer/Library/Viewer/{skuId}`, `/Buyer/Library/File/{skuId}` của ebook chỉ `buyer@` mua | **Đạt.** Thử thật 17/12 với SKU 67: `buyer.test@` nhận 404 "Không tìm thấy trang" ở cả 2 link; `buyer@` mở được (200, `application/pdf`); khách bị chuyển sang trang đăng nhập. Mở `File` không trừ lượt tải |
+| Hoàn tiền thì mất quyền | Sau khi thu hồi quyền (đổi trả ebook được chấp nhận), người mua mở lại 2 link trên | **Đạt** (kiểm tra tự động `Revoked license blocks ...`). Chưa thử tay vì phải tạo và duyệt 1 đơn đổi trả ebook; thử trong test trọn luồng (P5-08) |
+| Tối đa 5 lượt tải | Tải lần thứ 6 | **Đạt** (kiểm tra tự động `6th download rejected`) |
+| Ảnh giấy tờ quyền phân phối chỉ Admin xem | Seller và buyer mở `/Admin/ProductApprovals/LicenseImage?skuId=…` và `/Admin/ProductApprovals/EbookPdf?skuId=…` | **Đạt.** Thử thật 17/12 với SKU 73 (sách chờ duyệt) và SKU 67: `seller.test@`, `buyer.test@`, `buyer@` đều bị chuyển sang trang "Không có quyền truy cập"; khách bị chuyển sang trang đăng nhập. Admin nhận PDF (`application/pdf`, mở trong trình duyệt) và ảnh (`image/png`); SKU không có tệp trả 404 |
+| Không duyệt ebook thiếu tệp | Admin bấm Duyệt sách có bản ebook chưa có tệp | **Đạt** (kiểm tra tự động `P1-06: Admin cannot approve ...`); nút Duyệt bị khóa trên giao diện |
+| Không lưu bộ nhớ đệm | Header của các trang và tệp trên | **Đạt.** Thử thật 17/12: `EbookPdf`, `LicenseImage` (Admin) và `Library/File` trả `Cache-Control: no-store`; `Library/Viewer` trả `no-cache, no-store` |
+
+## 8. Trang lỗi (NFR-12)
 
 | Kiểm tra | Kết quả |
 |---|---|
