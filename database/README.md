@@ -34,7 +34,7 @@ Xem thêm [tài khoản của nhóm](../docs/test-accounts.md). Dùng Ctrl+C đ�
 .\database\bookhaven.ps1 Check
 ```
 
-Trên database mới, cấu hình mặc định tạo 14 tài khoản, 10 shop đã duyệt, 1 shop chờ duyệt, 300 đầu sách, 332 SKU, 22 đơn và 16 vận đơn. Bộ dữ liệu chung gồm 1 đơn kèm đánh giá và 1 đơn có 2 ebook. 20 đơn COD còn lại được tạo qua giỏ hàng và checkout, có các bước xác nhận, giao, hoàn tất hoặc hủy. Các tên sách bổ sung theo tập là dữ liệu giả lập. Không tạo tệp ebook.
+Trên database mới, cấu hình mặc định tạo 14 tài khoản, 10 shop đã duyệt, 1 shop chờ duyệt, 300 đầu sách, 332 SKU, 22 đơn và 16 vận đơn. Bộ dữ liệu chung gồm 1 đơn kèm đánh giá và 1 đơn có 2 ebook. 20 đơn COD còn lại được tạo qua giỏ hàng và checkout, có các bước xác nhận, giao, hoàn tất hoặc hủy. Các tên sách bổ sung theo tập là dữ liệu giả lập. Ngoài ra có 3 sách **chờ duyệt** của Shop Test (`seller.test@`) để demo kiểm duyệt, và mọi SKU ebook được gắn 1 bản sao PDF mẫu cùng ảnh giấy tờ mẫu (`src/BookHaven.Web/Data/SeedFiles`, lưu vào `src/BookHaven.Web/App_Data/ebooks`), nên mua, đọc và tải ebook được ngay.
 
 `-Books` từ 200 đến 500 chọn BookHavenDemo. Từ 1000 đến 5000 chọn BookHavenPerf. Số lượng là mức tối thiểu. Chạy lại không xóa sách nếu giảm số lượng. Seed nhận diện sách theo tên, shop theo chủ và đơn theo ghi chú `BookHaven demo #NN` của buyer mẫu. Không sửa các ghi chú này nếu cần chạy lại. Đơn dùng giao dịch riêng theo nghiệp vụ. Nếu seed bị gián đoạn, kiểm tra giỏ buyer và các đơn đã tạo trước khi chạy lại. Script không tự dọn giỏ.
 
@@ -62,10 +62,39 @@ $copy = 'BookHavenTest_' + (Get-Date -Format yyyyMMdd_HHmmss)
 .\database\bookhaven.ps1 Compare -Target $copy
 ```
 
-- `backup.sql` tạo bản full COPY_ONLY có CHECKSUM, nén và RESTORE VERIFYONLY. Sau đó script xuất .bak từ container ra `database/backups`. Sao chép bản cần giữ sang nơi lưu trữ an toàn khác máy. Backup chỉ chứa CSDL. Ảnh, ebook và tệp upload nằm ngoài CSDL phải được lưu riêng.
+- `backup.sql` tạo bản full COPY_ONLY có CHECKSUM, nén (trừ bản Express/LocalDB, không hỗ trợ nén) và RESTORE VERIFYONLY. Sau đó script xuất .bak từ container ra `database/backups`. Sao chép bản cần giữ sang nơi lưu trữ an toàn khác máy. Backup chỉ chứa CSDL. Ảnh, ebook và tệp upload nằm ngoài CSDL phải được lưu riêng.
 - `restore.sql` kiểm tra checksum, chuyển file dữ liệu và log sang đường dẫn mới rồi chạy DBCC CHECKDB. Script từ chối database đích đã tồn tại. Các file logic theo mặc định của EF là tên database nguồn và tên đó cộng `_log`. Phục hồi trên SQL Server mới cần ánh xạ lại login nếu khác máy.
 - `compare.sql` đối chiếu mọi dòng theo hai chiều trên tất cả bảng dbo của BookHaven. Nếu nguồn đã thay đổi sau backup thì kết quả có thể khác. Script không đồng bộ hoặc ghi đè. Bản phục hồi có tên riêng để kiểm tra trong SSMS.
 - Khi sao lưu, phục hồi hoặc so sánh BookHavenPerf, thêm `-Books 5000` vào cả ba lệnh và chọn file `BookHavenPerf_*.bak`.
+
+## Chạy bằng SQL Server LocalDB (không cần Docker)
+
+Dùng khi máy không có Docker, ví dụ máy demo. Cần .NET 10 bản mới nhất và SQL Server LocalDB (`sqllocaldb info` để kiểm tra). Chạy từ thư mục có `BookHaven.sln`. Tên database phải là `BookHavenDemo` (200–500 sách) hoặc `BookHavenPerf` (1.000–5.000 sách), lệnh nạp dữ liệu từ chối tên khác.
+
+```powershell
+$env:ASPNETCORE_ENVIRONMENT = 'Development'; $env:DOTNET_ENVIRONMENT = 'Development'
+$env:Database__Provider = 'SqlServer'
+$env:ConnectionStrings__DefaultConnection = 'Server=(localdb)\mssqllocaldb;Database=BookHavenDemo;Trusted_Connection=True;TrustServerCertificate=True'
+$env:BootstrapAdmin__Email = 'admin@bookhaven.local'
+$env:BootstrapAdmin__Password = '<mật khẩu tự chọn>'   # dùng chung cho mọi tài khoản mẫu
+dotnet tool restore
+dotnet ef database update --project src/BookHaven.Web
+dotnet run --project src/BookHaven.Web --no-launch-profile -- --seed-sql-demo
+dotnet run --project src/BookHaven.Web --no-launch-profile --urls http://localhost:5100
+```
+
+- Lệnh `--seed-sql-demo` nạp dữ liệu rồi thoát. Chạy lại không tạo trùng. Muốn 1.000 sách: đổi `Database=BookHavenPerf` và đặt `$env:Demo__Books = 1000` trước lệnh nạp.
+- Sao lưu và phục hồi bằng `sqlcmd` (thư mục chứa file `.bak` phải có sẵn; `backup.sql` từ chối ghi đè file `.bak` đã có và `restore.sql` từ chối database đích đã tồn tại, nên mỗi lần dùng tên mới hoặc xóa bản cũ trước). Trong PowerShell, giữ `--%` ngay sau `sqlcmd`: nếu thiếu, PowerShell bỏ dấu ngoặc kép quanh đường dẫn và `sqlcmd` báo `Invalid argument`. Trong cmd thì bỏ `--%`.
+
+```powershell
+New-Item -ItemType Directory -Force D:\BookHavenBackup | Out-Null
+sqlcmd --% -S "(localdb)\MSSQLLocalDB" -E -I -b -i database\backup.sql -v SourceDb=BookHavenDemo BackupPath="D:\BookHavenBackup\demo.bak"
+sqlcmd --% -S "(localdb)\MSSQLLocalDB" -E -I -b -i database\restore.sql -v SourceDb=BookHavenDemo TargetDb=BookHavenRestore BackupPath="D:\BookHavenBackup\demo.bak"
+sqlcmd -S "(localdb)\MSSQLLocalDB" -E -I -b -i database\compare.sql -v SourceDb=BookHavenDemo TargetDb=BookHavenRestore
+sqlcmd -S "(localdb)\MSSQLLocalDB" -E -I -b -i database\check.sql -v SourceDb=BookHavenDemo BookCount=300
+```
+
+- `.bak` chỉ chứa database. Muốn chuyển bộ demo sang máy khác, chép kèm `src/BookHaven.Web/App_Data` (giấy tờ shop, PDF ebook) và `src/BookHaven.Web/wwwroot/uploads` (ảnh bìa), lấy cùng lúc với `.bak`.
 
 ## Kết quả chạy thử ngày 16/12/2026
 

@@ -71,6 +71,8 @@ using (var scope = app.Services.CreateScope())
     if (sqlite) await CatalogDemoSeed.InitializeAsync(scope.ServiceProvider);   // UI-02 (Hiệp): tác giả, mô tả, ảnh bìa sách demo
     if (sqlite) await AccountsDemoSeed.InitializeAsync(scope.ServiceProvider, app.Configuration);   // Hiệp: shop mẫu + tài khoản test (docs/test-accounts.md)
     if (sqlite) await StorefrontDemoSeed.InitializeAsync(scope.ServiceProvider, app.Configuration);
+    if (sqlite) await PendingBooksDemoSeed.InitializeAsync(scope.ServiceProvider);   // ADM-02: 3 sách chờ duyệt của Shop Test để demo
+    if (sqlite) await EbookDemoSeed.InitializeAsync(scope.ServiceProvider);          // P3-05: PDF + giấy tờ mẫu cho SKU ebook (gọi sau cùng)
 }
 if (!app.Environment.IsDevelopment())
 {

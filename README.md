@@ -19,7 +19,7 @@ Toàn bộ trang người mua là Razor dùng layout `Views/Shared/_FoliomLayout
 Kiểm tra (5 bộ, console app, dòng cuối báo số lượt kiểm tra đạt):
 
 ```powershell
-dotnet build srcBookHaven.Web
+dotnet build src\BookHaven.Web
 dotnet run --project tests/BookHaven.Checks
 dotnet run --project tests/BookHaven.Storefront.Checks
 dotnet run --project tests/BookHaven.Orders.Checks
@@ -37,6 +37,8 @@ Trên Windows với Docker Desktop đang chạy, dùng PowerShell tại thư m�
 ```
 
 Mở http://localhost:5101. Xem [hướng dẫn SQL Server](database/README.md) để lấy mật khẩu, thử 5.000 sách, sao lưu, phục hồi và đối chiếu. `start.ps1` vẫn dùng SQLite mặc định ở cổng 5100.
+
+Máy không có Docker: chạy bằng SQL Server LocalDB theo mục [Chạy bằng SQL Server LocalDB](database/README.md#chạy-bằng-sql-server-localdb-không-cần-docker).
 
 ## SQL Server của nhóm
 

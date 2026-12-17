@@ -17,7 +17,7 @@ các tài khoản test (trừ shop của 2 seller demo) sẽ không được t�
 | `admin@bookhaven.local` | Admin | Trang quản trị: duyệt seller, đơn toàn sàn, phí, chi trả, tranh chấp, nội dung | `AdminBootstrap` |
 | `buyer@bookhaven.local` | Buyer | Người mua có sẵn đơn hàng và đánh giá mẫu | `OrderingDemoSeed` (Quý) |
 | `buyer.test@bookhaven.local` | Buyer | Người mua "sạch" (chưa có đơn): giỏ hàng, checkout, mở shop | `AccountsDemoSeed` (Hiệp) |
-| `seller.test@bookhaven.local` | Buyer + Seller | Seller Center với shop "Shop Test" đã duyệt (chưa có sách) | `AccountsDemoSeed` (Hiệp) |
+| `seller.test@bookhaven.local` | Buyer + Seller | Seller Center với shop "Shop Test" đã duyệt. Có 3 sách **chờ duyệt** mẫu (1 sách có ebook) để Admin thử Duyệt / Từ chối | `AccountsDemoSeed` (Hiệp) |
 | `pending.test@bookhaven.local` | Buyer | Có sẵn hồ sơ "Shop Chờ Duyệt Test" ở trạng thái **Chờ duyệt** → Admin thử duyệt / yêu cầu bổ sung / từ chối (ADM-01) | `AccountsDemoSeed` (Hiệp) |
 | `nhasach.phuongnam@bookhaven.local` | Seller | Shop "Nhà sách Phương Nam" — có sách và đơn hàng mẫu, test Seller Center (đơn, ví, đổi trả) | `OrderingDemoSeed` (Quý), shop + mật khẩu do `AccountsDemoSeed` |
 | `tiemsach.cu@bookhaven.local` | Seller | Shop "Tiệm sách cũ" — có các ấn bản ebook demo | `OrderingDemoSeed` (Quý), shop + mật khẩu do `AccountsDemoSeed` |

@@ -52,8 +52,12 @@ internal static class SqlDemoSeed
 
         db.ChangeTracker.Clear();
         await AddOrdersAsync(services, db);
+        // Sau khi tạo đơn mẫu: sách chờ duyệt (ADM-02), rồi PDF + giấy tờ mẫu cho mọi SKU ebook (P3-05).
+        await PendingBooksDemoSeed.InitializeAsync(services);
+        await EbookDemoSeed.InitializeAsync(services);
         Console.WriteLine($"{expected}: {await db.Shops.CountAsync()} shops, " +
-            $"{await db.Products.CountAsync()} books, {await db.Orders.CountAsync()} orders.");
+            $"{await db.Products.CountAsync()} books, {await db.Orders.CountAsync()} orders, " +
+            $"{await db.EbookFiles.CountAsync()} ebook files.");
     }
 
     private static async Task AddBooksAsync(ApplicationDbContext db, int count)
@@ -111,6 +115,7 @@ internal static class SqlDemoSeed
                 throw new InvalidOperationException("Giỏ buyer demo đã có hàng. Kiểm tra giỏ trước khi seed đơn.");
             var seller = sellers[i % sellers.Count];
             var sku = await db.Skus.Where(s => s.Product.SellerId == seller && s.Product.IsPublished &&
+                    s.Product.ModerationStatus == ModerationStatus.Approved &&
                     s.Format == BookFormat.Physical && s.Stock > 5)
                 .OrderBy(s => s.Id).Select(s => s.Id).FirstAsync();
             await services.GetRequiredService<CartService>().AddAsync(buyer, sku, 1);
