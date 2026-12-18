@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 $taskDotnet = Get-Command dotnet -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source
 $taskLocalSdk = Join-Path $env:USERPROFILE '.codex\runtimes\dotnet-10\dotnet.exe'
 if (Test-Path -LiteralPath $taskLocalSdk) { $taskDotnet = $taskLocalSdk }

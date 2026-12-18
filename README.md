@@ -12,6 +12,8 @@ Yêu cầu .NET 10 SDK và ASP.NET Core Runtime 10.0.16 trở lên trong nhánh 
 
 Development mặc định dùng SQLite `bookhaven-demo.db` (bỏ qua trong Git), tự tạo schema lần đầu; dữ liệu giữ sau khi tắt app. Không chạy migration SQL Server lên SQLite. Khi schema thay đổi, tạo database demo mới hoặc chuyển sang SQL Server; không xóa database có dữ liệu cần giữ.
 
+Demo trên máy (nhóm không deploy): cài máy demo, VNPay sandbox, Gmail, chạy HTTPS, đóng gói và khôi phục bộ dữ liệu demo, cách xử lý khi trục trặc, xem [docs/demo-tren-may.md](docs/demo-tren-may.md). `start.ps1` chạy được trên Windows PowerShell 5.1.
+
 ## Cửa hàng (Razor)
 
 Toàn bộ trang người mua là Razor dùng layout `Views/Shared/_FoliomLayout.cshtml` (giao diện tối Foliom): trang chủ, Tìm sách, trang chi tiết sách `/sach/{slug}-{id}`, giỏ hàng, checkout, đơn mua, Tủ ebook `/Buyer/Library` và trình đọc ebook `/Buyer/Library/Read/{skuId}`. Trang React `/shop/` cũ và API `/api/shop` đã bỏ ở UI-04; không cần Node.js để build hay chạy. Các ấn bản ebook demo có bìa và nguồn tại [hồ sơ ấn bản](docs/shop-editions.md).
