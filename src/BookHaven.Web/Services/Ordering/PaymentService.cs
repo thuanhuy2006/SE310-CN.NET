@@ -86,12 +86,16 @@ public class PaymentService(ApplicationDbContext db, VnPayClient vnPay, OrderSer
         payment.ProcessedAt = now;
 
         var revokeOrders = new List<int>();
+        var cancelledOrders = new List<int>();
         if (!success)
         {
             // BUY-08: thanh toán online thất bại → đơn chuyển "Đã hủy" và tồn kho được trả lại.
             foreach (var order in payment.Group.Orders.Where(x => x.Status == OrderStatus.AwaitingPayment))
+            {
                 if (await orders.ApplyAsync(order, OrderStatus.Cancelled, OrderActor.System, null, $"Thanh toán VNPay thất bại (mã {responseCode})", now, ct))
                     revokeOrders.Add(order.Id);
+                cancelledOrders.Add(order.Id);
+            }
         }
         else
         {
@@ -122,6 +126,9 @@ public class PaymentService(ApplicationDbContext db, VnPayClient vnPay, OrderSer
             await SafeAsync(() => ebooks.GrantForOrderAsync(orderId, ct), "cấp quyền ebook");
         foreach (var orderId in revokeOrders)
             await SafeAsync(() => ebooks.RevokeForOrderAsync(orderId, ct), "thu hồi ebook");
+        // BUY-13: thanh toán thất bại → đơn con chuyển "Đã hủy", báo người mua (và người bán) như khi job tự hủy đơn.
+        foreach (var orderId in cancelledOrders)
+            await SafeAsync(() => notifications.OrderStatusChangedAsync(orderId, ct), "gửi thông báo hủy đơn");
         if (success)
             await SafeAsync(() => notifications.OrderPlacedAsync(payment.OrderGroupId, ct), "gửi thông báo");
         return new("00", "Confirm Success", payment.OrderGroupId, success);

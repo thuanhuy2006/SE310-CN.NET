@@ -313,6 +313,8 @@ await using (var db = new ApplicationDbContext(dbOptions))
     var cancelled = await db.Orders.AsNoTracking().Where(x => x.OrderGroupId == mixed.Group.Id).ToListAsync();
     Check(cancelled.All(o => o.Status == Cancelled && o.CancelledBy == Sys && o.RefundStatus == RefundStatus.None) && await Stock(sachGiay) == 9,
           "BUY-08: failed online payment → Đã hủy, stock returned");
+    Check(cancelled.All(o => notifications.Changed.Contains(o.Id)) && !notifications.Placed.Contains(mixed.Group.Id),
+          "BUY-13: failed online payment notifies each cancelled order, no order-placed notification");
 
     // Quá 15 phút: job hủy, sau đó VNPay mới báo thành công → đơn vẫn hủy, chờ hoàn tiền.
     await s.Cart.AddAsync("buyer3", sachGiay, 1);
@@ -376,6 +378,7 @@ class RecordingLicenses : IEbookLicenseService
 class RecordingNotifications : INotificationService
 {
     public List<int> Placed { get; } = [];
+    public List<int> Changed { get; } = [];
     public Task OrderPlacedAsync(int orderGroupId, CancellationToken ct = default) { Placed.Add(orderGroupId); return Task.CompletedTask; }
-    public Task OrderStatusChangedAsync(int orderId, CancellationToken ct = default) => Task.CompletedTask;
+    public Task OrderStatusChangedAsync(int orderId, CancellationToken ct = default) { Changed.Add(orderId); return Task.CompletedTask; }
 }
