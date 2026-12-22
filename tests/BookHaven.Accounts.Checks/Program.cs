@@ -178,6 +178,39 @@ Check(placed.TextBody.Contains("210.000"), "Email bản text có tổng tiền")
 await notifier.OrderPlacedAsync(group.Id);
 Check(await Count("buyer-n", NotificationType.OrderPlaced) == 1 && outbox.Sent.Count == 1, "Không gửi trùng thông báo đặt hàng");
 
+// 16b. BR-16: đơn ebook đã giao ngay khi thanh toán, không nhắc xác nhận trong 48 giờ
+db.Users.Add(NewUser("buyer-ebook")); await db.SaveChangesAsync();
+var sentBeforeEbook = outbox.Sent.Count;
+async Task<(string Buyer, string Seller)> PlacedMessages(string code, params bool[] ebookOnly)
+{
+    var g = new OrderGroup
+    {
+        Code = code, BuyerId = "buyer-ebook", PaymentMethod = PaymentMethod.VnPay, RecipientName = "x", Phone = "0901234567", Address = "x",
+        GrandTotal = 60_000, CreatedAt = now,
+        Orders = [.. ebookOnly.Select((e, i) => new Order { Code = $"{code}-{i}", SellerId = "seller-1", IsEbookOnly = e, Status = e ? OrderStatus.Delivered : OrderStatus.AwaitingConfirmation, Total = 60_000, CreatedAt = now })]
+    };
+    db.OrderGroups.Add(g);
+    await db.SaveChangesAsync();
+    await notifier.OrderPlacedAsync(g.Id);
+    var firstOrderId = g.Orders[0].Id;
+    return ((await db.Notifications.SingleAsync(n => n.Type == NotificationType.OrderPlaced && n.RefId == g.Id)).Message,
+        (await db.Notifications.SingleAsync(n => n.Type == NotificationType.SellerNewOrder && n.RefId == firstOrderId)).Message);
+}
+var ebookPlaced = await PlacedMessages("BH261129000002", true);
+Check(ebookPlaced.Buyer.Contains("Tủ sách") && !ebookPlaced.Buyer.Contains("48 giờ"), "Đơn chỉ có ebook: báo ebook đã sẵn sàng, không hẹn 48 giờ");
+Check(!ebookPlaced.Seller.Contains("48 giờ"), "Đơn ebook: không nhắc người bán xác nhận");
+var cancelledGroup = new OrderGroup
+{
+    Code = "BH261129000009", BuyerId = "buyer-ebook", PaymentMethod = PaymentMethod.VnPay, RecipientName = "x", Phone = "0901234567", Address = "x", GrandTotal = 60_000, CreatedAt = now,
+    Orders = [new Order { Code = "BH261129000009-0", SellerId = "seller-1", IsEbookOnly = true, Status = OrderStatus.Cancelled, Total = 60_000, CreatedAt = now }]
+};
+db.OrderGroups.Add(cancelledGroup); await db.SaveChangesAsync();
+await notifier.OrderPlacedAsync(cancelledGroup.Id);
+Check(!await db.Notifications.AnyAsync(n => n.Type == NotificationType.OrderPlaced && n.RefId == cancelledGroup.Id), "Tiền về sau khi đơn đã hủy: không báo đặt hàng thành công");
+var mixedPlaced = await PlacedMessages("BH261129000003", true, false);
+Check(mixedPlaced.Buyer.Contains("Tủ sách") && mixedPlaced.Buyer.Contains("48 giờ"), "Đơn có cả ebook và sách giấy: báo cả hai");
+outbox.Sent.RemoveRange(sentBeforeEbook, outbox.Sent.Count - sentBeforeEbook);   // các ca sau đếm email từ đây
+
 // 17. Đổi trạng thái: người mua nhận thông báo + email; người bán không nhận khi chính họ giao hàng
 orderOne.Status = OrderStatus.Shipping; await db.SaveChangesAsync();
 await notifier.OrderStatusChangedAsync(orderOne.Id);

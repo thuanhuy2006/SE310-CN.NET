@@ -12,7 +12,7 @@ public record ReviewAggregate(double? Avg, int Count);
 /// <summary>UI-04 (BUY-05): 1 đánh giá hiển thị công khai ở trang chi tiết sách — tên người mua đã che bớt.</summary>
 public record ProductReview(string BuyerName, int Rating, string? Comment, DateTime CreatedAt, IReadOnlyList<BookFormat> PurchasedFormats);
 
-/// <summary>BUY-12: đánh giá sản phẩm. BR-13: chỉ người mua đã nhận hàng, 1 lần/sản phẩm/đơn.</summary>
+/// <summary>BUY-12: đánh giá sản phẩm. BR-13: chỉ người mua đã nhận hàng, trong 30 ngày, 1 lần/sản phẩm/đơn.</summary>
 public interface IReviewService
 {
     /// <summary>Các dòng đơn đã giao của người mua chưa được đánh giá (gộp theo sản phẩm trong cùng đơn).</summary>
@@ -28,14 +28,20 @@ public interface IReviewService
 
 public class ReviewService(ApplicationDbContext db, TimeProvider clock) : IReviewService
 {
+    /// <summary>BR-13: được đánh giá trong 30 ngày kể từ khi nhận hàng.</summary>
+    public const int ReviewWindowDays = 30;
+
+    private DateTime OldestReviewableDelivery => clock.GetUtcNow().UtcDateTime.AddDays(-ReviewWindowDays);
+
     public async Task<IReadOnlyList<ReviewableItem>> GetEligibleItemsAsync(string buyerId, CancellationToken ct = default)
     {
         var reviewed = (await db.Reviews.AsNoTracking().Where(r => r.BuyerId == buyerId)
                 .Select(r => new { r.OrderId, r.ProductId }).ToListAsync(ct))
             .Select(x => (x.OrderId, x.ProductId)).ToHashSet();
 
+        var oldest = OldestReviewableDelivery;
         var deliveredOrders = await db.Orders.AsNoTracking()
-            .Where(o => o.Group.BuyerId == buyerId && o.DeliveredAt != null)
+            .Where(o => o.Group.BuyerId == buyerId && o.DeliveredAt >= oldest)
             .Include(o => o.Items)
             .ToListAsync(ct);
 
@@ -71,6 +77,8 @@ public class ReviewService(ApplicationDbContext db, TimeProvider clock) : IRevie
             throw new ValidationException("Bạn không có quyền đánh giá đơn hàng này.");
         if (!order.DeliveredAt.HasValue)
             throw new ValidationException("Chỉ có thể đánh giá sau khi đã nhận hàng.");
+        if (order.DeliveredAt < OldestReviewableDelivery)
+            throw new ValidationException($"Đã quá {ReviewWindowDays} ngày kể từ khi nhận hàng nên không thể đánh giá.");
         if (!order.Items.Any(i => i.ProductId == productId))
             throw new ValidationException("Sản phẩm không thuộc đơn hàng này.");
         if (await db.Reviews.AnyAsync(r => r.OrderId == orderId && r.ProductId == productId, ct))

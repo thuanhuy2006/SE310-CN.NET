@@ -26,6 +26,9 @@ public class NotificationService(ApplicationDbContext db, NotificationCenter cen
             .SingleOrDefaultAsync(g => g.Id == orderGroupId, ct);
         if (group is null) { logger.LogWarning("OrderPlaced: không tìm thấy đơn tổng {GroupId}", orderGroupId); return; }
 
+        // VNPay báo thành công sau khi đơn đã hủy: đơn chờ hoàn tiền, người mua đã có thông báo hủy.
+        if (group.Orders.All(o => o.Status == OrderStatus.Cancelled)) return;
+
         // Chống gửi trùng (ví dụ cổng thanh toán gọi lại 2 lần)
         if (await db.Notifications.AnyAsync(n => n.UserId == group.BuyerId && n.Type == NotificationType.OrderPlaced && n.RefId == group.Id, ct))
             return;
@@ -41,7 +44,7 @@ public class NotificationService(ApplicationDbContext db, NotificationCenter cen
         var requests = new List<NotificationRequest>
         {
             new(group.BuyerId, NotificationType.OrderPlaced, group.Id, $"Đặt hàng thành công · {group.Code}",
-                $"Đơn {group.Code} gồm {group.Orders.Count} đơn con, tổng {OrderFormat.Vnd(group.GrandTotal)}. Người bán sẽ xác nhận đơn trong 48 giờ.",
+                $"Đơn {group.Code} gồm {group.Orders.Count} đơn con, tổng {OrderFormat.Vnd(group.GrandTotal)}. {NextStep(group)}",
                 buyerLink)
             { SendEmail = true, EmailSubject = email.Subject, EmailHtml = email.Html, EmailText = email.Text }
         };
@@ -49,7 +52,7 @@ public class NotificationService(ApplicationDbContext db, NotificationCenter cen
         {
             var count = order.Items.Sum(i => i.Quantity);
             requests.Add(new(order.SellerId, NotificationType.SellerNewOrder, order.Id, $"Đơn mới · {order.Code}",
-                $"Bạn có đơn mới {order.Code}: {count} sản phẩm, {OrderFormat.Vnd(order.Total)}. Hãy xác nhận trong 48 giờ.",
+                $"Bạn có đơn mới {order.Code}: {count} sản phẩm, {OrderFormat.Vnd(order.Total)}. {(order.IsEbookOnly ? "Đơn ebook đã giao tự động, bạn không cần xác nhận." : "Hãy xác nhận trong 48 giờ.")}",
                 $"/Seller/Orders/Details/{order.Id}"));
         }
         await center.NotifyAsync(requests, ct);
@@ -88,6 +91,15 @@ public class NotificationService(ApplicationDbContext db, NotificationCenter cen
             requests.Add(new(order.SellerId, NotificationType.SellerOrderUpdate, order.Id, title, sellerMessage, link));
         }
         await center.NotifyAsync(requests, ct);
+    }
+
+    /// <summary>BR-16: đơn ebook được giao ngay khi thanh toán, chỉ đơn sách giấy mới chờ người bán xác nhận.</summary>
+    private static string NextStep(OrderGroup group)
+    {
+        const string ebook = "Ebook đã có trong Tủ sách của bạn.";
+        if (group.Orders.All(o => o.IsEbookOnly)) return ebook;
+        const string paper = "Người bán sẽ xác nhận đơn sách giấy trong 48 giờ.";
+        return group.Orders.Any(o => o.IsEbookOnly) ? $"{ebook} {paper}" : "Người bán sẽ xác nhận đơn trong 48 giờ.";
     }
 
     internal static string BuyerMessage(Order order) => order.Status switch

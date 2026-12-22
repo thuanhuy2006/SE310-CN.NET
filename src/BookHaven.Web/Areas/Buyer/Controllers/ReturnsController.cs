@@ -5,6 +5,7 @@ using BookHaven.Web.Models.Finance;
 using BookHaven.Web.Models.Ordering;
 using BookHaven.Web.Services.Finance.Returns;
 using BookHaven.Web.Services.Ordering;
+using BookHaven.Web.Services.Storefront;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -81,9 +82,7 @@ public class ReturnsController(
             .Distinct()
             .ToList();
 
-        var sellerNames = await db.Users.AsNoTracking()
-            .Where(u => sellerIds.Contains(u.Id))
-            .ToDictionaryAsync(u => u.Id, u => u.UserName ?? "Người bán", ct);
+        var sellerNames = await SellerDisplay.LoadNamesAsync(db, sellerIds, ct);
 
         return View(new BuyerReturnsIndexViewModel
         {
@@ -128,10 +127,7 @@ public class ReturnsController(
             return RedirectToAction(nameof(Index));
         }
 
-        var sellerName = await db.Users.AsNoTracking()
-            .Where(u => u.Id == order.SellerId)
-            .Select(u => u.UserName)
-            .SingleOrDefaultAsync(ct) ?? "Người bán";
+        var sellerName = (await SellerDisplay.LoadNamesAsync(db, [order.SellerId], ct))[order.SellerId];
 
         var allowed = ReturnFormat.AllowedCategories(order.IsEbookOnly);
         return View(new BuyerCreateReturnViewModel
@@ -178,10 +174,7 @@ public class ReturnsController(
 
         if (request is null) return NotFound();
 
-        var sellerName = await db.Users.AsNoTracking()
-            .Where(u => u.Id == request.SellerId)
-            .Select(u => u.UserName)
-            .SingleOrDefaultAsync(ct) ?? "Người bán";
+        var sellerName = (await SellerDisplay.LoadNamesAsync(db, [request.SellerId], ct))[request.SellerId];
 
         return View(new BuyerReturnDetailsViewModel
         {

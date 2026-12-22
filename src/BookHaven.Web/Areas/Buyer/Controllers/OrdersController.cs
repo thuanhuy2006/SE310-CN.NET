@@ -3,6 +3,7 @@ using System.Security.Claims;
 using BookHaven.Web.Data;
 using BookHaven.Web.Models.Ordering;
 using BookHaven.Web.Services.Ordering;
+using BookHaven.Web.Services.Storefront;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -46,7 +47,7 @@ public class OrdersController(ApplicationDbContext db, OrderService orders) : Bu
         var hasNext = groups.Count > PageSize;
         if (hasNext) groups.RemoveAt(PageSize);
         var sellerIds = groups.SelectMany(g => g.Orders).Select(o => o.SellerId).Distinct().ToList();
-        var sellers = await db.Users.Where(u => sellerIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.UserName ?? "Người bán", ct);
+        var sellers = await SellerDisplay.LoadNamesAsync(db, sellerIds, ct);
         return View(new BuyerOrdersViewModel { Groups = groups, SellerNames = sellers, Status = status, HighlightGroupId = group, Page = page, HasNextPage = hasNext });
     }
 
@@ -57,11 +58,11 @@ public class OrdersController(ApplicationDbContext db, OrderService orders) : Bu
             .SingleOrDefaultAsync(x => x.Id == id && x.Group.BuyerId == BuyerId, ct);
         if (order is null) return NotFound();
         var paymentList = await db.Payments.AsNoTracking().Where(x => x.OrderGroupId == order.OrderGroupId).OrderBy(x => x.Id).ToListAsync(ct);
-        var seller = await db.Users.Where(u => u.Id == order.SellerId).Select(u => u.UserName).SingleOrDefaultAsync(ct);
+        var seller = (await SellerDisplay.LoadNamesAsync(db, [order.SellerId], ct))[order.SellerId];
         return View(new BuyerOrderDetailsViewModel
         {
             Order = order,
-            SellerName = seller ?? "Người bán",
+            SellerName = seller,
             Payments = paymentList
         });
     }

@@ -1,5 +1,5 @@
-using BookHaven.Web.Common;
 using BookHaven.Web.Data;
+using BookHaven.Web.Models.Accounts;
 using BookHaven.Web.Services.Ordering;
 using Microsoft.EntityFrameworkCore;
 
@@ -18,12 +18,8 @@ public class DashboardService(ApplicationDbContext db, IOrderStatisticsService o
     public async Task<DashboardStatistics> GetAsync(CancellationToken ct = default)
     {
         var stats = await orderStatistics.GetAsync(ct: ct);
-        var sellerCount = await db.UserRoles
-            .Join(db.Roles, ur => ur.RoleId, r => r.Id, (ur, r) => new { ur.UserId, r.Name })
-            .Where(x => x.Name == Roles.Seller)
-            .Select(x => x.UserId)
-            .Distinct()
-            .CountAsync(ct);
+        // Mục 12 requirement: số seller = số shop đã được duyệt.
+        var sellerCount = await db.Shops.CountAsync(s => s.Status == ShopStatus.Approved, ct);
         return new DashboardStatistics(stats, sellerCount);
     }
 }

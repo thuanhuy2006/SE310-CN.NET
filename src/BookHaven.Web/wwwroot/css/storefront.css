@@ -216,3 +216,27 @@
     .bh-hero-controls { position: static; justify-content: center; margin-top: 1rem; }
     .bh-hero-cover-wrap { padding-bottom: 0; }
 }
+
+/* BUY-12: thành phần chọn số sao, chỉ CSS (không cần JS). */
+.star-rating {
+  display: inline-flex;
+  flex-direction: row-reverse;
+  font-size: 1.75rem;
+}
+.star-rating input {
+  position: absolute;
+  opacity: 0;
+}
+.star-rating input:focus-visible + label {
+  outline: 2px solid #ffcf80;
+}
+.star-rating label {
+  color: #ccc;
+  cursor: pointer;
+  padding: 0 0.1rem;
+}
+.star-rating input:checked ~ label,
+.star-rating label:hover,
+.star-rating label:hover ~ label {
+  color: #f5a623;
+}

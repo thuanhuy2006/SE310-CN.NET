@@ -9,7 +9,7 @@
 *@
 @{
     var formats = string.Join(" · ", new[] { Model.HasPhysical ? "Sách giấy" : null, Model.HasEbook ? "Ebook" : null }.Where(x => x is not null));
-    var priceFrom = Model.Skus.Select(s => s.Price).Distinct().Count() > 1;
+    var priceFrom = Model.Skus.Any(s => s.Price > Model.MinPrice);
     var coverTone = Model.ProductId % 8;
     var slug = BookLinks.Slug(Model.Title);
 }

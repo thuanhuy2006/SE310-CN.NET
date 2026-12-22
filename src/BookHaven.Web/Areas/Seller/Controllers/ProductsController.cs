@@ -318,7 +318,7 @@ public class ProductsController(ApplicationDbContext db, ISellerCatalogService c
             ebookFiles.Delete(outcome.OldLicenseImageName);
 
             if (outcome.SentToReview)
-                await NotifyAdminsPendingAsync(productId, outcome.ProductTitle, resubmitted: true, ct);
+                await NotifyAdminsPendingAsync(productId, outcome.ProductTitle, resubmitted: true, ct, "có tệp ebook mới");
 
             TempData["Success"] = outcome.SentToReview
                 ? $"Đã tải tệp \"{pdf.OriginalName}\". Sách được đưa về trạng thái chờ quản trị viên duyệt lại."
@@ -335,10 +335,11 @@ public class ProductsController(ApplicationDbContext db, ISellerCatalogService c
     }
 
     /// <summary>ADM-02: báo Admin có sách chờ duyệt (sách mới hoặc sách bị từ chối đã sửa lại). Lỗi thông báo không làm hỏng thao tác.</summary>
-    private Task NotifyAdminsPendingAsync(int productId, string title, bool resubmitted, CancellationToken ct) =>
+    private Task NotifyAdminsPendingAsync(int productId, string title, bool resubmitted, CancellationToken ct,
+        string resubmitReason = "đã được người bán sửa lại sau khi bị từ chối") =>
         notifier.TryAsync(c => c.NotifyAdminsAsync(NotificationType.AdminProductSubmitted, productId,
-            resubmitted ? "Sách sửa lại chờ duyệt" : "Sách mới chờ duyệt",
-            $"\"{title}\" {(resubmitted ? "đã được người bán sửa lại sau khi bị từ chối" : "vừa được đăng")} và đang chờ duyệt.",
+            resubmitted ? "Sách chờ duyệt lại" : "Sách mới chờ duyệt",
+            $"\"{title}\" {(resubmitted ? resubmitReason : "vừa được đăng")} và đang chờ duyệt.",
             Url.Action("Details", "ProductApprovals", new { area = "Admin", id = productId }), ct), "sách chờ duyệt");
 
     private static List<SelectListItem> BuildRequiredCategoryOptions(IReadOnlyList<Models.Category> categories, int selectedId)
