@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using BookHaven.Web.Data;
+using BookHaven.Web.Services.Storefront;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
@@ -73,7 +74,7 @@ public class ReviewsController(ApplicationDbContext db) : SellerBaseController
                               o.Code,
                               r.ProductId,
                               p.Title,
-                              u.Email ?? u.UserName ?? "Người mua",
+                              u.FullName != "" ? u.FullName : u.Email ?? "",
                               r.Rating,
                               r.Comment,
                               r.CreatedAt))
@@ -97,7 +98,7 @@ public class ReviewsController(ApplicationDbContext db) : SellerBaseController
             TotalCount = overallTotal,
             AverageRating = avg,
             StarCounts = starCounts,
-            Rows = rows,
+            Rows = rows.Select(r => r with { BuyerDisplay = ReviewService.MaskName(r.BuyerDisplay.Split('@')[0]) }).ToList(),   // NFR-08: không lộ email người mua
             ProductOptions = productOptions,
             Page = page,
             PageCount = pageCount

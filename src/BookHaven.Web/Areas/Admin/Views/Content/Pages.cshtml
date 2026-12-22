@@ -19,7 +19,7 @@ else
             <tr>
                 <td><code>@staticPage.Slug</code></td>
                 <td>@staticPage.Title</td>
-                <td>@staticPage.UpdatedAt.ToString("dd/MM/yyyy HH:mm")</td>
+                <td>@OrderFormat.Time(staticPage.UpdatedAt)</td>
                 <td class="text-end">
                     <a class="btn btn-sm btn-outline-secondary" asp-action="EditPage" asp-route-slug="@staticPage.Slug">Sửa</a>
                     <a class="btn btn-sm btn-outline-primary" asp-area="" asp-controller="Home" asp-action="Policy" asp-route-slug="@staticPage.Slug" target="_blank">Xem</a>

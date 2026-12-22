@@ -40,15 +40,18 @@ public class LoginModel : PageModel
         public bool RememberMe { get; set; }
     }
 
+    /// <summary>returnUrl trỏ ra trang ngoài (hoặc bỏ trống) thì về trang chủ, vì LocalRedirect sẽ báo lỗi.</summary>
+    private string LocalOrHome(string returnUrl) => Url.IsLocalUrl(returnUrl) ? returnUrl : Url.Content("~/");
+
     public async Task OnGetAsync(string returnUrl = null)
     {
-        ReturnUrl = returnUrl ?? Url.Content("~/");
+        ReturnUrl = LocalOrHome(returnUrl);
         await HttpContext.SignOutAsync(IdentityConstants.ExternalScheme);
     }
 
     public async Task<IActionResult> OnPostAsync(string returnUrl = null)
     {
-        returnUrl ??= Url.Content("~/");
+        returnUrl = LocalOrHome(returnUrl);
         ReturnUrl = returnUrl;
         if (!ModelState.IsValid) return Page();
 

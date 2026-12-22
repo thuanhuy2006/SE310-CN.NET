@@ -1,6 +1,7 @@
 using BookHaven.Web.Models.Catalog;
 using System.ComponentModel.DataAnnotations;
 using BookHaven.Web.Data;
+using BookHaven.Web.Services;
 using BookHaven.Web.Services.Storefront;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -12,10 +13,12 @@ public record FeaturedPageViewModel(IReadOnlyList<FeaturedProductRow> Items, int
 
 public class StaticPageEditForm
 {
-    [Required, StringLength(80)]
+    public bool IsNew { get; set; }
+    [Required(ErrorMessage = "Nhập đường dẫn của trang."), StringLength(80, ErrorMessage = "Đường dẫn tối đa 80 ký tự.")]
     public string Slug { get; set; } = "";
-    [Required(ErrorMessage = "Nhập tiêu đề trang."), StringLength(150)]
+    [Required(ErrorMessage = "Nhập tiêu đề trang."), StringLength(150, ErrorMessage = "Tiêu đề tối đa 150 ký tự."), Display(Name = "Tiêu đề")]
     public string Title { get; set; } = "";
+    [Required(ErrorMessage = "Nhập nội dung trang.")]
     public string Content { get; set; } = "";
 }
 
@@ -26,7 +29,7 @@ public class ContentController(IContentAdminService content, ApplicationDbContex
 
     public async Task<IActionResult> Featured(int page, CancellationToken ct)
     {
-        page = page < 1 ? 1 : page;
+        page = Paging.Clamp(page);
         var baseQuery = db.Products.AsNoTracking().WhereVisible();   // ADM-02: chỉ sách đang hiện mới đặt nổi bật được
         var totalCount = await baseQuery.CountAsync(ct);
         var pageItems = await baseQuery
@@ -55,7 +58,7 @@ public class ContentController(IContentAdminService content, ApplicationDbContex
     [HttpGet]
     public async Task<IActionResult> EditPage(string? slug, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(slug)) return View(new StaticPageEditForm());
+        if (string.IsNullOrWhiteSpace(slug)) return View(new StaticPageEditForm { IsNew = true });
         var page = await content.GetPageAsync(slug, ct);
         return page is null ? NotFound() : View(new StaticPageEditForm { Slug = page.Slug, Title = page.Title, Content = page.Content });
     }
@@ -67,7 +70,7 @@ public class ContentController(IContentAdminService content, ApplicationDbContex
         {
             try
             {
-                await content.UpsertPageAsync(form.Slug, form.Title, form.Content, User.Identity?.Name, ct);
+                await content.UpsertPageAsync(form.Slug, form.Title, form.Content, User.Identity?.Name, ct, form.IsNew);
                 TempData["Success"] = "Đã lưu trang.";
                 return RedirectToAction(nameof(Pages));
             }

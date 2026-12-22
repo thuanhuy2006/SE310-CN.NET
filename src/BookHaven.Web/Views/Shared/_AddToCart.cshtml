@@ -20,7 +20,7 @@
         <input type="hidden" name="skuId" value="@sku.SkuId" />
         <input type="hidden" name="quantity" value="1" />
         <input type="hidden" name="returnUrl" value="@returnUrl" />
-        <button class="@btnClass" type="submit" disabled="@(sku.Stock == 0)" aria-label="Thêm @card.Title (@sku.Name) vào giỏ">
+        <button class="@btnClass" type="submit" disabled="@(sku.Stock == 0 || !sku.HasEbookFile)" aria-label="Thêm @card.Title (@sku.Name) vào giỏ">
             @if (Model.Large)
             {
                 <span>Thêm vào giỏ · <span class="bh-add-price">@OrderFormat.Vnd(sku.Price)</span></span>
@@ -53,8 +53,8 @@ else if (card.Skus.Count > 1)
                     <input type="hidden" name="skuId" value="@sku.SkuId" />
                     <input type="hidden" name="quantity" value="1" />
                     <input type="hidden" name="returnUrl" value="@returnUrl" />
-                    <button class="bh-add-option" type="submit" disabled="@(sku.Stock == 0)">
-                        <span>@sku.Name <small>@OrderFormat.Format(sku.Format)@(sku.Stock == 0 ? " · hết hàng" : "")</small></span>
+                    <button class="bh-add-option" type="submit" disabled="@(sku.Stock == 0 || !sku.HasEbookFile)">
+                        <span>@sku.Name <small>@OrderFormat.Format(sku.Format)@(sku.Stock == 0 ? " · hết hàng" : !sku.HasEbookFile ? " · chưa mở bán" : "")</small></span>
                         <strong>@OrderFormat.Vnd(sku.Price)</strong>
                     </button>
                 </form>
