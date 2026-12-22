@@ -265,6 +265,15 @@ await using (var connection = new SqliteConnection("Data Source=:memory:"))
     Check(fourStars.Items.Count == 1 && fourStars.Items[0].ProductId == product.Id, "UI-03 (BUY-04): MinRating 4 keeps the product averaging 4.0, drops the unrated one");
     var fiveStars = await catalog.SearchAsync(new StorefrontSearchQuery { MinRating = 5 });
     Check(fiveStars.TotalCount == 0, "UI-03 (BUY-04): MinRating 5 excludes a 4.0 average");
+    var farPage = await catalog.SearchAsync(new StorefrontSearchQuery { Page = int.MaxValue });
+    Check(farPage.Items.Count == 0 && farPage.TotalCount > 0, "Huge page number returns an empty page instead of overflowing the offset");
+    var noFileSku = new Sku { ProductId = product.Id, Name = "Ebook chưa có tệp", Format = BookFormat.Ebook, Price = 40_000 };
+    db.Skus.Add(noFileSku);
+    await db.SaveChangesAsync();
+    var card = (await catalog.GetByIdsAsync([product.Id])).Single();
+    Check(!card.Skus.Single(s => s.SkuId == noFileSku.Id).HasEbookFile, "Book card marks an ebook edition without a file as not for sale");
+    db.Skus.Remove(noFileSku);
+    await db.SaveChangesAsync();
     var bestSelling = await catalog.SearchAsync(new StorefrontSearchQuery { Sort = StorefrontSort.BestSelling });
     Check(bestSelling.Items[0].ProductId == product.Id, "UI-03 (BUY-04): BestSelling puts the product with orders first");
 }
@@ -363,6 +372,8 @@ await using (var connection = new SqliteConnection("Data Source=:memory:"))
         await content.UpsertPageAsync("chinh-sach-doi-tra", "Chính sách đổi trả (sửa)", "Nội dung mới", "admin");
         page = await content.GetPageAsync("chinh-sach-doi-tra");
         Check(page!.Title == "Chính sách đổi trả (sửa)" && (await content.ListPagesAsync()).Count == 1, "UpsertPageAsync updates the existing page by slug instead of creating a duplicate");
+        await Reject<ValidationException>(() => content.UpsertPageAsync("chinh-sach-doi-tra", "Trang khác", "Ghi đè", "admin", isNew: true), "New page cannot overwrite an existing slug");
+        Check((await content.GetPageAsync("chinh-sach-doi-tra"))!.Content == "Nội dung mới", "Existing page is untouched after a duplicate slug");
         await Reject<ValidationException>(() => content.UpsertPageAsync("", "x", "x", null), "Empty slug rejected");
         await Reject<ValidationException>(() => content.UpsertPageAsync("valid-slug", "", "x", null), "Empty title rejected");
     }
