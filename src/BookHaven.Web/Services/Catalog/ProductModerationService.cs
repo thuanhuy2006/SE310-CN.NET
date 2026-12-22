@@ -1,4 +1,7 @@
 using System.ComponentModel.DataAnnotations;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
 using BookHaven.Web.Data;
 using BookHaven.Web.Models.Catalog;
 using BookHaven.Web.Services.Storefront;
@@ -30,12 +33,19 @@ public sealed record ModerationDetail(
     ModerationStatus Status, string? Note, bool IsPublished, DateTime CreatedAt, DateTime? ReviewedAt, string? ReviewedByEmail,
     IReadOnlyList<ModerationSku> Skus)
 {
+    /// <summary>Dấu nội dung lúc Admin mở trang. Người bán sửa sách sau đó thì dấu đổi, Admin phải xem lại rồi mới duyệt.</summary>
+    public string ContentStamp { get; init; } = "";
+
     /// <summary>P1-06: số phiên bản ebook chưa có tệp PDF. Lớn hơn 0 thì không duyệt được.</summary>
     public int MissingEbookFileCount => Skus.Count(s => s.Format == BookFormat.Ebook && !s.HasEbookFile);
 }
 
 /// <summary>Kết quả 1 quyết định — controller dùng để gửi thông báo cho seller.</summary>
-public sealed record ModerationOutcome(int ProductId, string Title, string SellerId, ModerationStatus Status, string? Note);
+public sealed record ModerationOutcome(int ProductId, string Title, string SellerId, ModerationStatus Status, string? Note)
+{
+    /// <summary>Tệp PDF bản cũ không còn ai dùng sau khi duyệt bản mới, controller xóa khỏi đĩa.</summary>
+    public IReadOnlyList<string> ObsoleteFiles { get; init; } = [];
+}
 
 /// <summary>
 /// ADM-02 / BR-15: Admin duyệt sách mới, từ chối (bắt buộc lý do) hoặc gỡ sách vi phạm đang bán (bắt buộc lý do).
@@ -49,7 +59,7 @@ public sealed class ProductModerationService(ApplicationDbContext db, TimeProvid
 
     public async Task<ModerationListResult> ListAsync(ModerationStatus? status, int page, CancellationToken ct = default)
     {
-        page = Math.Max(1, page);
+        page = Paging.Clamp(page);
         var counts = await db.Products.AsNoTracking()
             .GroupBy(p => p.ModerationStatus)
             .Select(g => new { g.Key, Count = g.Count() })
@@ -100,16 +110,36 @@ public sealed class ProductModerationService(ApplicationDbContext db, TimeProvid
         return new ModerationDetail(p.Id, p.Title, p.Author, p.Publisher, p.PublishYear, p.PageCount, p.Isbn, p.Description,
             p.CoverImagePath, p.SellerId, sellerNames.GetValueOrDefault(p.SellerId, "Người bán"), sellerEmail, category ?? "",
             p.ModerationStatus, p.ModerationNote, p.IsPublished, p.CreatedAt, p.ReviewedAt, reviewer,
-            p.Skus.OrderBy(s => s.Format).ThenBy(s => s.Price).Select(ToRow).ToList());
+            p.Skus.OrderBy(s => s.Format).ThenBy(s => s.Price).Select(ToRow).ToList())
+        { ContentStamp = Stamp(p, files) };
+    }
+
+    private static string Stamp(Product p, IReadOnlyDictionary<int, EbookFile> files)
+    {
+        // Không tính tồn kho: đơn đặt mới làm tồn kho đổi nhưng nội dung cần duyệt không đổi.
+        var content = JsonSerializer.Serialize(new
+        {
+            p.Title, p.Author, p.Publisher, p.PublishYear, p.PageCount, p.Isbn, p.Description, p.CoverImagePath, p.CategoryId,
+            Skus = p.Skus.OrderBy(s => s.Id).Select(s => new
+            {
+                s.Id, s.Name, s.Format, s.Price, File = files.GetValueOrDefault(s.Id)?.StoredName, License = files.GetValueOrDefault(s.Id)?.LicenseImageName
+            })
+        });
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(content)))[..16];
     }
 
     /// <summary>P1-06: tệp ebook của 1 SKU để Admin mở PDF / ảnh giấy tờ (null nếu chưa có).</summary>
     public Task<EbookFile?> GetEbookFileAsync(int skuId, CancellationToken ct = default) =>
         db.EbookFiles.AsNoTracking().SingleOrDefaultAsync(f => f.SkuId == skuId, ct);
 
-    public Task<ModerationOutcome> ApproveAsync(int productId, string adminId, CancellationToken ct = default) =>
-        DecideAsync(productId, adminId, null, ModerationStatus.Approved,
+    /// <summary>expectedStamp: dấu nội dung Admin đã xem (ModerationDetail.ContentStamp); null thì không kiểm tra.</summary>
+    public async Task<ModerationOutcome> ApproveAsync(int productId, string adminId, CancellationToken ct = default, string? expectedStamp = null)
+    {
+        if (expectedStamp is not null && (await GetAsync(productId, ct))?.ContentStamp is string stamp && stamp != expectedStamp)
+            throw new ValidationException("Người bán vừa sửa sách này sau khi bạn mở trang. Xem lại nội dung mới rồi duyệt.");
+        return await DecideAsync(productId, adminId, null, ModerationStatus.Approved,
             [ModerationStatus.Pending, ModerationStatus.Rejected, ModerationStatus.Removed], "Sách này đã được duyệt rồi.", ct);
+    }
 
     public Task<ModerationOutcome> RejectAsync(int productId, string adminId, string? note, CancellationToken ct = default) =>
         DecideAsync(productId, adminId, RequireNote(note, "từ chối"), ModerationStatus.Rejected,
@@ -127,6 +157,7 @@ public sealed class ProductModerationService(ApplicationDbContext db, TimeProvid
         if (!allowedFrom.Contains(product.ModerationStatus)) throw new ValidationException(notAllowedMessage);
         if (target == ModerationStatus.Approved && !await db.Skus.AnyAsync(s => s.ProductId == productId, ct))
             throw new ValidationException("Sách chưa có phiên bản bán nào nên chưa duyệt được.");
+        var obsolete = new List<string>();
         if (target == ModerationStatus.Approved)
         {
             // P1-06: ebook chưa có tệp PDF thì người mua mua xong không có gì để đọc.
@@ -136,6 +167,14 @@ public sealed class ProductModerationService(ApplicationDbContext db, TimeProvid
             if (missing.Count > 0)
                 throw new ValidationException($"Phiên bản ebook chưa có tệp PDF: {string.Join(", ", missing)}. " +
                     "Người bán cần tải tệp PDF và ảnh giấy tờ quyền phân phối lên trước khi duyệt.");
+
+            // Bản mới được duyệt: người đã mua chuyển sang đọc bản mới, bản cũ bỏ.
+            foreach (var file in await db.EbookFiles.Where(f => f.Sku.ProductId == productId && f.ApprovedStoredName != null).ToListAsync(ct))
+            {
+                if (file.ApprovedStoredName != file.StoredName) obsolete.Add(file.ApprovedStoredName!);
+                file.ApprovedStoredName = file.ApprovedOriginalName = null;
+                file.ApprovedSizeBytes = null;
+            }
         }
 
         product.ModerationStatus = target;
@@ -143,7 +182,7 @@ public sealed class ProductModerationService(ApplicationDbContext db, TimeProvid
         product.ReviewedById = adminId;
         product.ReviewedAt = clock.GetUtcNow().UtcDateTime;
         await db.SaveChangesAsync(ct);
-        return new ModerationOutcome(product.Id, product.Title, product.SellerId, target, note);
+        return new ModerationOutcome(product.Id, product.Title, product.SellerId, target, note) { ObsoleteFiles = obsolete };
     }
 
     private static string RequireNote(string? note, string action)

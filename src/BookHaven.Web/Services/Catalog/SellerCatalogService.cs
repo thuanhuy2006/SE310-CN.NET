@@ -136,6 +136,7 @@ public sealed class SellerProductCreateForm
     [Display(Name = "Có bán sách giấy")]
     public bool IncludePhysical { get; set; } = true;
 
+    [Required(ErrorMessage = "Vui lòng nhập tên phiên bản sách giấy.")]
     [StringLength(100, ErrorMessage = "Tên phiên bản sách giấy tối đa 100 ký tự.")]
     [Display(Name = "Tên phiên bản sách giấy")]
     public string PhysicalSkuName { get; set; } = "Bìa mềm";
@@ -152,6 +153,7 @@ public sealed class SellerProductCreateForm
     [Display(Name = "Có bán bản Ebook")]
     public bool IncludeEbook { get; set; }
 
+    [Required(ErrorMessage = "Vui lòng nhập tên phiên bản Ebook.")]
     [StringLength(100, ErrorMessage = "Tên phiên bản Ebook tối đa 100 ký tự.")]
     [Display(Name = "Tên phiên bản Ebook")]
     public string EbookSkuName { get; set; } = "Ebook PDF";
@@ -200,7 +202,10 @@ public sealed class SellerSkuForm
 
     [Range(0, 100_000, ErrorMessage = "Tồn kho phải từ 0 trở lên.")]
     [Display(Name = "Tồn kho")]
-    public int? Stock { get; set; } = 10;
+    public int? Stock { get; set; }
+
+    /// <summary>Tồn kho lúc mở trang sửa. Khác tồn kho hiện tại nghĩa là vừa có đơn đặt hoặc hủy trong lúc người bán đang sửa.</summary>
+    public int? OriginalStock { get; set; }
 }
 
 public interface ISellerCatalogService
@@ -214,7 +219,8 @@ public interface ISellerCatalogService
     Task DeleteProductAsync(string sellerId, int productId, CancellationToken ct = default);
     Task<int> AddSkuAsync(string sellerId, int productId, SellerSkuForm form, CancellationToken ct = default);
     Task UpdateSkuAsync(string sellerId, int productId, int skuId, SellerSkuForm form, CancellationToken ct = default);
-    Task QuickUpdateStockAsync(string sellerId, int skuId, int stock, CancellationToken ct = default);
+    /// <summary>expectedStock: tồn kho người bán nhìn thấy khi nhập; khác hiện tại thì từ chối để không ghi đè đơn vừa đặt.</summary>
+    Task QuickUpdateStockAsync(string sellerId, int skuId, int stock, CancellationToken ct = default, int? expectedStock = null);
     Task DeleteSkuAsync(string sellerId, int productId, int skuId, CancellationToken ct = default);
     /// <summary>UI-02: gán (hoặc xóa khi null) ảnh bìa; trả về đường dẫn ảnh cũ để controller xóa tệp.</summary>
     Task<string?> SetCoverAsync(string sellerId, int productId, string? coverImagePath, CancellationToken ct = default);
@@ -236,7 +242,7 @@ public sealed class SellerCatalogService(ApplicationDbContext db, TimeProvider c
 
     public async Task<SellerProductListResult> ListAsync(string sellerId, SellerProductFilter filter, CancellationToken ct = default)
     {
-        var page = Math.Max(1, filter.Page);
+        var page = Paging.Clamp(filter.Page);
         var baseQuery = db.Products.AsNoTracking().Where(p => p.SellerId == sellerId);
 
         var publishedCount = await baseQuery.CountAsync(p => p.IsPublished, ct);
@@ -521,7 +527,14 @@ public sealed class SellerCatalogService(ApplicationDbContext db, TimeProvider c
 
         var name = ValidateSkuName(form.Name, "Tên phiên bản");
         var price = ValidatePrice(form.Price, "Giá bán");
-        var stock = ValidateStock(form.Stock, form.Format);
+        // Đổi từ Ebook sang Sách giấy: form chưa có ô tồn kho, nên bắt đầu từ 0 và người bán nhập số thật sau.
+        var requestedStock = sku.Format == BookFormat.Ebook && form.Format == BookFormat.Physical ? form.Stock ?? 0 : form.Stock;
+        var stock = ValidateStock(requestedStock, form.Format);
+        if (form.OriginalStock is int original && stock is int wanted && sku.Stock is int current && current != original)
+        {
+            if (wanted != original) throw new ValidationException(StockChanged(current));
+            stock = current;   // chỉ sửa tên hoặc giá: giữ tồn kho hiện tại
+        }
 
         if (sku.Format != form.Format && await db.OrderItems.AnyAsync(i => i.SkuId == sku.Id, ct))
             throw new ValidationException("SKU đã phát sinh đơn hàng nên không thể đổi định dạng (Sách giấy ↔ Ebook).");
@@ -539,10 +552,10 @@ public sealed class SellerCatalogService(ApplicationDbContext db, TimeProvider c
         sku.Format = form.Format;
         sku.Price = price;
         sku.Stock = stock;
-        await db.SaveChangesAsync(ct);
+        await SaveSkuAsync(ct);
     }
 
-    public async Task QuickUpdateStockAsync(string sellerId, int skuId, int stock, CancellationToken ct = default)
+    public async Task QuickUpdateStockAsync(string sellerId, int skuId, int stock, CancellationToken ct = default, int? expectedStock = null)
     {
         if (stock < 0 || stock > 100_000)
             throw new ValidationException("Tồn kho phải từ 0 đến 100.000.");
@@ -554,8 +567,23 @@ public sealed class SellerCatalogService(ApplicationDbContext db, TimeProvider c
         if (sku.Format != BookFormat.Physical)
             throw new ValidationException("Ebook không giới hạn tồn kho nên không cần cập nhật số lượng.");
 
+        if (expectedStock is int expected && sku.Stock is int current && current != expected)
+            throw new ValidationException(StockChanged(current));
+
         sku.Stock = stock;
-        await db.SaveChangesAsync(ct);
+        await SaveSkuAsync(ct);
+    }
+
+    private static string StockChanged(int current) =>
+        $"Tồn kho vừa thay đổi vì có đơn đặt hoặc hủy, hiện còn {current}. Kiểm tra lại rồi nhập số mới.";
+
+    private async Task SaveSkuAsync(CancellationToken ct)
+    {
+        try { await db.SaveChangesAsync(ct); }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new ValidationException("Phiên bản này vừa thay đổi vì có đơn đặt hoặc hủy. Tải lại trang rồi thử lại.");
+        }
     }
 
     public async Task DeleteSkuAsync(string sellerId, int productId, int skuId, CancellationToken ct = default)
@@ -615,6 +643,19 @@ public sealed class SellerCatalogService(ApplicationDbContext db, TimeProvider c
         var existing = await db.EbookFiles.SingleOrDefaultAsync(f => f.SkuId == skuId, ct);
         string? oldPdf = null;
         string? oldLicense = null;
+        var previousStatus = product.ModerationStatus;
+
+        // Sách rời trạng thái đã duyệt thì mọi tệp ebook đang có đều là bản đã duyệt. Giữ lại hết (không chỉ tệp đang thay)
+        // cho người đã mua, vì người bán có thể thay tiếp các phiên bản khác trong lúc sách chờ duyệt.
+        if (previousStatus is ModerationStatus.Approved or ModerationStatus.Removed)
+        {
+            foreach (var file in await db.EbookFiles.Where(f => f.Sku.ProductId == productId && f.ApprovedStoredName == null).ToListAsync(ct))
+            {
+                file.ApprovedStoredName = file.StoredName;
+                file.ApprovedOriginalName = file.OriginalName;
+                file.ApprovedSizeBytes = file.SizeBytes;
+            }
+        }
 
         if (existing is null)
         {
@@ -632,7 +673,8 @@ public sealed class SellerCatalogService(ApplicationDbContext db, TimeProvider c
         }
         else
         {
-            oldPdf = existing.StoredName;
+            // Tệp đã duyệt vẫn còn người đọc nên chưa xóa; tệp chưa duyệt thì bỏ luôn.
+            if (existing.StoredName != existing.ApprovedStoredName) oldPdf = existing.StoredName;
             existing.StoredName = storedPdfName;
             existing.OriginalName = originalPdfName;
             existing.SizeBytes = sizeBytes;
@@ -645,7 +687,6 @@ public sealed class SellerCatalogService(ApplicationDbContext db, TimeProvider c
         }
 
         // SEL-11 + ADM-02: tải mới hoặc thay tệp ebook đều đưa sách về chờ duyệt lại (trừ sách đang bị Admin gỡ).
-        var previousStatus = product.ModerationStatus;
         product.SendToReview();
         if (previousStatus == ModerationStatus.Rejected)
             product.ModerationNote = null;
@@ -659,11 +700,11 @@ public sealed class SellerCatalogService(ApplicationDbContext db, TimeProvider c
     {
         var rows = await db.EbookFiles.AsNoTracking()
             .Where(f => f.Sku.ProductId == productId && f.Sku.Product.SellerId == sellerId && (skuId == null || f.SkuId == skuId.Value))
-            .Select(f => new { f.StoredName, f.LicenseImageName })
+            .Select(f => new { f.StoredName, f.LicenseImageName, f.ApprovedStoredName })
             .ToListAsync(ct);
-        return rows.SelectMany(r => new[] { r.StoredName, r.LicenseImageName })
-            .Where(x => !string.IsNullOrWhiteSpace(x))
-            .ToList();
+        return rows.SelectMany(r => new[] { r.StoredName, r.LicenseImageName, r.ApprovedStoredName })
+            .Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x!)
+            .Distinct().ToList();
     }
 
     private async Task<Dictionary<int, SellerEbookFileInfo>> LoadEbookFilesAsync(IReadOnlyCollection<int> skuIds, CancellationToken ct) =>

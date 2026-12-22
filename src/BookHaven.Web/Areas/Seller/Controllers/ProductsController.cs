@@ -35,6 +35,9 @@ public sealed class SellerProductEditViewModel
 /// <summary>SEL-02 &amp; SEL-11: Quản lý sách, phiên bản SKU, tệp PDF ebook, giá bán và tồn kho của Seller.</summary>
 public class ProductsController(ApplicationDbContext db, ISellerCatalogService catalog, IBookCoverStore covers, IEbookFileStore ebookFiles, NotificationCenter notifier) : SellerBaseController
 {
+    /// <summary>Lớn hơn giới hạn ảnh bìa (2 MB) để ảnh quá cỡ vẫn tới được action và báo lỗi rõ, không mất nội dung đã nhập.</summary>
+    private const long MaxCoverRequestBytes = 28 * 1024 * 1024;
+
     private string CurrentSellerId => User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
 
     [HttpGet]
@@ -63,7 +66,7 @@ public class ProductsController(ApplicationDbContext db, ISellerCatalogService c
     }
 
     [HttpPost, ValidateAntiForgeryToken]
-    [RequestSizeLimit(BookCoverStore.MaxFileSizeBytes + 1024 * 1024)]
+    [RequestSizeLimit(MaxCoverRequestBytes)]
     public async Task<IActionResult> Create([Bind(Prefix = "Form")] SellerProductCreateForm form, IFormFile? coverFile, CancellationToken ct)
     {
         if (!form.IncludePhysical)
@@ -134,13 +137,13 @@ public class ProductsController(ApplicationDbContext db, ISellerCatalogService c
                     Description = detail.Description
                 }
             },
-            NewSku = new SellerSkuForm(),
+            NewSku = new SellerSkuForm { Stock = 10 },
             CategoryOptions = BuildRequiredCategoryOptions(categories, detail.CategoryId)
         });
     }
 
     [HttpPost, ValidateAntiForgeryToken]
-    [RequestSizeLimit(BookCoverStore.MaxFileSizeBytes + 1024 * 1024)]
+    [RequestSizeLimit(MaxCoverRequestBytes)]
     public async Task<IActionResult> Edit([Bind(Prefix = "Form")] SellerProductEditForm form, IFormFile? coverFile, CancellationToken ct)
     {
         if (ModelState.IsValid)
@@ -176,7 +179,7 @@ public class ProductsController(ApplicationDbContext db, ISellerCatalogService c
         {
             Detail = detail,
             Form = form,
-            NewSku = new SellerSkuForm(),
+            NewSku = new SellerSkuForm { Stock = 10 },
             CategoryOptions = BuildRequiredCategoryOptions(categories, form.CategoryId)
         });
     }
@@ -226,6 +229,7 @@ public class ProductsController(ApplicationDbContext db, ISellerCatalogService c
     {
         try
         {
+            EnsureValidForm();
             await catalog.AddSkuAsync(CurrentSellerId, productId, form, ct);
             TempData["Success"] = $"Đã thêm phiên bản \"{form.Name.Trim()}\".";
         }
@@ -241,6 +245,7 @@ public class ProductsController(ApplicationDbContext db, ISellerCatalogService c
     {
         try
         {
+            EnsureValidForm();
             var storedToDelete = form.Format == Models.Catalog.BookFormat.Physical
                 ? await catalog.GetEbookStoredFilesAsync(CurrentSellerId, productId, skuId, ct)
                 : [];
@@ -256,11 +261,12 @@ public class ProductsController(ApplicationDbContext db, ISellerCatalogService c
     }
 
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> QuickStock(int skuId, int stock, string? returnUrl, CancellationToken ct)
+    public async Task<IActionResult> QuickStock(int skuId, int? stock, int? originalStock, string? returnUrl, CancellationToken ct)
     {
         try
         {
-            await catalog.QuickUpdateStockAsync(CurrentSellerId, skuId, stock, ct);
+            if (stock is not int quantity) throw new ValidationException("Nhập tồn kho từ 0 đến 100.000.");
+            await catalog.QuickUpdateStockAsync(CurrentSellerId, skuId, quantity, ct, originalStock);
             TempData["Success"] = $"Đã cập nhật tồn kho SKU #{skuId} thành {stock}.";
         }
         catch (ValidationException ex)
@@ -332,6 +338,14 @@ public class ProductsController(ApplicationDbContext db, ISellerCatalogService c
         }
 
         return RedirectToAction(nameof(Edit), new { id = productId });
+    }
+
+    /// <summary>Các form SKU chuyển hướng sau khi lưu nên báo lỗi nhập liệu đầu tiên qua TempData.</summary>
+    private void EnsureValidForm()
+    {
+        if (ModelState.IsValid) return;
+        var message = ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage).FirstOrDefault(m => !string.IsNullOrWhiteSpace(m));
+        throw new ValidationException(message ?? "Thông tin phiên bản không hợp lệ.");
     }
 
     /// <summary>ADM-02: báo Admin có sách chờ duyệt (sách mới hoặc sách bị từ chối đã sửa lại). Lỗi thông báo không làm hỏng thao tác.</summary>

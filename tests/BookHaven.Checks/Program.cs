@@ -128,6 +128,19 @@ var hcSku = await db.Skus.AsNoTracking().SingleAsync(s => s.Id == hcSkuId);
 SCheck(hcSku.Stock == 25, "QuickUpdateStock updates physical stock");
 var ebookSkuId = detail.Skus.Single(s => s.Format == BookFormat.Ebook).Id;
 await SReject(() => catalog.QuickUpdateStockAsync(sellerA.Id, ebookSkuId, 5));
+
+// Người mua đặt 3 cuốn trong lúc người bán đang mở trang sửa (tồn 25): form cũ không được ghi đè tồn kho.
+await db.Skus.Where(s => s.Id == hcSkuId).ExecuteUpdateAsync(u => u.SetProperty(s => s.Stock, 22));
+db.ChangeTracker.Clear();
+hcSku = await db.Skus.Include(s => s.Product).SingleAsync(s => s.Id == hcSkuId);
+var (staleBookId, staleName) = (hcSku.ProductId, hcSku.Name);
+SellerSkuForm StaleForm(long price, int stock) => new() { Name = staleName, Format = BookFormat.Physical, Price = price, Stock = stock, OriginalStock = 25 };
+await catalog.UpdateSkuAsync(sellerA.Id, staleBookId, hcSkuId, StaleForm(hcSku.Price + 1_000, 25));
+SCheck(hcSku.Stock == 22, "Price-only edit from a stale page keeps the current stock");
+await SReject(() => catalog.UpdateSkuAsync(sellerA.Id, staleBookId, hcSkuId, StaleForm(hcSku.Price, 30)));
+await SReject(() => catalog.QuickUpdateStockAsync(sellerA.Id, hcSkuId, 30, default, expectedStock: 25));
+SCheck((await db.Skus.AsNoTracking().SingleAsync(s => s.Id == hcSkuId)).Stock == 22, "Stale stock edits are rejected");
+await catalog.QuickUpdateStockAsync(sellerA.Id, hcSkuId, 25, default, expectedStock: 22);
 await catalog.DeleteSkuAsync(sellerA.Id, bookId, hcSkuId);
 SCheck((await catalog.GetAsync(sellerA.Id, bookId))!.Skus.Count == 2, "Delete unused SKU");
 
@@ -471,9 +484,50 @@ try
     ECheck(await bookDetails.GetAsync(ebBookId) is null, "Removed ebook hidden from storefront");
     ECheck(await libService.OpenPdfViewerAsync(ebSkuId, buyer.Id, buyer.Email) is not null, "Owner can still open PDF viewer when book is removed (P2-09)");
     // Gỡ rồi nếu upload lại thì giữ nguyên Removed
-    var removedUpload = await catalog.SetEbookFileAsync(sellerA.Id, ebBookId, ebSkuId, savedPdf2.StoredName, "v3.pdf", savedPdf2.SizeBytes, null);
+    var savedPdf3 = await fileStore.SavePdfAsync(MemUpload("v3.pdf", "application/pdf", validPdfBytes));
+    var removedUpload = await catalog.SetEbookFileAsync(sellerA.Id, ebBookId, ebSkuId, savedPdf3.StoredName, savedPdf3.OriginalName, savedPdf3.SizeBytes, null);
     ECheck(!removedUpload.SentToReview && (await db.Products.AsNoTracking().SingleAsync(p => p.Id == ebBookId)).ModerationStatus == ModerationStatus.Removed,
         "Uploading ebook on Removed product keeps it Removed");
+
+    // SEL-11: thay tệp ebook đã duyệt → người đã mua giữ tệp cũ tới khi Admin duyệt tệp mới.
+    ECheck(removedUpload.OldPdfName is null, "Replacing an approved PDF keeps the old file for existing buyers");
+    var whilePending = (await libService.OpenPdfFileAsync(ebSkuId, buyer.Id))!;
+    ECheck(whilePending.StoredName == savedPdf2.StoredName && whilePending.OriginalName == "sach-hay-v2.pdf", "Buyer still reads the approved PDF while the new one is not approved");
+    ECheck((await moderation.GetEbookFileAsync(ebSkuId))!.OriginalName == "v3.pdf", "Admin reviews the new PDF");
+    var pendingPdf = await fileStore.SavePdfAsync(MemUpload("sach-hay-v4.pdf", "application/pdf", validPdfBytes));
+    var midUpload = await catalog.SetEbookFileAsync(sellerA.Id, ebBookId, ebSkuId, pendingPdf.StoredName, pendingPdf.OriginalName, pendingPdf.SizeBytes, null);
+    ECheck(midUpload.OldPdfName == savedPdf3.StoredName, "Replacing an unapproved PDF drops that unapproved file");
+    ECheck((await libService.OpenPdfViewerAsync(ebSkuId, buyer.Id, buyer.Email))!.OriginalName == "sach-hay-v2.pdf", "Second replacement still keeps the approved PDF for buyers");
+    ECheck((await catalog.GetEbookStoredFilesAsync(sellerA.Id, ebBookId, ebSkuId)).Contains(savedPdf2.StoredName), "Kept PDF is included when cleaning up files of a deleted book");
+    db.ChangeTracker.Clear();
+    await catalog.DeleteSkuAsync(sellerA.Id, ebBookId, paperForEbSkuId);   // phiên bản đổi sang ebook ở trên chưa có tệp nên chặn duyệt
+    var approvedNew = await moderation.ApproveAsync(ebBookId, admin.Id);
+    ECheck(approvedNew.ObsoleteFiles.SequenceEqual([savedPdf2.StoredName]), "Approval returns the old PDF to delete");
+    ECheck((await libService.OpenPdfFileAsync(ebSkuId, buyer.Id))!.StoredName == pendingPdf.StoredName, "Buyer reads the new PDF after approval");
+
+    // Thay tệp phiên bản khác khi sách ĐÃ chờ duyệt: tệp đã duyệt của phiên bản đó vẫn phải được giữ cho người đã mua.
+    var secondSkuId = await catalog.AddSkuAsync(sellerA.Id, ebBookId, new SellerSkuForm { Name = "Ebook bản đặc biệt", Format = BookFormat.Ebook, Price = 60_000 });
+    var secondPdf = await fileStore.SavePdfAsync(MemUpload("dac-biet.pdf", "application/pdf", validPdfBytes));
+    await catalog.SetEbookFileAsync(sellerA.Id, ebBookId, secondSkuId, secondPdf.StoredName, secondPdf.OriginalName, secondPdf.SizeBytes,
+        await fileStore.SaveLicenseImageAsync(MemUpload("gt2.png", "image/png", validPngBytes)));
+    ECheck((await db.Products.AsNoTracking().SingleAsync(p => p.Id == ebBookId)).ModerationStatus == ModerationStatus.Pending, "New ebook edition sends the book to review");
+    var swapPdf = await fileStore.SavePdfAsync(MemUpload("chua-duyet.pdf", "application/pdf", validPdfBytes));
+    var swap = await catalog.SetEbookFileAsync(sellerA.Id, ebBookId, ebSkuId, swapPdf.StoredName, swapPdf.OriginalName, swapPdf.SizeBytes, null);
+    ECheck(swap.OldPdfName is null && (await libService.OpenPdfFileAsync(ebSkuId, buyer.Id))!.StoredName == pendingPdf.StoredName,
+        "Replacing another edition while Pending still keeps its approved PDF for buyers");
+
+    // Admin chỉ duyệt đúng nội dung đã xem: người bán sửa sau khi Admin mở trang thì phải xem lại.
+    var seen = (await moderation.GetAsync(ebBookId))!.ContentStamp;
+    await db.Skus.Where(s => s.Id == ebSkuId).ExecuteUpdateAsync(u => u.SetProperty(s => s.Price, 51_000));
+    db.ChangeTracker.Clear();
+    await EReject(() => moderation.ApproveAsync(ebBookId, admin.Id, default, seen), "Approval is refused when the book changed after Admin opened it");
+    var approvedSwap = await moderation.ApproveAsync(ebBookId, admin.Id, default, (await moderation.GetAsync(ebBookId))!.ContentStamp);
+    ECheck(approvedSwap.ObsoleteFiles.SequenceEqual([pendingPdf.StoredName]), "Only the replaced PDF is deleted, files still in use are kept");
+    ECheck(fileStore.OpenPdf(secondPdf.StoredName) is not null, "Unchanged edition keeps its PDF after approval");
+
+    // Đổi Ebook sang Sách giấy khi form chưa có ô tồn kho: bắt đầu từ 0, không tự đặt 10.
+    await catalog.UpdateSkuAsync(sellerA.Id, ebBookId, secondSkuId, new SellerSkuForm { Name = "Bìa mềm mới", Format = BookFormat.Physical, Price = 60_000 });
+    ECheck((await db.Skus.AsNoTracking().SingleAsync(s => s.Id == secondSkuId)).Stock == 0, "Ebook switched to paper starts with zero stock");
 
     // 5. Thu hồi quyền (BR-17) → không đọc & không tải được nữa
     await realLicenses.RevokeForOrderAsync(ebOrderId);

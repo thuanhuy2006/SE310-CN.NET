@@ -143,6 +143,7 @@
                 @if (Model.Status != ModerationStatus.Approved)
                 {
                     <form asp-action="Approve" asp-route-id="@Model.Id" method="post">
+                        <input type="hidden" name="stamp" value="@Model.ContentStamp" />
                         <button type="submit" class="btn btn-success w-100" disabled="@(Model.Skus.Count == 0 || missingFiles > 0)">
                             @(Model.Status == ModerationStatus.Removed ? "Khôi phục (duyệt lại)" : "Duyệt sách")
                         </button>

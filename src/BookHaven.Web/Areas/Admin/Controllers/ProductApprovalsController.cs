@@ -53,8 +53,8 @@ public class ProductApprovalsController(ProductModerationService moderation, Not
     }
 
     [HttpPost, ValidateAntiForgeryToken]
-    public Task<IActionResult> Approve(int id, CancellationToken ct) =>
-        Run(id, () => moderation.ApproveAsync(id, AdminId, ct), "Đã duyệt sách. Sách hiện trên sàn nếu người bán đang bật hiển thị.", ct);
+    public Task<IActionResult> Approve(int id, string? stamp, CancellationToken ct) =>
+        Run(id, () => moderation.ApproveAsync(id, AdminId, ct, stamp ?? ""), "Đã duyệt sách. Sách hiện trên sàn nếu người bán đang bật hiển thị.", ct);
 
     [HttpPost, ValidateAntiForgeryToken]
     public Task<IActionResult> Reject(int id, string? note, CancellationToken ct) =>
@@ -69,6 +69,7 @@ public class ProductApprovalsController(ProductModerationService moderation, Not
         try
         {
             var outcome = await action();
+            foreach (var name in outcome.ObsoleteFiles) ebookFiles.Delete(name);
             TempData["Success"] = success;
             await notifier.TryAsync(c => c.NotifyAsync(SellerNotice(outcome), ct), "kết quả duyệt sách");
         }
