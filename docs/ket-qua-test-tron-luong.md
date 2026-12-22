@@ -4,7 +4,7 @@ Ngày 22/12/2026. Bản test: `develop` commit `86e29c5` cộng bản sửa lỗ
 
 | Lượt chạy | Trọn luồng (E2E) | Chức năng (FN) |
 |---|---|---|
-| SQL Server 2022 LocalDB, database `BookHavenDemo` 303 sách, 11 shop | 24/24 đạt | 25/25 đạt |
+| SQL Server 2022 LocalDB, database `BookHavenDemo` 303 sách, 10 shop đã duyệt | 24/24 đạt | 25/25 đạt |
 | SQLite | 24/24 đạt | 25/25 đạt |
 
 Test chạy trên máy phát triển, chưa chạy trên máy demo chính của Phần 4. Lần chạy đầu trên `develop` chưa sửa có 1 ca không đạt (E2E-22, BR-13) và lộ thêm các lỗi khác, xem [lỗi tìm thấy](loi-tim-thay.md).
