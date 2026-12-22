@@ -260,7 +260,53 @@ public static class OrderProcessingChecks
                 "Re-running automation and wallet credit is strictly idempotent (credits exactly once)");
         }
 
+        // ---------- 3. Hoàn tiền mô phỏng (mục 5.3) và làm lại ghi có bị lỗi ----------
+        await using (var db = new ApplicationDbContext(dbOptions))
+        {
+            var orderSvc = new OrderService(db, spyNotifications, fakeEbooks, clock, NullLogger<OrderService>.Instance);
+            var walletSvc = new WalletService(db, clock);
+            var failing = new FailingCreditWallet(walletSvc);
+            OrderAutomationService Jobs(IWalletService wallets) =>
+                new(db, orderSvc, wallets, orderingOptions, clock, statusStore, NullLogger<OrderAutomationService>.Instance);
+
+            // Đơn đã trả tiền bị hủy → "Chờ hoàn tiền" → job ghi sổ và chuyển "Đã hoàn tiền", đúng 1 lần
+            await db.Orders.Where(o => o.Id == unconfirmedFreshOrderId).ExecuteUpdateAsync(u => u.SetProperty(o => o.PaidAt, t0));
+            await orderSvc.CancelAsync(unconfirmedFreshOrderId, OrderActor.Buyer, "buyer1", "Đặt nhầm");
+            Check((await Jobs(walletSvc).GetPendingCountsAsync()).PendingRefunds == 1, "Paid order cancelled → counted as pending refund");
+            var before = await db.SellerWallets.AsNoTracking().SingleAsync(w => w.SellerId == "seller1");
+            var refundRun = await Jobs(walletSvc).RunAllAsync("Refund");
+            var refunded = await db.Orders.AsNoTracking().SingleAsync(o => o.Id == unconfirmedFreshOrderId);
+            var afterRefund = await db.SellerWallets.AsNoTracking().SingleAsync(w => w.SellerId == "seller1");
+            Check(refundRun.RefundsProcessed == 1 && refunded.Status == OrderStatus.Cancelled && refunded.RefundStatus == RefundStatus.Done,
+                "Refund job moves the order from pending refund to refunded");
+            Check(afterRefund.AvailableBalance == before.AvailableBalance
+                && await db.LedgerEntries.CountAsync(l => l.OrderId == unconfirmedFreshOrderId && l.Type == LedgerEntryType.Refund) == 1,
+                "Refund before completion is logged once and does not touch the seller balance");
+            Check(await Jobs(walletSvc).ProcessPendingRefundsAsync() == 0, "Refund job is idempotent");
+
+            // Ghi có ví lỗi ở lần chạy đầu: đơn vẫn Hoàn tất và lần chạy sau ghi có bù
+            await db.Orders.Where(o => o.Id == codOrderId).ExecuteUpdateAsync(u => u
+                .SetProperty(o => o.Status, OrderStatus.Delivered).SetProperty(o => o.DeliveredAt, t0.AddDays(-8)));
+            db.ChangeTracker.Clear();
+            Check(await Jobs(failing).CompleteDeliveredOrdersAsync() == 1, "Order completes even when crediting the wallet fails");
+            Check(!await db.LedgerEntries.AnyAsync(l => l.OrderId == codOrderId && l.Type == LedgerEntryType.Revenue), "Failed credit writes no ledger entry");
+            await Jobs(walletSvc).CompleteDeliveredOrdersAsync();
+            await Jobs(walletSvc).CompleteDeliveredOrdersAsync();
+            var income = await db.Orders.Where(o => o.Id == codOrderId).Select(o => o.SellerIncome).SingleAsync();
+            var afterCredit = await db.SellerWallets.AsNoTracking().SingleAsync(w => w.SellerId == "seller1");
+            Check(afterCredit.AvailableBalance == before.AvailableBalance + income, "Next run credits the missed order exactly once");
+        }
+
         return checks;
+    }
+
+    /// <summary>Ví lỗi khi ghi có, để kiểm tra lần chạy sau có làm bù.</summary>
+    private sealed class FailingCreditWallet(IWalletService inner) : IWalletService
+    {
+        public Task<SellerWallet> GetOrCreateWalletAsync(string sellerId, CancellationToken ct = default) => inner.GetOrCreateWalletAsync(sellerId, ct);
+        public Task<WalletOperationResult> CreditCompletedOrderAsync(int orderId, CancellationToken ct = default) => throw new InvalidOperationException("Mất kết nối giả lập");
+        public Task<WalletOperationResult> DebitPayoutAsync(int payoutId, string adminId, CancellationToken ct = default) => inner.DebitPayoutAsync(payoutId, adminId, ct);
+        public Task<WalletOperationResult> RecordRefundAsync(int orderId, long refundAmount, string? reason = null, CancellationToken ct = default) => inner.RecordRefundAsync(orderId, refundAmount, reason, ct);
     }
 
     private sealed class MutableClock(DateTime utcNow) : TimeProvider

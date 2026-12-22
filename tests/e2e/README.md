@@ -6,6 +6,8 @@ Chạy app thật trên database riêng, thao tác bằng Chrome, chụp ảnh t
 |---|---|
 | `tron_luong.py` | 24 ca E2E: từ đăng ký, bán, mua, đổi trả tới chi trả |
 | `chuc_nang.py` | 25 ca FN: từng chức năng và các trường hợp bị chặn |
+| `ra_soat.py` | 21 ca RS: dữ liệu xấu, hai cửa sổ cùng lúc, trả tiền trễ, và bấm mọi liên kết theo từng vai trò |
+| `quay_demo.py` | Quay clip demo MP4 khoảng 4 phút rưỡi, có con trỏ và phụ đề |
 | `harness.py` | Bật app, nhận email trên máy, đọc database, chụp ảnh |
 
 ## Chuẩn bị (1 lần)
@@ -14,7 +16,7 @@ Cần Windows, Chrome, Python 3.12, .NET như trong [README](../../README.md). C
 
 ```powershell
 py -m venv $env:TEMP\bh-e2e\venv
-& $env:TEMP\bh-e2e\venv\Scripts\pip install playwright==1.66.1 aiosmtpd pillow
+& $env:TEMP\bh-e2e\venv\Scripts\pip install playwright==1.66.1 aiosmtpd pillow imageio-ffmpeg
 ```
 
 ## Chạy trên SQLite
@@ -29,7 +31,7 @@ $env:PYTHONIOENCODING = 'utf-8'
 & $env:TEMP\bh-e2e\venv\Scripts\python tests\e2e\tron_luong.py
 ```
 
-Đổi `E2E_WORK_DIR` rồi chạy `chuc_nang.py`. Mỗi bộ mất khoảng 1 phút rưỡi.
+Đổi `E2E_WORK_DIR` rồi chạy `chuc_nang.py`, `ra_soat.py`. Hai bộ đầu mất khoảng 1 phút rưỡi, `ra_soat.py` khoảng 3 phút. `quay_demo.py` chạy bằng thời lượng clip, tệp MP4 nằm trong `E2E_SHOT_DIR`, không commit lên Git.
 
 ## Chạy trên SQL Server LocalDB
 

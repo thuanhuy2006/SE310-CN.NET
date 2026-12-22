@@ -326,6 +326,40 @@ await using (var db = new ApplicationDbContext(dbOptions))
     lateOrder = await Reload(lateOrder.Id);
     Check(lateOrder.Status == Cancelled && lateOrder.RefundStatus == RefundStatus.Pending, "Late payment on cancelled order → refund pending");
 
+    // Job quá hạn đã đóng giao dịch (Failed, chưa có mã phản hồi) rồi VNPay mới báo thành công → vẫn ghi nhận và chờ hoàn tiền.
+    await s.Cart.AddAsync("buyer3", sachGiay, 1);
+    var closed = await s.Checkout.PlaceOrderAsync("buyer3", VnPayForm());
+    await s.Orders.CancelAsync(closed.Group.Orders.Single().Id, Sys, null, "Quá hạn thanh toán");
+    await db.Payments.Where(p => p.Id == closed.Payment!.Id).ExecuteUpdateAsync(u => u.SetProperty(p => p.Status, PaymentStatus.Failed));
+    db.ChangeTracker.Clear();
+    Check((await s.Payments.ProcessVnPayCallbackAsync(Callback(closed.Payment!, "24"))).RspCode == "02", "Late failure on a closed payment changes nothing");
+    var lateSuccess = await s.Payments.ProcessVnPayCallbackAsync(Callback(closed.Payment!));
+    var closedOrder = await Reload(closed.Group.Orders.Single().Id);
+    Check(lateSuccess is { RspCode: "00", PaymentSucceeded: true, PaidAfterCancel: true }, "Late success after the timeout job is accepted, buyer told about the refund");
+    Check(closedOrder.Status == Cancelled && closedOrder.RefundStatus == RefundStatus.Pending && closedOrder.RefundAmount == closedOrder.Total && await Stock(sachGiay) == 9,
+        "Late success after the timeout job → order stays cancelled, refund pending");
+    var lateAgain = await s.Payments.ProcessVnPayCallbackAsync(Callback(closed.Payment!));
+    Check(lateAgain is { RspCode: "02", PaymentSucceeded: true, PaidAfterCancel: true }, "Second late callback keeps the same answer");
+
+    // Đơn bị đổi ngay lúc đang ghi kết quả thanh toán (xung đột Version) → đọc lại và xử lý tiếp, không báo lỗi 500.
+    await s.Cart.AddAsync("buyer3", sachGiay, 1);
+    var contested = await s.Checkout.PlaceOrderAsync("buyer3", VnPayForm());
+    var conflictOnce = new ConflictOnce();
+    await using (var racing = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlite(connection).AddInterceptors(conflictOnce).Options))
+    {
+        var retried = await Make(racing).Payments.ProcessVnPayCallbackAsync(Callback(contested.Payment!));
+        Check(conflictOnce.Thrown && retried is { RspCode: "00", PaymentSucceeded: true, PaidAfterCancel: false }, "Concurrency conflict during callback is retried");
+    }
+    Check((await Reload(contested.Group.Orders.Single().Id)).Status == AwaitingConfirmation, "Retried callback confirms payment once");
+    db.ChangeTracker.Clear();
+    await s.Orders.CancelAsync(contested.Group.Orders.Single().Id, B, "buyer3", null);
+
+    // Số lượng cực lớn không được tràn số thành số âm.
+    await s.Cart.AddAsync("buyer3", sachGiay, 1);
+    await Reject<ValidationException>(() => s.Cart.AddAsync("buyer3", sachGiay, int.MaxValue), "Huge quantity does not overflow the cart");
+    Check((await s.Cart.GetAsync("buyer3")).Count == 1, "Cart unchanged after huge quantity");
+    await db.CartItems.Where(x => x.BuyerId == "buyer3").ExecuteDeleteAsync();
+
     // Thành công với đơn hỗn hợp: đơn sách giấy chờ xác nhận, đơn ebook đã giao.
     await s.Cart.AddAsync("buyer3", sachGiay, 1);
     await s.Cart.AddAsync("buyer3", ebookSku, 1);
@@ -352,6 +386,26 @@ await using (var db = new ApplicationDbContext(dbOptions))
     Check(stats.OrderCount == await db.Orders.CountAsync(), "Order count = all child orders (v1.1 section 12)");
 }
 
+// ---- Đơn giá trị nhỏ + phí cao nhất cho phép: thu nhập người bán không âm; ebook đang sở hữu không mua lại được ----
+await using (var db = new ApplicationDbContext(dbOptions))
+{
+    var s = Make(db);
+    await s.Fees.SaveAsync(new FeeVersionForm { DefaultCommissionPercent = 50, PaymentFeePercent = 10 }, "admin");
+    await db.Skus.Where(x => x.Id == sachShopB).ExecuteUpdateAsync(u => u.SetProperty(x => x.Price, 1_000));
+    await s.Cart.AddAsync("buyer3", sachShopB, 1);
+    var tiny = (await s.Checkout.PlaceOrderAsync("buyer3", address)).Group.Orders.Single();
+    Check(tiny.CommissionAmount == 500 && tiny.PaymentFeeAmount == 500 && tiny.SellerIncome == 0, "Payment fee is capped so seller income never goes negative");
+
+    db.EbookLicenses.Add(new EbookLicense { BuyerId = "buyer2", SkuId = ebookSku, OrderId = tiny.Id, GrantedAt = t0 });
+    await db.SaveChangesAsync();
+    await Reject<ValidationException>(() => s.Cart.AddAsync("buyer2", ebookSku, 1), "Ebook already owned cannot be bought again");
+    db.CartItems.Add(new CartItem { BuyerId = "buyer2", SkuId = ebookSku, Quantity = 1, IsSelected = true, AddedAt = t0 });
+    await db.SaveChangesAsync();
+    await Reject<ValidationException>(() => s.Checkout.PlaceOrderAsync("buyer2", VnPayForm()), "Checkout also blocks an ebook bought after it was added to the cart");
+    await db.EbookLicenses.Where(l => l.BuyerId == "buyer2").ExecuteUpdateAsync(u => u.SetProperty(l => l.DownloadCount, 5));
+    Check((await s.Checkout.PlaceOrderAsync("buyer2", VnPayForm())).Group.Orders.Single().IsEbookOnly, "Ebook with no downloads left can be bought again");
+}
+
 // vnp_IpAddr phải là IPv4 (lỗi cũ: ::1 → 0.0.0.1)
 Check(PaymentService.ClientIp(System.Net.IPAddress.IPv6Loopback) == "127.0.0.1"
     && PaymentService.ClientIp(System.Net.IPAddress.Parse("::ffff:10.0.0.5")) == "10.0.0.5"
@@ -360,6 +414,18 @@ Check(PaymentService.ClientIp(System.Net.IPAddress.IPv6Loopback) == "127.0.0.1"
 Console.WriteLine($"PASS: {checks} order checks (state machine + SQLite relational database).");
 
 record Services(ApplicationDbContext Db, FeeService Fees, CartService Cart, CheckoutService Checkout, OrderService Orders, PaymentService Payments, OrderStatisticsService Statistics);
+
+class ConflictOnce : Microsoft.EntityFrameworkCore.Diagnostics.SaveChangesInterceptor
+{
+    public bool Thrown { get; private set; }
+    public override ValueTask<Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int>> SavingChangesAsync(
+        Microsoft.EntityFrameworkCore.Diagnostics.DbContextEventData eventData, Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int> result, CancellationToken ct = default)
+    {
+        if (Thrown) return base.SavingChangesAsync(eventData, result, ct);
+        Thrown = true;
+        throw new DbUpdateConcurrencyException("Giả lập đơn vừa bị job tự hủy đổi trạng thái");
+    }
+}
 
 class ManualClock(DateTime utcNow) : TimeProvider
 {

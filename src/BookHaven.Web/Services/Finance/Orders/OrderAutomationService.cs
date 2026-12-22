@@ -23,13 +23,17 @@ public sealed record OrderAutomationRunSummary(
     int DeliveredOrdersCompleted,
     int ErrorCount)
 {
-    public int TotalProcessed => ExpiredPaymentsCancelled + UnconfirmedOrdersCancelled + DeliveredOrdersCompleted;
+    public int RefundsProcessed { get; init; }
+    public int TotalProcessed => ExpiredPaymentsCancelled + UnconfirmedOrdersCancelled + DeliveredOrdersCompleted + RefundsProcessed;
 }
 
 public sealed record OrderAutomationPendingCounts(
     int ExpiredPayments,
     int UnconfirmedOrders,
-    int ReadyToCompleteOrders);
+    int ReadyToCompleteOrders)
+{
+    public int PendingRefunds { get; init; }
+}
 
 /// <summary>Lưu kết quả chạy gần nhất để hiển thị trên màn hình /Admin/Jobs.</summary>
 public class OrderAutomationStatusStore
@@ -50,13 +54,15 @@ public class OrderAutomationStatusStore
 
 /// <summary>
 /// Các tác vụ tự động vòng đời đơn (BR-02, BR-03, BR-06, BR-08):
-/// hủy quá hạn thanh toán 15p, hủy seller không xác nhận 48h, tự hoàn tất + ghi có ví seller.
+/// hủy quá hạn thanh toán 15p, hủy seller không xác nhận 48h, tự hoàn tất + ghi có ví seller, ghi nhận hoàn tiền.
 /// </summary>
 public interface IOrderAutomationService
 {
     Task<int> CancelExpiredPaymentsAsync(CancellationToken ct = default);
     Task<int> CancelUnconfirmedOrdersAsync(CancellationToken ct = default);
     Task<int> CompleteDeliveredOrdersAsync(CancellationToken ct = default);
+    /// <summary>Mục 5.3: ghi nhận hoàn tiền (mô phỏng) cho đơn đã thu tiền rồi bị hủy, chuyển "Chờ hoàn tiền" sang "Đã hoàn tiền".</summary>
+    Task<int> ProcessPendingRefundsAsync(CancellationToken ct = default);
     Task<OrderAutomationRunSummary> RunAllAsync(string trigger = "Thủ công", CancellationToken ct = default);
     Task<OrderAutomationPendingCounts> GetPendingCountsAsync(CancellationToken ct = default);
 }
@@ -106,6 +112,7 @@ public class OrderAutomationService(
             catch (Exception ex)
             {
                 logger.LogError(ex, "Lỗi tự hủy đơn quá hạn thanh toán {OrderId}.", item.Id);
+                db.ChangeTracker.Clear();
             }
         }
 
@@ -159,6 +166,7 @@ public class OrderAutomationService(
             catch (Exception ex)
             {
                 logger.LogError(ex, "Lỗi tự hủy đơn quá hạn xác nhận {OrderId}.", item.Id);
+                db.ChangeTracker.Clear();
             }
         }
 
@@ -187,7 +195,6 @@ public class OrderAutomationService(
             try
             {
                 await orderService.TransitionAsync(item.Id, OrderStatus.Completed, OrderActor.System, null, note, item.Version, ct);
-                await walletService.CreditCompletedOrderAsync(item.Id, ct);
                 completed++;
             }
             catch (Exception ex) when (ex is ValidationException or InvalidOrderTransitionException)
@@ -196,17 +203,68 @@ public class OrderAutomationService(
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Lỗi tự hoàn tất & ghi có ví cho đơn {OrderId}.", item.Id);
+                logger.LogError(ex, "Lỗi tự hoàn tất đơn {OrderId}.", item.Id);
+                db.ChangeTracker.Clear();
             }
         }
 
+        await CreditCompletedOrdersAsync(ct);
         return completed;
+    }
+
+    /// <summary>
+    /// Ghi có ví cho mọi đơn Hoàn tất chưa có dòng doanh thu. Quét theo sổ ví thay vì chỉ các đơn vừa hoàn tất,
+    /// nên đơn nào ghi có bị lỗi ở lần trước sẽ được làm lại ở lần chạy sau.
+    /// </summary>
+    private async Task CreditCompletedOrdersAsync(CancellationToken ct)
+    {
+        var orderIds = await db.Orders.AsNoTracking()
+            .Where(o => o.Status == OrderStatus.Completed
+                && !db.LedgerEntries.Any(l => l.OrderId == o.Id && l.Type == LedgerEntryType.Revenue))
+            .OrderBy(o => o.Id).Select(o => o.Id).ToListAsync(ct);
+        foreach (var orderId in orderIds)
+        {
+            try { await walletService.CreditCompletedOrderAsync(orderId, ct); }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Chưa ghi có được ví cho đơn {OrderId}, sẽ thử lại ở lần chạy sau.", orderId);
+                db.ChangeTracker.Clear();
+            }
+        }
+    }
+
+    public async Task<int> ProcessPendingRefundsAsync(CancellationToken ct = default)
+    {
+        var orderIds = await db.Orders.AsNoTracking().Where(o => o.RefundStatus == RefundStatus.Pending)
+            .OrderBy(o => o.Id).Select(o => o.Id).ToListAsync(ct);
+        var processed = 0;
+        foreach (var orderId in orderIds)
+        {
+            try
+            {
+                await using var transaction = await db.Database.BeginTransactionAsync(ct);
+                var order = await db.Orders.SingleAsync(o => o.Id == orderId, ct);
+                if (order.RefundStatus != RefundStatus.Pending) continue;
+                await walletService.RecordRefundAsync(order.Id, order.RefundAmount, order.CancelReason, ct);
+                order.RefundStatus = RefundStatus.Done;
+                order.Version++;
+                await db.SaveChangesAsync(ct);
+                await transaction.CommitAsync(ct);
+                processed++;
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Chưa ghi nhận được hoàn tiền cho đơn {OrderId}, sẽ thử lại ở lần chạy sau.", orderId);
+                db.ChangeTracker.Clear();
+            }
+        }
+        return processed;
     }
 
     public async Task<OrderAutomationRunSummary> RunAllAsync(string trigger = "Thủ công", CancellationToken ct = default)
     {
         var errors = 0;
-        int expired = 0, unconfirmed = 0, completed = 0;
+        int expired = 0, unconfirmed = 0, completed = 0, refunded = 0;
 
         try { expired = await CancelExpiredPaymentsAsync(ct); }
         catch (Exception ex) { errors++; logger.LogError(ex, "Job hủy đơn quá hạn thanh toán gặp lỗi."); }
@@ -217,18 +275,22 @@ public class OrderAutomationService(
         try { completed = await CompleteDeliveredOrdersAsync(ct); }
         catch (Exception ex) { errors++; logger.LogError(ex, "Job tự hoàn tất đơn gặp lỗi."); }
 
+        // Chạy sau hai job hủy để đơn vừa bị hủy cũng được ghi nhận hoàn tiền ngay.
+        try { refunded = await ProcessPendingRefundsAsync(ct); }
+        catch (Exception ex) { errors++; logger.LogError(ex, "Job ghi nhận hoàn tiền gặp lỗi."); }
+
         var summary = new OrderAutomationRunSummary(
             clock.GetUtcNow().UtcDateTime,
             trigger,
             expired,
             unconfirmed,
             completed,
-            errors);
+            errors) { RefundsProcessed = refunded };
 
         statusStore.Record(summary);
         logger.LogInformation(
-            "Order automation ({Trigger}): expiredPayments={Expired}, unconfirmed={Unconfirmed}, completed={Completed}, errors={Errors}",
-            trigger, expired, unconfirmed, completed, errors);
+            "Order automation ({Trigger}): expiredPayments={Expired}, unconfirmed={Unconfirmed}, completed={Completed}, refunds={Refunds}, errors={Errors}",
+            trigger, expired, unconfirmed, completed, refunded, errors);
         return summary;
     }
 
@@ -252,12 +314,15 @@ public class OrderAutomationService(
                 && o.DeliveredAt <= returnCutoff
                 && !db.ReturnRequests.Any(r => r.OrderId == o.Id && OpenReturnStatuses.Contains(r.Status)), ct);
 
-        return new OrderAutomationPendingCounts(expiredPayments, unconfirmedOrders, readyToComplete);
+        var pendingRefunds = await db.Orders.AsNoTracking().CountAsync(o => o.RefundStatus == RefundStatus.Pending, ct);
+
+        return new OrderAutomationPendingCounts(expiredPayments, unconfirmedOrders, readyToComplete) { PendingRefunds = pendingRefunds };
     }
 
+    /// <summary>Tới 48 giờ thì ghi bằng giờ, đúng cách ghi trong requirement (BR-02).</summary>
     public static string FormatDuration(TimeSpan span)
     {
-        if (span.TotalDays >= 1 && span.Hours == 0 && span.Minutes == 0)
+        if (span.TotalDays > 2 && span.Hours == 0 && span.Minutes == 0)
             return $"{(int)span.TotalDays} ngày";
         if (span.TotalHours >= 1 && span.Minutes == 0)
             return $"{(int)span.TotalHours} giờ";

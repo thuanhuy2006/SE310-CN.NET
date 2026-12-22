@@ -14,4 +14,6 @@ public class OrderingOptions
     public TimeSpan ConfirmationTimeout { get; set; } = TimeSpan.FromHours(48);
     /// <summary>BR-06, BR-08: hết thời gian này kể từ khi giao mà không có yêu cầu đổi trả thì chuyển Hoàn tất.</summary>
     public TimeSpan ReturnWindow { get; set; } = TimeSpan.FromDays(7);
+    /// <summary>ADM-05: người bán không phản hồi yêu cầu đổi trả sau thời gian này thì Admin được phân xử, để đơn không bị treo.</summary>
+    public TimeSpan ReturnResponseTimeout { get; set; } = TimeSpan.FromHours(48);
 }

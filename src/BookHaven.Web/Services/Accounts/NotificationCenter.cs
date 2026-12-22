@@ -85,7 +85,7 @@ public class NotificationCenter(ApplicationDbContext db, IEmailOutbox outbox, IO
 
     public async Task<(List<Notification> Items, int Total)> ListAsync(string userId, int page, CancellationToken ct = default)
     {
-        page = Math.Max(1, page);
+        page = Paging.Clamp(page);
         var query = db.Notifications.AsNoTracking().Where(n => n.UserId == userId);
         var total = await query.CountAsync(ct);
         var items = await query.OrderByDescending(n => n.CreatedAt).ThenByDescending(n => n.Id)

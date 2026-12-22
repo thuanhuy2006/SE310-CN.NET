@@ -30,7 +30,7 @@
         </div>
         @if (lastPayment?.Status == PaymentStatus.Failed)
         {
-            <div class="card-body border-bottom bg-warning-subtle small">Thanh toán VNPay không thành công nên đơn đã hủy và sách đã được trả về kho. Bạn có thể đặt lại từ giỏ hàng.</div>
+            <div class="card-body border-bottom bg-warning-subtle small">Thanh toán VNPay không thành công nên đơn đã hủy và sách đã được trả về kho. Bạn có thể thêm sách vào giỏ và đặt lại.</div>
         }
         <ul class="list-group list-group-flush">
             @foreach (var order in group.Orders.OrderBy(o => o.Id))

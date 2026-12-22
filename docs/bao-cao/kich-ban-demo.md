@@ -31,7 +31,7 @@ Mật khẩu là mật khẩu đặt khi tạo bộ dữ liệu demo, do ngườ
 | 5 | 6:00–8:00 | Hiệp, Quý | C | Duyệt sách → mở sách chờ duyệt có ebook → xem PDF và giấy tờ → **Duyệt**. Mở sách khác → **Từ chối**, ghi lý do. Duyệt seller → mở hồ sơ "Shop Chờ Duyệt Test" | "Sách và shop đều phải qua Admin. Ebook thiếu tệp hoặc giấy tờ thì không duyệt được. Người bán nhận lý do qua thông báo và email." | Sách hiện ngay sau khi duyệt |
 | 6 | 8:00–10:00 | Thuận | C, B, C | C: Chạy job → hoàn tất đơn. B: Tài chính & Ví → thấy tiền về → rút 50.000. C: Chi trả seller → **Duyệt & Đánh dấu Đã chi trả** | "Hết hạn đổi trả thì tiền mới vào ví. Công thức: tiền hàng trừ hoa hồng trừ phí thanh toán. Rút quá số dư bị chặn." | Sao kê từng đơn, số dư giảm đúng |
 | 7 | 10:00–11:00 | Thuận, Thắng | A, B, C | Dùng đơn ebook ở bước 4: A gửi khiếu nại tệp lỗi kèm ảnh. B **từ chối**, ghi lý do. C: Tranh chấp → xử người mua đúng. A mở lại Tủ ebook: sách đã biến mất | "Người bán từ chối thì Admin quyết định. Hoàn tiền xong, quyền đọc bị thu hồi." | Trạng thái Đã hoàn tiền |
-| 8 | 11:00–12:00 | Thắng, Hiệp | C, slide | Dashboard: GMV, số đơn, doanh thu sàn, số seller. Slide kiến trúc và kết quả kiểm thử | "Dữ liệu demo có hơn 300 sách. Nhóm có hơn 1.000 kiểm tra tự động và 49 ca chạy trên giao diện thật." | |
+| 8 | 11:00–12:00 | Thắng, Hiệp | C, slide | Dashboard: GMV, số đơn, doanh thu sàn, số seller. Slide kiến trúc và kết quả kiểm thử | "Dữ liệu demo có hơn 300 sách. Nhóm có hơn 1.000 kiểm tra tự động và 70 ca chạy trên giao diện thật." | |
 
 **Lưu ý thời gian:** đơn ở bước 3 cần 5 phút sau khi giao mới hoàn tất được. Nếu tới bước 6 mà chưa đủ, làm bước 7 trước.
 
@@ -43,7 +43,7 @@ Mật khẩu là mật khẩu đặt khi tạo bộ dữ liệu demo, do ngườ
 | Email chưa tới | Mở chuông thông báo trên web, nói email gửi nền |
 | Nhập sai làm hỏng một bước | Bỏ qua, chuyển bước sau. Các bước 5 và 8 không phụ thuộc bước khác |
 | App dừng | Chạy lại lệnh, dữ liệu còn nguyên. Quá 1 phút thì chuyển máy dự phòng |
-| Cả hai máy hỏng | Phát video dự phòng |
+| Cả hai máy hỏng | Phát clip dự phòng `demo-bookhaven-nhom-2.mp4` (quay bằng `tests/e2e/quay_demo.py`, để trong thư mục nộp bài) |
 
 ## Câu hỏi có thể gặp
 

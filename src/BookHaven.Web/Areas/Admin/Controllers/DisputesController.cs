@@ -6,6 +6,7 @@ using BookHaven.Web.Services.Finance.Returns;
 using BookHaven.Web.Services.Ordering;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace BookHaven.Web.Areas.Admin.Controllers;
 
@@ -23,6 +24,8 @@ public class AdminDisputesIndexViewModel
     public required IReadOnlyDictionary<string, string> UserNames { get; init; }
     public DisputeListFilter Filter { get; init; }
     public int PendingCount { get; init; }
+    public DateTime OverdueBefore { get; init; }
+    public bool AwaitsAdmin(ReturnRequest request) => ReturnService.AwaitsAdmin(request, OverdueBefore);
 }
 
 public class AdminDisputeDetailsViewModel
@@ -31,31 +34,37 @@ public class AdminDisputeDetailsViewModel
     public required string BuyerName { get; init; }
     public required string SellerName { get; init; }
     public required IReadOnlyList<string> EvidenceFiles { get; init; }
+    public required bool AwaitsAdmin { get; init; }
 }
 
 /// <summary>ADM-05: Admin xem bằng chứng hai phía và phân xử tranh chấp đổi trả / khiếu nại ebook.</summary>
-public class DisputesController(ApplicationDbContext db, IReturnService returns) : AdminBaseController
+public class DisputesController(ApplicationDbContext db, IReturnService returns, IOptions<OrderingOptions> ordering, TimeProvider clock) : AdminBaseController
 {
+    /// <summary>Yêu cầu gửi trước mốc này mà người bán chưa phản hồi thì Admin được phân xử.</summary>
+    private DateTime OverdueBefore => clock.GetUtcNow().UtcDateTime - ordering.Value.ReturnResponseTimeout;
     private string AdminId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
 
     public async Task<IActionResult> Index(DisputeListFilter filter = DisputeListFilter.All, CancellationToken ct = default)
     {
-        var disputeQuery = db.ReturnRequests.AsNoTracking()
-            .Where(x => x.Status == ReturnRequestStatus.SellerRejected || x.AdminDecision != null);
+        var overdue = OverdueBefore;
+        var requestQuery = db.ReturnRequests.AsNoTracking();
+        var pendingQuery = requestQuery.Where(x => x.Status == ReturnRequestStatus.SellerRejected
+            || (x.Status == ReturnRequestStatus.PendingSeller && x.CreatedAt <= overdue));
 
-        var pendingCount = await disputeQuery.CountAsync(x => x.Status == ReturnRequestStatus.SellerRejected, ct);
+        var pendingCount = await pendingQuery.CountAsync(ct);
 
         var query = filter switch
         {
-            DisputeListFilter.Pending => disputeQuery.Where(x => x.Status == ReturnRequestStatus.SellerRejected),
-            DisputeListFilter.BuyerWins => disputeQuery.Where(x => x.AdminDecision == DisputeDecision.BuyerWins),
-            DisputeListFilter.SellerWins => disputeQuery.Where(x => x.AdminDecision == DisputeDecision.SellerWins),
-            _ => disputeQuery
+            DisputeListFilter.Pending => pendingQuery,
+            DisputeListFilter.BuyerWins => requestQuery.Where(x => x.AdminDecision == DisputeDecision.BuyerWins),
+            DisputeListFilter.SellerWins => requestQuery.Where(x => x.AdminDecision == DisputeDecision.SellerWins),
+            _ => requestQuery.Where(x => x.AdminDecision != null || x.Status == ReturnRequestStatus.SellerRejected
+                || (x.Status == ReturnRequestStatus.PendingSeller && x.CreatedAt <= overdue))
         };
 
         var requests = await query
             .Include(x => x.Order)
-            .OrderBy(x => x.Status == ReturnRequestStatus.SellerRejected ? 0 : 1)
+            .OrderBy(x => x.AdminDecision == null ? 0 : 1)
             .ThenByDescending(x => x.UpdatedAt)
             .ToListAsync(ct);
 
@@ -69,7 +78,8 @@ public class DisputesController(ApplicationDbContext db, IReturnService returns)
             Requests = requests,
             UserNames = userNames,
             Filter = filter,
-            PendingCount = pendingCount
+            PendingCount = pendingCount,
+            OverdueBefore = overdue
         });
     }
 
@@ -79,9 +89,10 @@ public class DisputesController(ApplicationDbContext db, IReturnService returns)
             .Include(x => x.Order).ThenInclude(o => o.Items)
             .SingleOrDefaultAsync(x => x.Id == id, ct);
 
-        // Chỉ tranh chấp: seller đã từ chối, hoặc Admin đã phân xử. Hoàn tiền do seller tự duyệt không vào đây.
-        if (request is null || (request.Status != ReturnRequestStatus.SellerRejected && request.AdminDecision is null))
-            return NotFound();
+        // Chỉ tranh chấp: seller đã từ chối, quá hạn phản hồi, hoặc Admin đã phân xử. Hoàn tiền do seller tự duyệt không vào đây.
+        if (request is null) return NotFound();
+        var awaitsAdmin = ReturnService.AwaitsAdmin(request, OverdueBefore);
+        if (!awaitsAdmin && request.AdminDecision is null) return NotFound();
 
         var names = await db.Users.AsNoTracking()
             .Where(u => u.Id == request.BuyerId || u.Id == request.SellerId)
@@ -92,6 +103,7 @@ public class DisputesController(ApplicationDbContext db, IReturnService returns)
             Request = request,
             BuyerName = names.GetValueOrDefault(request.BuyerId, "Người mua"),
             SellerName = names.GetValueOrDefault(request.SellerId, "Người bán"),
+            AwaitsAdmin = awaitsAdmin,
             EvidenceFiles = ReturnFormat.ParseEvidencePaths(request.EvidenceImagePaths)
         });
     }

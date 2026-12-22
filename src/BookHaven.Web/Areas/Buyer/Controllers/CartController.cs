@@ -20,6 +20,7 @@ public class CartController(CartService cart, ILogger<CartController> logger) : 
     {
         try
         {
+            EnsureValidNumbers();
             await cart.AddAsync(BuyerId, skuId, quantity, ct);
             TempData["Success"] = "Đã thêm vào giỏ hàng.";
         }
@@ -35,9 +36,19 @@ public class CartController(CartService cart, ILogger<CartController> logger) : 
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Update(int id, int quantity, CancellationToken ct)
     {
-        try { await cart.UpdateQuantityAsync(BuyerId, id, quantity, ct); }
+        try
+        {
+            EnsureValidNumbers();
+            await cart.UpdateQuantityAsync(BuyerId, id, quantity, ct);
+        }
         catch (ValidationException ex) { TempData["Error"] = ex.Message; }
         return RedirectToAction(nameof(Index));
+    }
+
+    /// <summary>Số lượng là chữ hoặc quá lớn thì không đọc được và rơi về giá trị mặc định (thêm 1, sửa 0): phải báo lỗi thay vì đổi giỏ.</summary>
+    private void EnsureValidNumbers()
+    {
+        if (!ModelState.IsValid) throw new ValidationException("Số lượng không hợp lệ.");
     }
 
     /// <summary>BUY-07: chọn món cần thanh toán.</summary>

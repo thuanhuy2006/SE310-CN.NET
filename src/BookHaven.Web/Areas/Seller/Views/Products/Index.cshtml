@@ -122,7 +122,8 @@ else
                                                         <input type="hidden" name="skuId" value="@sku.Id" />
                                                         <input type="hidden" name="returnUrl" value="@currentUrl" />
                                                         <span class="small text-muted">Kho:</span>
-                                                        <input type="number" name="stock" value="@(sku.Stock ?? 0)" min="0" max="100000"
+                                                        <input type="hidden" name="originalStock" value="@(sku.Stock ?? 0)" />
+                                                        <input type="number" name="stock" value="@(sku.Stock ?? 0)" min="0" max="100000" required
                                                                class="form-control form-control-sm @((sku.Stock ?? 0) <= SellerCatalogService.LowStockThreshold ? "border-warning" : "")"
                                                                style="width:74px" aria-label="Tồn kho @book.Title - @sku.Name" />
                                                         <button type="submit" class="btn btn-sm btn-outline-secondary">Lưu</button>

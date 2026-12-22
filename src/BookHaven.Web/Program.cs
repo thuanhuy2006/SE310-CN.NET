@@ -43,7 +43,10 @@ builder.Services.ConfigureApplicationCookie(options =>
 
 // MỚI: tự kiểm tra anti-forgery token cho mọi POST (NFR-06)
 builder.Services.AddControllersWithViews(options =>
-    options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));
+{
+    options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
+    options.ModelBindingMessageProvider.UseVietnamese();
+});
 builder.Services.AddRazorPages();
 
 // ===== Đăng ký service theo module — mỗi người 1 dòng =====
@@ -65,7 +68,17 @@ using (var scope = app.Services.CreateScope())
         await SqlDemoSeed.RunAsync(scope.ServiceProvider, app.Configuration);
         return;
     }
-    if (sqlite) await db.Database.EnsureCreatedAsync();
+    if (sqlite)
+    {
+        await db.Database.EnsureCreatedAsync();
+        // EnsureCreated không thêm cột vào file cũ, nên báo cách xử lý thay vì để lỗi SQL khó hiểu.
+        try { _ = await db.EbookFiles.AsNoTracking().FirstOrDefaultAsync(); }
+        catch (Microsoft.Data.Sqlite.SqliteException ex) when (ex.Message.Contains("no such"))
+        {
+            throw new InvalidOperationException("File database demo SQLite được tạo từ bản code cũ, thiếu cột mới. " +
+                "Đổi tên hoặc xóa file src/BookHaven.Web/bookhaven-demo.db rồi chạy lại để tạo database mới.", ex);
+        }
+    }
     await AdminBootstrap.InitializeAsync(scope.ServiceProvider, app.Configuration);
     if (sqlite) await OrderingDemoSeed.InitializeAsync(scope.ServiceProvider, app.Configuration);
     if (sqlite) await CatalogDemoSeed.InitializeAsync(scope.ServiceProvider);   // UI-02 (Hiệp): tác giả, mô tả, ảnh bìa sách demo
@@ -81,6 +94,7 @@ if (!app.Environment.IsDevelopment())
 }
 app.UseHttpsRedirection();
 app.UseStatusCodePagesWithReExecute("/Home/HttpStatus", "?code={0}");   // NFR-12: trang 404/403... tiếng Việt (phải trước UseRouting)
+app.UseIdentityPageAllowList();
 app.UseStaticFiles();      // MỚI: phục vụ ảnh upload lúc chạy (wwwroot/uploads); MapStaticAssets chỉ phục vụ file có sẵn lúc build
 app.UseRouting();
 app.UseAuthentication();

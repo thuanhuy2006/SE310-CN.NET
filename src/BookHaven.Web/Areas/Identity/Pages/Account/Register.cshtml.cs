@@ -60,7 +60,7 @@ public class RegisterModel : PageModel
 
     public async Task<IActionResult> OnPostAsync(string returnUrl = null)
     {
-        returnUrl ??= Url.Content("~/");
+        if (!Url.IsLocalUrl(returnUrl)) returnUrl = Url.Content("~/");
         ReturnUrl = returnUrl;
 
         // Bắt buộc đồng ý điều khoản (mục 11 requirement: thu thập dữ liệu cá nhân phải có đồng ý)

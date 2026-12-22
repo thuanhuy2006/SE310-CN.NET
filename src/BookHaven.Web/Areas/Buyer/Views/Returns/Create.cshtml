@@ -1,4 +1,5 @@
 @model BuyerCreateReturnViewModel
+@inject Microsoft.Extensions.Options.IOptions<BookHaven.Web.Services.Ordering.OrderingOptions> Ordering
 @{
     var order = Model.Order;
     ViewData["Title"] = order.IsEbookOnly ? $"Khiếu nại ebook — {order.Code}" : $"Yêu cầu đổi trả — {order.Code}";
@@ -18,7 +19,7 @@
 @if (order.IsEbookOnly)
 {
     <div class="alert alert-warning">
-        <strong>Quy định khiếu nại ebook:</strong> Ebook không hỗ trợ trả hàng vì đổi ý. Bạn chỉ được khiếu nại khi tệp lỗi/không mở được hoặc nội dung sai so với mô tả trong vòng 7 ngày kể từ khi cấp quyền (hạn: <strong>@OrderFormat.Time(Model.Deadline)</strong>). Nếu khiếu nại được chấp nhận, quyền truy cập ebook sẽ bị thu hồi và hoàn tiền.
+        <strong>Quy định khiếu nại ebook:</strong> Ebook không hỗ trợ trả hàng vì đổi ý. Bạn chỉ được khiếu nại khi tệp lỗi/không mở được hoặc nội dung sai so với mô tả trong vòng @BookHaven.Web.Services.Finance.Orders.OrderAutomationService.FormatDuration(Ordering.Value.ReturnWindow) kể từ khi cấp quyền (hạn: <strong>@OrderFormat.Time(Model.Deadline)</strong>). Nếu khiếu nại được chấp nhận, quyền truy cập ebook sẽ bị thu hồi và hoàn tiền.
     </div>
 }
 else
@@ -52,7 +53,7 @@ else
 
                 <div class="mb-3">
                     <label for="evidenceFiles" class="form-label fw-semibold">Ảnh bằng chứng (bắt buộc, 1–5 ảnh)</label>
-                    <input id="evidenceFiles" name="evidenceFiles" type="file" class="form-control"
+                    <input id="evidenceFiles" name="evidenceFiles" type="file" data-max-mb="5" class="form-control"
                            accept=".jpg,.jpeg,.png,.webp" multiple required />
                     <div class="form-text">Chấp nhận JPG, PNG, WEBP; tối đa 5 MB mỗi ảnh. Ảnh chỉ hiển thị cho bạn, người bán của đơn và Admin.</div>
                 </div>

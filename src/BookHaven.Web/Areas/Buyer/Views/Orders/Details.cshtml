@@ -13,7 +13,7 @@
 @if (TempData["Error"] is string error) { <div class="alert alert-danger" role="alert">@error</div> }
 @if (order.RefundStatus != RefundStatus.None)
 {
-    <div class="alert alert-info">@OrderFormat.Refund(order.RefundStatus): @OrderFormat.Vnd(order.RefundAmount) sẽ được hoàn về phương thức thanh toán ban đầu.</div>
+    <div class="alert alert-info">@OrderFormat.Refund(order.RefundStatus): @OrderFormat.Vnd(order.RefundAmount) @(order.RefundStatus == RefundStatus.Done ? "đã được hoàn" : "sẽ được hoàn") về phương thức thanh toán ban đầu.</div>
 }
 <div class="row g-4">
     <div class="col-lg-8">

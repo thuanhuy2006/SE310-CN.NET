@@ -1,6 +1,6 @@
 # ERD tổng — BookHaven
 
-Sơ đồ dữ liệu của toàn hệ thống, vẽ theo code: 6 file `src/BookHaven.Web/Data/ApplicationDbContext*.cs`, thư mục `Models/` và `Data/Migrations/ApplicationDbContextModelSnapshot.cs` (sau migration `AddEbookFiles`, 11/12/2026). Tên trong sơ đồ là **tên bảng** trong SQL Server.
+Sơ đồ dữ liệu của toàn hệ thống, vẽ theo code: 6 file `src/BookHaven.Web/Data/ApplicationDbContext*.cs`, thư mục `Models/` và `Data/Migrations/ApplicationDbContextModelSnapshot.cs` (sau migration `AddEbookApprovedVersion`, 22/12/2026). Tên trong sơ đồ là **tên bảng** trong SQL Server.
 
 Có 25 bảng nghiệp vụ (kể cả `AspNetUsers`). ASP.NET Core Identity tạo thêm `AspNetRoles`, `AspNetUserRoles` (có vẽ ở mục 2) và `AspNetRoleClaims`, `AspNetUserClaims`, `AspNetUserLogins`, `AspNetUserTokens` (không dùng trong nghiệp vụ, không vẽ).
 
@@ -193,6 +193,9 @@ erDiagram
         string StoredName "GUID trong App_Data/ebooks"
         string OriginalName
         bigint SizeBytes
+        string ApprovedStoredName "bản đã duyệt, người mua đọc khi chờ duyệt bản mới"
+        string ApprovedOriginalName
+        bigint ApprovedSizeBytes
         string LicenseImageName "ảnh giấy tờ quyền phân phối"
         datetime UploadedAt
     }

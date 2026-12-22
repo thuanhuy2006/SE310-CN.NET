@@ -103,7 +103,7 @@
                     </div>
                     <div>
                         <label for="coverFile" class="form-label small">Tải ảnh bìa mới</label>
-                        <input id="coverFile" name="coverFile" type="file" class="form-control form-control-sm" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" aria-describedby="coverHelp" />
+                        <input id="coverFile" name="coverFile" type="file" data-max-mb="2" class="form-control form-control-sm" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" aria-describedby="coverHelp" />
                         <div id="coverHelp" class="form-text">JPG, PNG hoặc WEBP, tối đa 2 MB, nên theo tỉ lệ 2:3. Chưa có ảnh thì cửa hàng tự vẽ bìa theo tên sách.</div>
                         @if (!string.IsNullOrEmpty(Model.Detail.CoverImagePath))
                         {
@@ -180,11 +180,13 @@
                                 }
                                 else
                                 {
+                                    <input type="hidden" form="@formId" name="OriginalStock" value="@(sku.Stock ?? 0)" />
                                     <input id="@formId-stock" form="@formId" type="number" name="Stock" value="@(sku.Stock ?? 0)" min="0" max="100000" required class="form-control form-control-sm" style="min-width:5.5rem" />
                                 }
                             </td>
                             <td class="pe-3 text-end text-nowrap">
-                                <form id="@formId" method="post" asp-action="UpdateSku" class="d-inline">
+                                <form id="@formId" method="post" asp-action="UpdateSku" class="d-inline"
+                                      data-confirm-physical="@(sku.EbookFile is not null ? "Đổi sang Sách giấy sẽ xóa tệp PDF và ảnh giấy tờ của phiên bản này. Tiếp tục?" : null)">
                                     <input type="hidden" name="productId" value="@Model.Detail.Id" />
                                     <input type="hidden" name="skuId" value="@sku.Id" />
                                     <button type="submit" class="btn btn-sm btn-primary">Lưu</button>
@@ -220,6 +222,7 @@
             <p class="small text-muted mb-0">
                 Người mua chỉ đặt được phiên bản Ebook khi đã có tệp PDF hợp lệ và ảnh giấy tờ quyền phân phối.
                 Tải mới hoặc thay tệp PDF sẽ đưa sách về trạng thái <strong>Chờ duyệt</strong> để quản trị viên kiểm tra.
+                Người đã mua vẫn đọc tệp cũ tới khi tệp mới được duyệt.
             </p>
             @foreach (var sku in ebookSkus)
             {
@@ -251,12 +254,12 @@
                         <input type="hidden" name="skuId" value="@sku.Id" />
                         <div class="col-md-5">
                             <label for="pdf-@sku.Id" class="form-label small mb-1">@(sku.EbookFile is null ? "Tệp PDF ebook (bắt buộc)" : "Thay tệp PDF ebook (bắt buộc)")</label>
-                            <input id="pdf-@sku.Id" name="pdfFile" type="file" accept=".pdf,application/pdf" required class="form-control form-control-sm" />
+                            <input id="pdf-@sku.Id" name="pdfFile" type="file" data-max-mb="20" accept=".pdf,application/pdf" required class="form-control form-control-sm" />
                             <div class="form-text">Chỉ nhận tệp .pdf tối đa 20 MB.</div>
                         </div>
                         <div class="col-md-5">
                             <label for="lic-@sku.Id" class="form-label small mb-1">@(sku.EbookFile is null ? "Ảnh giấy tờ quyền phân phối (bắt buộc)" : "Ảnh giấy tờ mới (bỏ trống để giữ ảnh cũ)")</label>
-                            <input id="lic-@sku.Id" name="licenseFile" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" required="@(sku.EbookFile is null)" class="form-control form-control-sm" />
+                            <input id="lic-@sku.Id" name="licenseFile" type="file" data-max-mb="5" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" required="@(sku.EbookFile is null)" class="form-control form-control-sm" />
                             <div class="form-text">JPG, PNG hoặc WEBP, tối đa 5 MB.</div>
                         </div>
                         <div class="col-md-2">

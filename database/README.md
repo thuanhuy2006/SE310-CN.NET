@@ -94,6 +94,8 @@ sqlcmd -S "(localdb)\MSSQLLocalDB" -E -I -b -i database\compare.sql -v SourceDb=
 sqlcmd -S "(localdb)\MSSQLLocalDB" -E -I -b -i database\check.sql -v SourceDb=BookHavenDemo BookCount=300
 ```
 
+- Bản `sqlcmd` viết bằng Go (cài qua `winget`) có thể không nhận tên `(localdb)`. Khi đó lấy địa chỉ `np:\\.\pipe\...` từ `sqllocaldb info MSSQLLocalDB` và truyền vào `-S`.
+- `.bak` tạo trên SQL Server 2022 không khôi phục được trên bản 2019. Máy đóng gói và máy nhận nên cùng phiên bản.
 - `.bak` chỉ chứa database. Muốn chuyển bộ demo sang máy khác, chép kèm `src/BookHaven.Web/App_Data` (giấy tờ shop, PDF ebook) và `src/BookHaven.Web/wwwroot/uploads` (ảnh bìa), lấy cùng lúc với `.bak`.
 
 ## Kết quả chạy thử ngày 16/12/2026
@@ -104,6 +106,7 @@ sqlcmd -S "(localdb)\MSSQLLocalDB" -E -I -b -i database\check.sql -v SourceDb=Bo
 | Chạy lại Setup trên BookHavenDemo | 32 bảng khớp bản trước khi chạy lại |
 | Backup và Restore | 32 bảng khớp, từ chối ghi đè đích đã tồn tại |
 | Tìm kiếm BookHavenPerf | 5.000 sách, 5 truy vấn sau làm nóng mất 36–72 ms mỗi truy vấn |
+| LocalDB SQL Server 2022, chạy lại ngày 22/12/2026 sau migration `AddEbookApprovedVersion` | Sao lưu, khôi phục, 32 bảng khớp, `check.sql` đạt ([ảnh kết quả lệnh](../docs/bao-cao/anh/p3-sao-luu-khoi-phuc.jpg)) |
 | SQLite | Cả 5 chương trình kiểm thử .NET đều đạt |
 
 Đây là phép đo cục bộ, một người dùng. Môi trường demo dùng mật khẩu chung cho các tài khoản web và không dành cho triển khai công khai.

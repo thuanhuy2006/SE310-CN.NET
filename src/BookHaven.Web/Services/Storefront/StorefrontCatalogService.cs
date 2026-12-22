@@ -83,7 +83,7 @@ public class StorefrontCatalogService(ApplicationDbContext db, IReviewService re
 
     public async Task<PagedResult<ProductCard>> SearchAsync(StorefrontSearchQuery query, CancellationToken ct = default)
     {
-        var page = query.Page < 1 ? 1 : query.Page;
+        var page = Paging.Clamp(query.Page);
         IQueryable<Product> products = db.Products.AsNoTracking().Include(p => p.Skus).WhereVisible();   // ADM-02: đang bán + đã duyệt
 
         if (!string.IsNullOrWhiteSpace(query.SellerId))
@@ -174,6 +174,9 @@ public class StorefrontCatalogService(ApplicationDbContext db, IReviewService re
         var categoryNames = await db.Categories.AsNoTracking().ToDictionaryAsync(c => c.Id, c => c.Name, ct);
         var sellerIds = pageItems.Select(p => p.SellerId).Distinct().ToList();
         var sellerNames = await SellerDisplay.LoadNamesAsync(db, sellerIds, ct);
+        var ebookSkuIds = pageItems.SelectMany(p => p.Skus).Where(s => s.Format == BookFormat.Ebook).Select(s => s.Id).ToList();
+        var withFile = ebookSkuIds.Count == 0 ? [] : await db.EbookFiles.AsNoTracking()
+            .Where(f => ebookSkuIds.Contains(f.SkuId)).Select(f => f.SkuId).ToHashSetAsync(ct);
         var ratings = await reviews.GetAverageRatingsAsync(pageItems.Select(p => p.Id), ct);
 
         return pageItems.Select(p =>
@@ -187,7 +190,7 @@ public class StorefrontCatalogService(ApplicationDbContext db, IReviewService re
                 p.Skus.Any(s => s.Format == BookFormat.Ebook),
                 p.Skus.Any(s => s.Stock is null || s.Stock > 0),
                 rating.Avg, rating.Count, p.CreatedAt,
-                p.Skus.Select(s => new SkuOption(s.Id, s.Name, s.Format, s.Price, s.Stock)).ToList(),
+                p.Skus.Select(s => new SkuOption(s.Id, s.Name, s.Format, s.Price, s.Stock, s.Format != BookFormat.Ebook || withFile.Contains(s.Id))).ToList(),
                 p.Author, p.CoverImagePath, p.Description);
         }).ToList();
     }

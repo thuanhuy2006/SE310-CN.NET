@@ -30,10 +30,11 @@ public class PaymentController(PaymentService payments, VnPayClient vnPay, Appli
             "97" => "Chữ ký không hợp lệ. Giao dịch không được ghi nhận.",
             "01" => "Không tìm thấy giao dịch.",
             "04" => "Số tiền thanh toán không khớp đơn hàng.",
+            _ when result.PaidAfterCancel => "Đã nhận được tiền nhưng đơn đã hủy trước đó vì quá hạn thanh toán. Toàn bộ số tiền sẽ được hoàn lại cho bạn.",
             _ when result.PaymentSucceeded => "Thanh toán thành công. Đơn hàng đã được chuyển cho người bán.",
-            _ => "Thanh toán không thành công nên đơn đã hủy và sách đã được trả về kho. Bạn có thể đặt lại từ giỏ hàng."
+            _ => "Thanh toán không thành công nên đơn đã hủy và sách đã được trả về kho. Bạn có thể thêm sách vào giỏ và đặt lại."
         };
-        return View(new PaymentResultViewModel(result.PaymentSucceeded, message, groupCode, result.OrderGroupId));
+        return View(new PaymentResultViewModel(result.PaymentSucceeded && !result.PaidAfterCancel, message, groupCode, result.OrderGroupId));
     }
 
     /// <summary>IPN URL khai báo trên cổng merchant VNPay: GET /Buyer/Payment/VnPayIpn.</summary>

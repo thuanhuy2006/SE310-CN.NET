@@ -21,7 +21,7 @@ else
             <div class="list-group-item d-flex justify-content-between align-items-center">
                 <div>
                     <div class="fw-semibold">@item.ProductTitle</div>
-                    <div class="text-muted small">Đã giao: @item.DeliveredAt.ToString("dd/MM/yyyy")</div>
+                    <div class="text-muted small">Đã giao: @OrderFormat.Time(item.DeliveredAt)</div>
                 </div>
                 <a class="btn btn-sm btn-primary" asp-controller="Reviews" asp-action="Create" asp-route-orderId="@item.OrderId" asp-route-productId="@item.ProductId">Viết đánh giá</a>
             </div>
@@ -48,7 +48,7 @@ else
                 {
                     <p class="mb-1">@review.Comment</p>
                 }
-                <div class="text-muted small">@review.CreatedAt.ToString("dd/MM/yyyy HH:mm")</div>
+                <div class="text-muted small">@OrderFormat.Time(review.CreatedAt)</div>
             </div>
         }
     </div>

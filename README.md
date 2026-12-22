@@ -96,11 +96,11 @@ dotnet run --project tests/BookHaven.Accounts.Checks
 
 | Bộ kiểm tra | Phạm vi | Số lượt đạt (22/12/2026) |
 |---|---|---|
-| `BookHaven.UnitTests` (xUnit) | Công thức tiền, chuyển trạng thái đơn | 296 |
-| `BookHaven.Checks` | Thể loại, sách và SKU, duyệt sách, ebook PDF | 126 |
-| `BookHaven.Storefront.Checks` | Tìm kiếm, lọc, đánh giá, dashboard, trang sách, Tủ ebook | 108 |
-| `BookHaven.Orders.Checks` | Giỏ hàng, checkout, VNPay, vòng đời đơn | 345 |
-| `BookHaven.Finance.Checks` | Xử lý đơn, đổi trả, ví, chi trả | 122 |
+| `BookHaven.UnitTests` (xUnit) | Công thức tiền, chuyển trạng thái đơn, phân trang, trang tài khoản | 310 |
+| `BookHaven.Checks` | Thể loại, sách và SKU, duyệt sách, ebook PDF | 144 |
+| `BookHaven.Storefront.Checks` | Tìm kiếm, lọc, đánh giá, dashboard, trang sách, Tủ ebook | 112 |
+| `BookHaven.Orders.Checks` | Giỏ hàng, checkout, VNPay, vòng đời đơn | 357 |
+| `BookHaven.Finance.Checks` | Xử lý đơn, đổi trả, ví, chi trả | 132 |
 | `BookHaven.Accounts.Checks` | Sổ địa chỉ, thông báo | 65 |
 
 ## Tài liệu

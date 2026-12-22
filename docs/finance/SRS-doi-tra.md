@@ -35,6 +35,8 @@ stateDiagram-v2
     [*] --> PendingSeller: BUY-11 Người mua gửi yêu cầu\n(Order: Delivered -> ReturnRequested)
     PendingSeller --> ApprovedRefund: SEL-05 Seller đồng ý\n(Order: ReturnRequested -> Refunded\n+ RecordRefund + Trả tồn kho / Thu hồi ebook)
     PendingSeller --> SellerRejected: SEL-05 Seller từ chối kèm lý do\n(Order giữ ReturnRequested, chờ Admin)
+    PendingSeller --> ApprovedRefund: ADM-05 Quá hạn phản hồi, Admin xử BuyerWins
+    PendingSeller --> AdminRejected: ADM-05 Quá hạn phản hồi, Admin xử SellerWins
     SellerRejected --> ApprovedRefund: ADM-05 Admin xử BuyerWins\n(Order: ReturnRequested -> Refunded\n+ RecordRefund + Trả tồn kho / Thu hồi ebook)
     SellerRejected --> AdminRejected: ADM-05 Admin xử SellerWins\n(Order: ReturnRequested -> Completed\n+ CreditCompletedOrderAsync)
     ApprovedRefund --> [*]
@@ -62,7 +64,7 @@ stateDiagram-v2
 
 ### 3.3 ADM-05 — Admin phân xử tranh chấp (`Areas/Admin/Controllers/DisputesController`)
 - Phân quyền: `[Area("Admin"), Authorize(Roles = "Admin")]`.
-- `GET /Admin/Disputes`: Danh sách tranh chấp (`SellerRejected` chờ phân xử và các vụ đã phân xử).
+- `GET /Admin/Disputes`: Danh sách tranh chấp (`SellerRejected` hoặc `PendingSeller` quá hạn `Ordering:ReturnResponseTimeout`, mặc định 48 giờ, và các vụ đã phân xử). Trang Đơn hàng toàn sàn không đổi trạng thái đơn *Trả hàng*, chỉ dẫn sang đây.
 - `GET /Admin/Disputes/Details/{id}`: Xem bằng chứng hai phía và form quyết định.
 - `POST /Admin/Disputes/Resolve/{id}` (`[ValidateAntiForgeryToken]`):
   - `BuyerWins`: chuyển `ApprovedRefund`, đơn `ReturnRequested -> Refunded`, cộng tồn kho / thu hồi ebook, ghi `RecordRefundAsync`.

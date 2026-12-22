@@ -77,6 +77,8 @@ public class CheckoutService(ApplicationDbContext db, CartService cart, IFeeServ
             if (line.Quantity <= 0 || (line.Sku.Format == BookFormat.Ebook && line.Quantity != 1))
                 throw new ValidationException($"Số lượng của \"{line.Sku.Product.Title}\" không hợp lệ.");
         }
+        if (await cart.FindOwnedEbookAsync(buyerId, lines.Select(x => x.SkuId).ToList(), ct) is string owned)
+            throw new ValidationException($"Bạn đã có ebook \"{owned}\" trong Tủ sách. Bỏ chọn hoặc xóa khỏi giỏ để tiếp tục.");
         // BR-16: ebook chỉ bán qua thanh toán online.
         if (form.PaymentMethod == PaymentMethod.Cod && lines.Any(x => x.Sku.Format == BookFormat.Ebook))
             throw new ValidationException("Đơn có ebook: chỉ thanh toán online qua VNPay.");
@@ -161,7 +163,8 @@ public class CheckoutService(ApplicationDbContext db, CartService cart, IFeeServ
             order.Total = order.ItemsTotal + order.ShippingFee;
             order.CommissionAmount = order.Items.Sum(x => x.CommissionAmount);
             // Phí thanh toán: % trên giá trị đơn (hàng + ship), áp cho cả COD (mục 4).
-            order.PaymentFeeAmount = FeeCalculator.Percent(order.Total, schedule.PaymentFeePercent);
+            // Đơn giá trị rất nhỏ: phí không vượt phần còn lại sau hoa hồng, để thu nhập người bán không âm.
+            order.PaymentFeeAmount = Math.Min(FeeCalculator.Percent(order.Total, schedule.PaymentFeePercent), order.ItemsTotal - order.CommissionAmount);
             order.SellerIncome = FeeCalculator.SellerIncome(order.ItemsTotal, order.CommissionAmount, order.PaymentFeeAmount);
             order.Events.Add(new OrderEvent { ToStatus = initialStatus, Actor = OrderActor.Buyer, ActorId = buyerId, Note = "Đặt hàng", At = now });
             group.Orders.Add(order);

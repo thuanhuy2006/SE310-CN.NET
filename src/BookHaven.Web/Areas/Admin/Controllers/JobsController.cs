@@ -43,7 +43,8 @@ public class JobsController(
         TempData["Success"] =
             $"Đã chạy tất cả job: hủy quá hạn thanh toán {summary.ExpiredPaymentsCancelled}, " +
             $"hủy quá hạn xác nhận {summary.UnconfirmedOrdersCancelled}, " +
-            $"tự hoàn tất & ghi có ví {summary.DeliveredOrdersCompleted}" +
+            $"tự hoàn tất & ghi có ví {summary.DeliveredOrdersCompleted}, " +
+            $"hoàn tiền {summary.RefundsProcessed}" +
             (summary.ErrorCount > 0 ? $" (lỗi: {summary.ErrorCount})." : ".");
         return RedirectToAction(nameof(Index));
     }
@@ -73,6 +74,13 @@ public class JobsController(
                 var count = await automation.CompleteDeliveredOrdersAsync(ct);
                 statusStore.Record(new OrderAutomationRunSummary(now, "Thủ công (tự hoàn tất)", 0, 0, count, 0));
                 TempData["Success"] = $"Đã chạy job tự hoàn tất: hoàn tất & ghi có ví {count} đơn.";
+                break;
+            }
+            case "refund":
+            {
+                var count = await automation.ProcessPendingRefundsAsync(ct);
+                statusStore.Record(new OrderAutomationRunSummary(now, "Thủ công (hoàn tiền)", 0, 0, 0, 0) { RefundsProcessed = count });
+                TempData["Success"] = $"Đã chạy job hoàn tiền: ghi nhận {count} đơn.";
                 break;
             }
             default:

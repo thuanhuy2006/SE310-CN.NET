@@ -24,6 +24,18 @@ public class EbookFile
     public string LicenseImageName { get; set; } = "";
 
     public DateTime UploadedAt { get; set; }
+
+    /// <summary>
+    /// Bản đã duyệt trước đó, giữ lại khi seller thay tệp. Người đã mua đọc bản này tới khi Admin duyệt bản mới.
+    /// Null: không có bản nào đang chờ thay, người mua đọc thẳng <see cref="StoredName"/>.
+    /// </summary>
+    [StringLength(100)]
+    public string? ApprovedStoredName { get; set; }
+
+    [StringLength(255)]
+    public string? ApprovedOriginalName { get; set; }
+
+    public long? ApprovedSizeBytes { get; set; }
 }
 
 /// <summary>

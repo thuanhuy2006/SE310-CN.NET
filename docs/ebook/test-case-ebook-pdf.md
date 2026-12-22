@@ -44,3 +44,5 @@ Cột **Cách kiểm tra**: *Tự động* = đã có kiểm tra trong bộ đư
 | TC-EB-29 | BUY-18 | Khách đọc thử ấn bản mẫu, mở chương 3 | Đọc được 2 chương đầu; chương 3 bị khóa và không gửi chữ xuống trình duyệt | Tự động: Storefront.Checks |
 | TC-EB-30 | BUY-18 | Người đã mua mở trình đọc theo chương | Đọc mọi chương, có email và mã đơn | Tự động: Storefront.Checks |
 | TC-EB-31 | BR-18 | Gửi nhiều yêu cầu tải cùng lúc khi còn 1 lượt | Chỉ 1 lần thành công | Thủ công |
+| TC-EB-32 | SEL-11, BR-17 | Seller thay PDF của sách đã bán, Admin duyệt sau | Trước khi duyệt người mua đọc bản cũ; duyệt xong đọc bản mới | Tự động: BookHaven.Checks; Trọn luồng |
+| TC-EB-33 | BUY-18 | Mua lại ebook đang có, còn lượt tải | Bị chặn ở giỏ và lúc đặt hàng; hết lượt tải thì mua được | Tự động: Orders.Checks; Trọn luồng |

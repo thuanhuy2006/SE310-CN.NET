@@ -1,4 +1,5 @@
 @model ShopRegistrationViewModel
+@inject Microsoft.Extensions.Options.IOptions<BookHaven.Web.Services.Ordering.OrderingOptions> Ordering
 @using BookHaven.Web.Models.Accounts
 @{
     ViewData["Title"] = "Mở shop trên BookHaven";
@@ -35,7 +36,7 @@
                     </div>
                     <div class="mb-0">
                         <label asp-for="Form.Document" class="form-label"></label>
-                        <input asp-for="Form.Document" type="file" class="form-control" accept=".jpg,.jpeg,.png,.webp" aria-describedby="shop-document-hint" />
+                        <input asp-for="Form.Document" type="file" data-max-mb="5" class="form-control" accept=".jpg,.jpeg,.png,.webp" aria-describedby="shop-document-hint" />
                         <div class="form-text" id="shop-document-hint">JPG, PNG hoặc WEBP, tối đa 5 MB. Chỉ Admin xem được ảnh này. @(shop is not null ? "Bỏ trống nếu giữ ảnh đã nộp." : "")</div>
                     </div>
                 </div></fieldset>
@@ -67,8 +68,8 @@
                     <ul class="small">
                         <li>Thông tin shop và giấy tờ phải trung thực; Admin duyệt thủ công.</li>
                         <li>Chỉ bán sách hợp pháp; ebook phải có quyền phân phối.</li>
-                        <li>Xác nhận đơn trong 48 giờ, quá hạn đơn tự hủy.</li>
-                        <li>Đổi trả trong 7 ngày nếu lỗi do Người bán.</li>
+                        <li>Xác nhận đơn trong @BookHaven.Web.Services.Finance.Orders.OrderAutomationService.FormatDuration(Ordering.Value.ConfirmationTimeout), quá hạn đơn tự hủy.</li>
+                        <li>Đổi trả trong @BookHaven.Web.Services.Finance.Orders.OrderAutomationService.FormatDuration(Ordering.Value.ReturnWindow) nếu lỗi do Người bán.</li>
                         <li>Phí: hoa hồng 5–8% theo danh mục + phí thanh toán 1–3%; tiền vào ví khi đơn hoàn tất.</li>
                         <li>Rút tiền theo yêu cầu, Admin duyệt (mô phỏng, không chuyển khoản thật).</li>
                     </ul>

@@ -135,6 +135,7 @@ Chép thư mục `bo-demo-...` sang máy dự phòng và một nơi lưu ngoài 
 
 - `restore.sql` kiểm tra checksum và chạy `DBCC CHECKDB` sau khi khôi phục.
 - Dòng `sqlcmd` có `--%` phải giữ đường dẫn **không dấu cách** và **gõ thẳng**, không dùng biến `$b`. Vì vậy khối lệnh chép `.bak` ra `khoi-phuc.bak` trước.
+- Bộ demo đóng gói trước ngày 22/12/2026 thiếu cột của migration `AddEbookApprovedVersion`. Khôi phục xong phải chạy `dotnet ef database update --project src/BookHaven.Web` (với biến môi trường như mục 4) rồi mới mở app, sau đó đóng gói lại. Database SQLite cũ thì xóa để app tạo lại.
 - Khôi phục xong thì đăng xuất, đăng nhập lại trên trình duyệt.
 
 ## 7. Khi có trục trặc lúc demo
@@ -147,7 +148,7 @@ Chép thư mục `bo-demo-...` sang máy dự phòng và một nơi lưu ngoài 
 | Cổng 7100 hoặc 5100 đang bận | Đổi số cổng trong `--urls`, ví dụ `https://localhost:7200;http://localhost:5200`, và đặt thêm `$env:Email__AppBaseUrl = 'https://localhost:7200'` trước `dotnet run` để link trong email trỏ đúng cổng mới. |
 | Dữ liệu demo bị thao tác hỏng | Dừng app, khôi phục bộ demo (mục 6). |
 | Máy chính hỏng | Chuyển sang máy dự phòng đã khôi phục sẵn cùng bộ demo. |
-| Cả 2 máy trục trặc | Phát **video trọn luồng** đã quay sẵn theo kịch bản demo. |
+| Cả 2 máy trục trặc | Phát clip `demo-bookhaven-nhom-2.mp4` đã quay sẵn. |
 
 ## 8. Ghi chú khi tập demo
 

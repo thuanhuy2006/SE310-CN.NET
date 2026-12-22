@@ -109,7 +109,8 @@ body.foliom {
 .foliom .btn-outline-danger { --bs-btn-color: #ffb4ab; --bs-btn-border-color: #e67d82; }
 .foliom .text-danger { color: #ffc4b8 !important; }
 .foliom .text-bg-primary { color: #221910 !important; }
-.foliom .table-responsive { max-width: 100%; }
+/* position: relative để nhãn ẩn (visually-hidden) nằm trong vùng cuộn của bảng, không kéo cả trang tràn ngang ở điện thoại. */
+.foliom .table-responsive { max-width: 100%; position: relative; }
 .foliom .table th, .foliom .table td { overflow-wrap: normal; }
 .foliom .table th:first-child, .foliom .table td:first-child { overflow-wrap: anywhere; }
 .foliom .badge { white-space: normal; }

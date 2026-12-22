@@ -110,7 +110,7 @@ public class EbookLibraryService : IEbookLibraryService
                               lic.Id,
                               lic.DownloadCount,
                               HasPdf = file != null,
-                              FileSizeBytes = file == null ? (long?)null : file.SizeBytes
+                              FileSizeBytes = file == null ? (long?)null : file.ApprovedSizeBytes ?? file.SizeBytes
                           }).ToListAsync(ct);
 
         var books = rows
@@ -229,8 +229,8 @@ public class EbookLibraryService : IEbookLibraryService
                                sku.Product.NormalizedTitle,
                                sku.Product.Author,
                                SkuName = sku.Name,
-                               file.OriginalName,
-                               file.SizeBytes,
+                               OriginalName = file.ApprovedOriginalName ?? file.OriginalName,
+                               SizeBytes = file.ApprovedSizeBytes ?? file.SizeBytes,
                                OrderCode = order.Code,
                                lic.DownloadCount
                            }).FirstOrDefaultAsync(ct);
@@ -269,9 +269,9 @@ public class EbookLibraryService : IEbookLibraryService
                                && sku.Format == BookFormat.Ebook
                            orderby lic.DownloadCount ascending, lic.Id descending
                            select new EbookPdfFileAccess(
-                               file.StoredName,
-                               file.OriginalName,
-                               file.SizeBytes,
+                               file.ApprovedStoredName ?? file.StoredName,
+                               file.ApprovedOriginalName ?? file.OriginalName,
+                               file.ApprovedSizeBytes ?? file.SizeBytes,
                                lic.DownloadCount,
                                EbookLicenseService.MaxDownloads))
             .FirstOrDefaultAsync(ct);
@@ -315,7 +315,7 @@ public class EbookLibraryService : IEbookLibraryService
             {
                 return new EbookDownloadOutcome(
                     EbookDownloadFailure.None,
-                    new EbookPdfFileAccess(file.StoredName, file.OriginalName, file.SizeBytes, candidate.DownloadCount + 1, EbookLicenseService.MaxDownloads));
+                    new EbookPdfFileAccess(file.ApprovedStoredName ?? file.StoredName, file.ApprovedOriginalName ?? file.OriginalName, file.ApprovedSizeBytes ?? file.SizeBytes, candidate.DownloadCount + 1, EbookLicenseService.MaxDownloads));
             }
         }
 

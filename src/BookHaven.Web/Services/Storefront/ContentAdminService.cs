@@ -12,7 +12,7 @@ public interface IContentAdminService
 
     Task<IReadOnlyList<StaticPage>> ListPagesAsync(CancellationToken ct = default);
     Task<StaticPage?> GetPageAsync(string slug, CancellationToken ct = default);
-    Task UpsertPageAsync(string slug, string title, string content, string? updatedBy, CancellationToken ct = default);
+    Task UpsertPageAsync(string slug, string title, string content, string? updatedBy, CancellationToken ct = default, bool isNew = false);
 }
 
 public class ContentAdminService(ApplicationDbContext db, TimeProvider clock) : IContentAdminService
@@ -31,12 +31,13 @@ public class ContentAdminService(ApplicationDbContext db, TimeProvider clock) : 
     public Task<StaticPage?> GetPageAsync(string slug, CancellationToken ct = default) =>
         db.StaticPages.AsNoTracking().SingleOrDefaultAsync(p => p.Slug == slug, ct);
 
-    public async Task UpsertPageAsync(string slug, string title, string content, string? updatedBy, CancellationToken ct = default)
+    public async Task UpsertPageAsync(string slug, string title, string content, string? updatedBy, CancellationToken ct = default, bool isNew = false)
     {
         slug = (slug ?? "").Trim().ToLowerInvariant();
         if (slug.Length is < 1 or > 80) throw new ValidationException("Slug phải có từ 1 đến 80 ký tự.");
         if (string.IsNullOrWhiteSpace(title)) throw new ValidationException("Vui lòng nhập tiêu đề trang.");
         var page = await db.StaticPages.SingleOrDefaultAsync(p => p.Slug == slug, ct);
+        if (isNew && page is not null) throw new ValidationException($"Đã có trang với đường dẫn \"{slug}\". Chọn đường dẫn khác hoặc sửa trang đó.");
         var now = clock.GetUtcNow().UtcDateTime;
         if (page is null)
         {

@@ -128,8 +128,9 @@ erDiagram
 
 - Sai email hoặc mật khẩu: "Email hoặc mật khẩu không đúng." Thông báo không cho biết email có tồn tại hay không.
 - Sai 5 lần liên tiếp: khóa 5 phút và chuyển tới `/Identity/Account/Lockout` ("Tài khoản tạm khóa"). Trong lúc khóa, nhập đúng mật khẩu vẫn không vào được.
-- Đăng nhập xong chỉ chuyển tới địa chỉ nội bộ (`LocalRedirect`).
-- Đăng xuất: `/Identity/Account/Logout`. Hồ sơ: `/Identity/Account/Manage`, sửa được số điện thoại.
+- Đăng nhập xong chỉ chuyển tới địa chỉ nội bộ. `returnUrl` trỏ ra ngoài thì về trang chủ.
+- Đăng xuất: `/Identity/Account/Logout`. Hồ sơ: `/Identity/Account/Manage`, sửa họ tên và số điện thoại. Đổi mật khẩu: `/Identity/Account/Manage/ChangePassword`, phải nhập mật khẩu hiện tại.
+- Các trang Identity khác của thư viện (xóa tài khoản, 2FA, đổi email...) trả 404, danh sách trang được mở ở `Infrastructure/IdentityPageAllowList.cs`.
 
 ### 3.3 Sổ địa chỉ — `/Buyer/Addresses`, `/Create`, `/Edit/{id}` (BUY-09)
 

@@ -21,3 +21,4 @@ Kiểm thử tự động: `tests/BookHaven.Finance.Checks/ReturnChecks.cs` (`do
 | TC-R13 | ADM-05, BR-04, NFR-09 | Admin xử người mua đúng, rồi gửi lại quyết định | Đơn *Đã hoàn tiền*, kho cộng lại 1 lần, không cộng tiền cho seller | ✔ + E2E-15 |
 | TC-R14 | ADM-05, BR-17 | Admin xử người mua đúng với khiếu nại ebook | Hoàn tiền và thu hồi quyền đọc | ✔ |
 | TC-R15 | ADM-05, BR-08 | Admin xử seller đúng, rồi gửi lại quyết định | Đơn *Hoàn tất*, ví seller được cộng đúng 1 lần, kho không đổi | ✔ |
+| TC-R16 | ADM-05 | Seller im lặng quá `ReturnResponseTimeout` | Yêu cầu vào danh sách của Admin và phân xử được; chưa quá hạn thì không | ✔ + RS-07 |

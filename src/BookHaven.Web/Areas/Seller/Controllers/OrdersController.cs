@@ -3,6 +3,7 @@ using System.Security.Claims;
 using BookHaven.Web.Data;
 using BookHaven.Web.Models.Finance;
 using BookHaven.Web.Models.Ordering;
+using BookHaven.Web.Services;
 using BookHaven.Web.Services.Finance;
 using BookHaven.Web.Services.Finance.Orders;
 using BookHaven.Web.Services.Ordering;
@@ -74,7 +75,7 @@ public class OrdersController(
     public async Task<IActionResult> Index([FromQuery] SellerOrderFilter filter, CancellationToken ct)
     {
         var sellerId = CurrentSellerId;
-        filter.Page = Math.Max(1, filter.Page);
+        filter.Page = Paging.Clamp(filter.Page);
 
         var baseQuery = db.Orders.AsNoTracking().Where(o => o.SellerId == sellerId);
         var awaitingCount = await baseQuery.CountAsync(o => o.Status == OrderStatus.AwaitingConfirmation, ct);

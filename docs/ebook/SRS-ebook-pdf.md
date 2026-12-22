@@ -101,7 +101,7 @@ Mỗi lần mở Tủ ebook, trình xem, tệp hoặc tải về đều kiểm t
 | Phiên bản sách giấy | "Chỉ phiên bản Ebook mới tải được tệp PDF." |
 | Sách của shop khác | "Không tìm thấy phiên bản SKU thuộc shop của bạn." |
 
-Khi thay tệp, bỏ trống ảnh giấy tờ thì giữ ảnh cũ. PDF cũ bị xóa khỏi đĩa sau khi lưu xong.
+Khi thay tệp, bỏ trống ảnh giấy tờ thì giữ ảnh cũ. PDF đã duyệt được giữ lại cho người đã mua đọc và tải, tới khi Admin duyệt bản mới thì mới xóa khỏi đĩa.
 
 ### 4.2 Người mua
 
@@ -110,6 +110,7 @@ Khi thay tệp, bỏ trống ảnh giấy tờ thì giữ ảnh cũ. PDF cũ b�
 | Thêm giỏ ebook chưa có tệp | "Ebook này chưa có tệp phát hành nên tạm thời chưa thể mua." |
 | Đặt hàng ebook chưa có tệp | "Ebook "{tên}" ({phiên bản}) chưa có tệp phát hành nên không thể đặt hàng." |
 | Mua 2 bản cùng ebook | "Mỗi ebook chỉ mua 1 bản." |
+| Mua lại ebook đang có, còn lượt tải | "Bạn đã có ebook này trong Tủ sách, không cần mua lại." |
 | Chọn COD khi có ebook | "Đơn có ebook: chỉ thanh toán online qua VNPay." |
 | Tải lần thứ 6 | "Bạn đã dùng hết 5/5 lượt tải xuống cho ebook này. Bạn vẫn có thể đọc trực tuyến không giới hạn." |
 | Chưa mua, hoặc quyền đã thu hồi | Trả 404, không lộ sách có tồn tại hay không |
@@ -118,7 +119,7 @@ Khi thay tệp, bỏ trống ảnh giấy tờ thì giữ ảnh cũ. PDF cũ b�
 
 | Mã | Cách làm |
 |---|---|
-| SEL-11, ADM-02 | Tải mới hoặc thay tệp đưa cả cuốn sách về Chờ duyệt, trừ sách đang bị gỡ. Admin không duyệt được khi còn phiên bản ebook thiếu tệp |
+| SEL-11, ADM-02 | Tải mới hoặc thay tệp đưa cả cuốn sách về Chờ duyệt, trừ sách đang bị gỡ. Trong lúc chờ, người đã mua dùng bản đã duyệt (`ApprovedStoredName`), còn Admin và seller xem bản mới. Admin không duyệt được khi còn phiên bản ebook thiếu tệp |
 | BR-16 | Ebook chỉ thanh toán online. Thanh toán thành công: đơn ebook sang *Đã giao* ngay và cấp quyền. Gọi cấp quyền nhiều lần vẫn chỉ có 1 quyền cho mỗi đơn và phiên bản |
 | BR-17 | Chỉ khiếu nại khi tệp lỗi hoặc sai nội dung, trong hạn `Ordering:ReturnWindow` (mặc định 7 ngày, bản Development 5 phút) tính từ lúc đơn *Đã giao*, cũng là lúc cấp quyền. Chấp nhận khiếu nại: thu hồi quyền và hoàn tiền. Xem [SRS đổi trả](../finance/SRS-doi-tra.md) |
 | BR-18 | Kiểm tra quyền mỗi lần mở. Lượt tải tăng bằng một lệnh UPDATE có điều kiện `DownloadCount < 5`, nên bấm nhanh nhiều lần không vượt 5 |

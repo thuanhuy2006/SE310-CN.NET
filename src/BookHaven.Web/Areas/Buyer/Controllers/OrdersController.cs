@@ -3,6 +3,7 @@ using System.Security.Claims;
 using BookHaven.Web.Data;
 using BookHaven.Web.Models.Ordering;
 using BookHaven.Web.Services.Ordering;
+using BookHaven.Web.Services;
 using BookHaven.Web.Services.Storefront;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -35,7 +36,7 @@ public class OrdersController(ApplicationDbContext db, OrderService orders) : Bu
 
     public async Task<IActionResult> Index(OrderStatus? status, int? group, int page = 1, CancellationToken ct = default)
     {
-        page = Math.Max(1, page);
+        page = Paging.Clamp(page);
         var query = db.OrderGroups.AsNoTracking().Where(x => x.BuyerId == BuyerId);
         if (status is OrderStatus s) query = query.Where(x => x.Orders.Any(o => o.Status == s));
         var groups = await query.OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id)
