@@ -11,7 +11,7 @@
 <h2 class="h5 mt-4">Chờ đánh giá</h2>
 @if (Model.Eligible.Count == 0)
 {
-    <p class="text-muted">Không có sản phẩm nào đang chờ đánh giá. Bạn chỉ có thể đánh giá sau khi đơn hàng đã được giao.</p>
+    <p class="text-muted">Không có sản phẩm nào đang chờ đánh giá. Bạn đánh giá được trong @ReviewService.ReviewWindowDays ngày kể từ khi đơn hàng được giao.</p>
 }
 else
 {

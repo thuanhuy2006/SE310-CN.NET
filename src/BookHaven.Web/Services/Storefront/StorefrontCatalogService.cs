@@ -121,17 +121,15 @@ public class StorefrontCatalogService(ApplicationDbContext db, IReviewService re
             products = products.Where(p => categoryIds.Contains(p.CategoryId));
         }
 
-        if (query.Format is BookFormat format)
-            products = products.Where(p => p.Skus.Any(s => s.Format == format));
-
-        if (query.MinPrice is not null || query.MaxPrice is not null)
+        if (query.Format is not null || query.MinPrice is not null || query.MaxPrice is not null)
         {
-            // Một SKU duy nhất phải thỏa cả 2 chặn — không phải "có SKU >= min" và (riêng) "có SKU <= max"
-            // vốn có thể khớp 2 SKU khác nhau của cùng sản phẩm và lọt qua khoảng giá không hề chứa SKU nào.
+            // Một SKU duy nhất phải thỏa cả định dạng lẫn 2 chặn giá: lọc "Ebook, dưới 50.000đ"
+            // không được ra sách có ebook 80.000đ chỉ vì bản giấy giá 45.000đ.
+            var format = query.Format;
             var minPrice = query.MinPrice;
             var maxPrice = query.MaxPrice;
-            products = products.Where(p => p.Skus.Any(s =>
-                (minPrice == null || s.Price >= minPrice) && (maxPrice == null || s.Price <= maxPrice)));
+            products = products.Where(p => p.Skus.Any(s => (format == null || s.Format == format)
+                && (minPrice == null || s.Price >= minPrice) && (maxPrice == null || s.Price <= maxPrice)));
         }
 
         var totalCount = await products.CountAsync(ct);

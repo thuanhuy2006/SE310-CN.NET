@@ -130,6 +130,12 @@ await using (var connection = new SqliteConnection("Data Source=:memory:"))
     Check(byPublisherWildcard.TotalCount == 0, "Publisher filter treats % literally (no wildcard)");
     Check(byAuthorQ.Items[0].Author == "Vũ Trọng Phụng", "ProductCard carries the author for the book card");
 
+    // Số đỏ: bìa mềm 100.000, ebook 50.000 → "Ebook từ 90.000" không được khớp nhờ giá bản giấy.
+    var ebookByPrice = await catalog.SearchAsync(new StorefrontSearchQuery { Format = BookFormat.Ebook, MinPrice = 90_000 });
+    Check(ebookByPrice.Items.Count == 0, "BUY-04: format and price must match on the same SKU");
+    var paperByPrice = await catalog.SearchAsync(new StorefrontSearchQuery { Format = BookFormat.Physical, MinPrice = 90_000, MaxPrice = 110_000 });
+    Check(paperByPrice.Items.Count == 1 && paperByPrice.Items[0].ProductId == pSoDo, "BUY-04: format + price range on one SKU");
+
     var outOfStockCard = (await catalog.SearchAsync(new StorefrontSearchQuery { Q = "de men" })).Items.Single();
     Check(!outOfStockCard.AnyInStock, "Out-of-stock (physical-only, stock 0) product correctly flagged");
 
@@ -233,6 +239,13 @@ await using (var connection = new SqliteConnection("Data Source=:memory:"))
     var eligible = await reviews.GetEligibleItemsAsync("buyer2");
     Check(eligible.Count == 1 && eligible[0].OrderId == otherBuyerOrder.Id, "GetEligibleItemsAsync returns only the buyer's own un-reviewed delivered items");
 
+    // BR-13: chỉ trong 30 ngày kể từ khi nhận hàng (đơn của buyer2 giao lúc t0).
+    var onDay30 = new ReviewService(db, new ManualClock(t0.AddDays(30)));
+    Check((await onDay30.GetEligibleItemsAsync("buyer2")).Count == 1, "BR-13: still reviewable exactly 30 days after delivery");
+    var afterDay30 = new ReviewService(db, new ManualClock(t0.AddDays(30).AddSeconds(1)));
+    Check((await afterDay30.GetEligibleItemsAsync("buyer2")).Count == 0, "BR-13: not offered for review after 30 days");
+    await Reject<ValidationException>(() => afterDay30.SubmitAsync("buyer2", otherBuyerOrder.Id, product.Id, 5, null), "BR-13: review after 30 days rejected");
+
     var myReviews = await reviews.GetMyReviewsAsync("buyer1");
     Check(myReviews.Count == 3, "GetMyReviewsAsync returns all of this buyer's reviews");
 
@@ -272,11 +285,14 @@ await using (var connection = new SqliteConnection("Data Source=:memory:"))
         new IdentityUserRole<string> { UserId = "sellerA", RoleId = sellerRoleId },
         new IdentityUserRole<string> { UserId = "sellerB", RoleId = sellerRoleId },
         new IdentityUserRole<string> { UserId = "buyerOnly", RoleId = buyerRoleId });
+    // Mục 12 requirement: số seller = số shop đã được duyệt (shop chờ duyệt không tính).
+    Shop ShopOf(string owner, ShopStatus status) => new() { OwnerId = owner, Name = "Shop " + owner, Status = status, SubmittedAt = t0 };
+    db.Shops.AddRange(ShopOf("sellerA", ShopStatus.Approved), ShopOf("sellerB", ShopStatus.Approved), ShopOf("buyerOnly", ShopStatus.Pending));
     await db.SaveChangesAsync();
 
     var dashboard = new DashboardService(db, new OrderStatisticsService(db));
     var stats = await dashboard.GetAsync();
-    Check(stats.SellerCount == 2, "DashboardService counts exactly the 2 users in role Seller, excluding the buyer-only user");
+    Check(stats.SellerCount == 2, "DashboardService counts exactly the 2 approved shops, excluding the pending one");
     Check(stats.OrderStats.OrderCount == 0 && stats.OrderStats.Gmv == 0, "Composes cleanly with IOrderStatisticsService when there are no orders yet");
 }
 

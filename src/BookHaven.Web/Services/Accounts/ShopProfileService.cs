@@ -191,6 +191,8 @@ public class ShopProfileService(ApplicationDbContext db, UserManager<Application
         var owner = await users.FindByIdAsync(shop.OwnerId)
             ?? throw new ValidationException("Không tìm thấy tài khoản chủ shop.");
 
+        // Duyệt và cấp quyền phải cùng thành công: shop đã duyệt mà thiếu quyền Seller thì không duyệt lại được.
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
         shop.Status = ShopStatus.Approved;
         shop.ReviewNote = null;
         shop.ReviewedById = adminId;
@@ -203,6 +205,7 @@ public class ShopProfileService(ApplicationDbContext db, UserManager<Application
             if (!result.Succeeded)
                 throw new InvalidOperationException(string.Join("; ", result.Errors.Select(e => e.Description)));
         }
+        await transaction.CommitAsync(ct);
         logger.LogInformation("Admin {AdminId} duyệt shop {ShopId}", adminId, id);
         // BUY-13: báo kết quả cho chủ shop (web + email)
         await notifier.TryAsync(c => c.NotifyAsync(new NotificationRequest(shop.OwnerId, NotificationType.ShopReviewed, shop.Id,
