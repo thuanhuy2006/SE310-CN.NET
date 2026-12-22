@@ -1,11 +1,11 @@
 # Kết quả test trọn luồng (P5-08)
 
-Ngày 22/12/2026. Bản test: `develop` commit `86e29c5` cộng bản sửa lỗi PR #30.
+Ngày 22/12/2026. Bản test: `develop` commit `123508b` cộng bản sửa lỗi PR #32.
 
-| Lượt chạy | Trọn luồng (E2E) | Chức năng (FN) |
-|---|---|---|
-| SQL Server 2022 LocalDB, database `BookHavenDemo` 303 sách, 10 shop đã duyệt | 24/24 đạt | 25/25 đạt |
-| SQLite | 24/24 đạt | 25/25 đạt |
+| Lượt chạy | Trọn luồng (E2E) | Chức năng (FN) | Rà soát (RS) |
+|---|---|---|---|
+| SQL Server 2022 LocalDB, database `BookHavenDemo` 303 sách, 10 shop đã duyệt | 24/24 đạt | 25/25 đạt | 21/21 đạt |
+| SQLite | 24/24 đạt | 25/25 đạt | 21/21 đạt |
 
 Test chạy trên máy phát triển, chưa chạy trên máy demo chính của Phần 4. Lần chạy đầu trên `develop` chưa sửa có 1 ca không đạt (E2E-22, BR-13) và lộ thêm các lỗi khác, xem [lỗi tìm thấy](loi-tim-thay.md).
 
@@ -39,7 +39,7 @@ Test chạy trên máy phát triển, chưa chạy trên máy demo chính của 
 
 | Mã | Yêu cầu | Việc test | Mong đợi | Kết quả thật | SQL Server | SQLite | Ảnh |
 |---|---|---|---|---|---|---|---|
-| E2E-07 | BUY-07, BUY-08, BUY-13 | Đặt hàng COD từ 2 shop | 1 đơn tổng, 2 đơn con Chờ xác nhận, phí ship từng shop, có email xác nhận | 2 đơn con BH261222940207-1, BH261222940207-2; email "[BookHaven] Xác nhận đơn hàng BH261222940207" | Đạt | Đạt | [1](bao-cao/anh/07-gio-hang-2-shop.jpg) [2](bao-cao/anh/07-thanh-toan.jpg) [3](bao-cao/anh/07-dat-hang-xong.jpg) [4](bao-cao/anh/07-email-xac-nhan.jpg) |
+| E2E-07 | BUY-07, BUY-08, BUY-13 | Đặt hàng COD từ 2 shop | 1 đơn tổng, 2 đơn con Chờ xác nhận, phí ship từng shop, có email xác nhận | 2 đơn con BH261222965315-1, BH261222965315-2; email "[BookHaven] Xác nhận đơn hàng BH261222965315" | Đạt | Đạt | [1](bao-cao/anh/07-gio-hang-2-shop.jpg) [2](bao-cao/anh/07-thanh-toan.jpg) [3](bao-cao/anh/07-dat-hang-xong.jpg) [4](bao-cao/anh/07-email-xac-nhan.jpg) |
 | E2E-08 | BR-16 | Giỏ có ebook, chọn COD | COD bị khóa, chỉ cho thanh toán online | Như mong đợi | Đạt | Đạt | [1](bao-cao/anh/08-cod-bi-khoa-voi-ebook.jpg) |
 | E2E-09 | BUY-08 | Hủy ở trang thanh toán | Đơn Đã hủy, không có ebook trong Tủ ebook | Như mong đợi | Đạt | Đạt | [1](bao-cao/anh/09-vnpay-gia-lap.jpg) |
 | E2E-10 | BUY-18, BR-16 | Mua ebook, thanh toán thành công | Đơn Đã giao ngay, ebook có trong Tủ ebook, đọc được | Như mong đợi | Đạt | Đạt | [1](bao-cao/anh/10-thanh-toan-thanh-cong.jpg) [2](bao-cao/anh/10-tu-ebook.jpg) [3](bao-cao/anh/10-doc-ebook.jpg) |
@@ -109,3 +109,31 @@ Các trường hợp bị chặn mà file phân công yêu cầu: COD với eboo
 | FN-23 | ADM-02, BUY-13 | Admin duyệt sách chờ duyệt | Seller nhận thông báo web và email kết quả | Như mong đợi | Đạt | Đạt | [1](bao-cao/anh/fn-23-sach-cho-duyet.jpg) [2](bao-cao/anh/fn-23-seller-nhan-thong-bao.jpg) |
 | FN-24 | BUY-04 | Lọc theo thể loại, định dạng, khoảng giá và sắp xếp | Kết quả đúng điều kiện, giá tăng dần | 12 sách ở trang đầu. giá từ 30.000 tới 49.000 ₫ | Đạt | Đạt | [1](bao-cao/anh/fn-24-loc-sap-xep.jpg) |
 | FN-25 | ADM-07, SEL-06 | Admin từ chối yêu cầu rút tiền | Thiếu lý do thì bị chặn; có lý do thì Từ chối, số dư không đổi, không ghi sổ | Như mong đợi | Đạt | Đạt | [1](bao-cao/anh/fn-25-bi-tu-choi-rut-tien.jpg) |
+
+## Rà soát như người dùng thật
+
+Thao tác ít gặp, dữ liệu xấu, hai cửa sổ cùng lúc, và bấm mọi liên kết theo từng vai trò.
+
+| Mã | Yêu cầu | Việc test | Mong đợi | Kết quả thật | SQL Server | SQLite | Ảnh |
+|---|---|---|---|---|---|---|---|
+| RS-01 | BUY-01 | Sửa hồ sơ và đổi mật khẩu | Lưu tên, số điện thoại; sai mật khẩu cũ bị chặn; đổi xong đăng nhập bằng mật khẩu mới | Như mong đợi | Đạt | Đạt | [1](bao-cao/anh/rs-01-ho-so.jpg) [2](bao-cao/anh/rs-01-doi-mat-khau.jpg) |
+| RS-02 | NFR-06, NFR-12 | Mở các trang có sẵn của thư viện đăng nhập mà nhóm không dùng | Trả 404, không hiện trang tiếng Anh, không xóa được tài khoản | Như mong đợi | Đạt | Đạt | [1](bao-cao/anh/rs-02-khong-tim-thay.jpg) |
+| RS-03 | NFR-06 | Gõ tham số lạ trên thanh địa chỉ | Không trang nào lỗi 500 | 30 địa chỉ, không lỗi 500 | Đạt | Đạt |  |
+| RS-04 | BUY-07, BR-05 | Thêm số lượng cực lớn, bằng 0, số âm, chữ | Bị chặn, giỏ không đổi, tiếng Việt | Như mong đợi | Đạt | Đạt |  |
+| RS-05 | BUY-08, BR-05 | Hai cửa sổ cùng bấm Đặt hàng cho một giỏ | Chỉ tạo một đơn tổng, kho trừ một lần | Như mong đợi | Đạt | Đạt | [1](bao-cao/anh/rs-05-cua-so-thu-hai.jpg) |
+| RS-06 | BR-02, BR-07, SEL-06 | Người mua hủy đơn đã trả tiền online | Đơn Chờ hoàn tiền rồi Đã hoàn tiền sau khi chạy ghi nhận hoàn tiền; kho cộng lại; ví người bán không đổi | Như mong đợi | Đạt | Đạt | [1](bao-cao/anh/rs-06-cho-hoan-tien.jpg) [2](bao-cao/anh/rs-06-job-hoan-tien.jpg) [3](bao-cao/anh/rs-06-da-hoan-tien.jpg) |
+| RS-07 | BUY-11, ADM-05 | Đơn đang đổi trả mở ở trang Đơn hàng toàn sàn | Không đổi trạng thái được ở đây, có liên kết sang Tranh chấp; chưa quá hạn thì chờ người bán | Như mong đợi | Đạt | Đạt | [1](bao-cao/anh/rs-07-don-dang-doi-tra.jpg) [2](bao-cao/anh/rs-07-nguoi-ban-im-lang.jpg) |
+| RS-08 | BR-03, BUY-08 | Trả tiền sau khi đơn đã tự hủy vì quá hạn | Báo rõ sẽ hoàn tiền; đơn vẫn hủy; tải lại trang không ghi nhận 2 lần | Như mong đợi | Đạt | Đạt | [1](bao-cao/anh/rs-08-tra-tien-tre.jpg) |
+| RS-09 | SEL-11, BR-17, ADM-02 | Người bán thay PDF khi đã có người mua | Người mua đọc bản đã duyệt tới khi Admin duyệt bản mới; khách mới không mua được trong lúc chờ | Như mong đợi | Đạt | Đạt | [1](bao-cao/anh/rs-09-thay-pdf.jpg) [2](bao-cao/anh/rs-09-admin-xem-ban-moi.jpg) |
+| RS-10 | BUY-18 | Mua lại ebook đã có | Bị chặn, báo đã có trong Tủ sách | Bạn đã có ebook này trong Tủ sách, không cần mua lại. | Đạt | Đạt | [1](bao-cao/anh/rs-10-mua-lai-ebook.jpg) |
+| RS-11 | SEL-02, BR-05 | Người bán lưu tồn kho cũ khi vừa có đơn mới; hai cửa sổ cùng sửa | Không ghi đè số cuốn vừa bán, báo tải lại | Tồn kho vừa thay đổi vì có đơn đặt hoặc hủy, hiện còn 16. Kiểm tra lại rồi nhập số mới. | Đạt | Đạt | [1](bao-cao/anh/rs-11-ton-kho-da-doi.jpg) |
+| RS-12 | SEL-02 | Ảnh bìa 3 MB và ảnh 30 MB | Trình duyệt báo ngay; gửi thẳng lên server cũng bị từ chối, không lỗi 500 | Như mong đợi | Đạt | Đạt | [1](bao-cao/anh/rs-12-anh-qua-co.jpg) |
+| RS-13 | ADM-09 | Tạo trang chính sách trùng đường dẫn | Bị chặn, trang cũ giữ nguyên nội dung | Như mong đợi | Đạt | Đạt | [1](bao-cao/anh/rs-13-trung-duong-dan.jpg) |
+| RS-14 | ADM-02 | Người bán sửa sách khi Admin đang xem để duyệt | Admin bị báo nội dung đã đổi, sách chưa được duyệt | Người bán vừa sửa sách này sau khi bạn mở trang. Xem lại nội dung mới rồi duyệt. | Đạt | Đạt | [1](bao-cao/anh/rs-14-noi-dung-da-doi.jpg) |
+| RS-15 | SEL-04, ADM-04 | Bấm Quay lại rồi xác nhận đơn lần hai | Chỉ có một mã vận đơn, báo trạng thái đã đổi | Như mong đợi | Đạt | Đạt | [1](bao-cao/anh/rs-15-xac-nhan-lan-hai.jpg) |
+| RS-16 | NFR-06 | Đăng xuất rồi bấm Quay lại, gửi form cũ | Phải đăng nhập lại, dữ liệu không đổi | Như mong đợi | Đạt | Đạt | [1](bao-cao/anh/rs-16-form-cu.jpg) |
+| RS-17 | NFR-11, NFR-12 | Bấm mọi liên kết với vai khách | Không trang lỗi, không ảnh hỏng, không lỗi console, không chữ tiếng Anh, không tràn ngang ở 360px | 31 trang, không có lỗi | Đạt | Đạt |  |
+| RS-18 | NFR-11, NFR-12 | Bấm mọi liên kết với vai người mua | Không trang lỗi, không ảnh hỏng, không lỗi console, không chữ tiếng Anh, không tràn ngang ở 360px | 45 trang, không có lỗi | Đạt | Đạt |  |
+| RS-19 | NFR-11, NFR-12 | Bấm mọi liên kết với vai người bán | Không trang lỗi, không ảnh hỏng, không lỗi console, không chữ tiếng Anh, không tràn ngang ở 360px | 58 trang, không có lỗi | Đạt | Đạt |  |
+| RS-20 | NFR-11, NFR-12 | Bấm mọi liên kết với vai quản trị | Không trang lỗi, không ảnh hỏng, không lỗi console, không chữ tiếng Anh, không tràn ngang ở 360px | 76 trang, không có lỗi | Đạt | Đạt |  |
+| RS-21 | NFR-06 | Đọc nhật ký của app sau khi chạy hết các ca | Không có lỗi chưa xử lý | Như mong đợi | Đạt | Đạt |  |

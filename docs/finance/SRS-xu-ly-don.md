@@ -59,13 +59,16 @@ Căn cứ: *BookHaven — Requirements & BA (MVP)* **v1.1** (mục 4, 5.2, 6, 7,
 
 ### 3.1. Các tác vụ tự động
 
-Cả 3 tác vụ chạy định kỳ trong `BackgroundService` (mặc định mỗi 1 phút, cấu hình được qua `OrderJobsOptions`), và được gom vào một service dùng chung (`IOrderAutomationService`) để cả `BackgroundService` lẫn màn hình Admin đều gọi được.
+Cả 4 tác vụ chạy định kỳ trong `BackgroundService` (mặc định mỗi 1 phút, cấu hình được qua `OrderJobsOptions`), và được gom vào một service dùng chung (`IOrderAutomationService`) để cả `BackgroundService` lẫn màn hình Admin đều gọi được.
 
 | Tác vụ | Rule | Điều kiện truy vấn | Hành động |
 |---|---|---|---|
 | **Tự hủy đơn online quá hạn thanh toán** | BR-03 | `Status == AwaitingPayment` và `CreatedAt <= now - OrderingOptions.PaymentTimeout` (mặc định 15 phút) | Gọi `OrderService.CancelAsync(..., OrderActor.System, null, "Tự động hủy do quá hạn thanh toán")`: chuyển `Cancelled`, trả tồn kho (BR-04), gửi thông báo. Đồng thời đánh dấu `Payment` đang `Pending` (nếu có) sang `Failed` nếu cần. |
 | **Tự hủy đơn seller không xác nhận** | BR-02 | `Status == AwaitingConfirmation` và `(PaidAt ?? CreatedAt) <= now - OrderingOptions.ConfirmationTimeout` (mặc định 48 giờ) | Gọi `OrderService.CancelAsync(..., OrderActor.System, null, "Tự động hủy do seller không xác nhận trong thời hạn")`: chuyển `Cancelled`, trả tồn kho (BR-04), đánh dấu chờ hoàn tiền nếu đã thanh toán online, gửi thông báo. |
 | **Tự hoàn tất đơn hết hạn đổi trả** | BR-06, BR-08 | `Status == Delivered` và `DeliveredAt <= now - OrderingOptions.ReturnWindow` (mặc định 7 ngày; demo rút xuống vài phút) và **không có** `ReturnRequest` đang mở cho đơn đó | Chuyển `Delivered` → `Completed` qua `OrderService.TransitionAsync(..., OrderActor.System, ...)` (hoặc trong cùng luồng idempotent), sau đó gọi `IWalletService.CreditCompletedOrderAsync(order.Id)` để ghi có ví seller đúng 1 lần (NFR-09). |
+| **Ghi nhận hoàn tiền** | BR-07, NFR-09 | `RefundStatus == Pending` | Gọi `RecordRefundAsync` rồi đặt `RefundStatus = Done` trong một transaction. Hoàn tiền là mô phỏng |
+
+Tác vụ hoàn tất cũng ghi có bù cho đơn *Hoàn tất* chưa có dòng doanh thu trong sổ cái, phòng khi lần chạy trước lỗi giữa chừng.
 
 > **Lưu ý về BR-02 mốc tính 48 giờ:** Với đơn COD, `CreatedAt` là lúc đơn vào `Chờ xác nhận`. Với đơn VNPay, đơn vào `Chờ xác nhận` khi thanh toán thành công (`PaidAt`). Dùng `order.PaidAt ?? order.CreatedAt` để tính mốc 48 giờ công bằng cho cả COD và VNPay.
 

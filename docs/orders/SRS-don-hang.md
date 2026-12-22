@@ -116,7 +116,7 @@ Job nền của Thuận đọc các giá trị này qua `IOptions<OrderingOption
 | BR-17 | *Trả hàng → Đã hoàn tiền* với đơn ebook → gọi `RevokeForOrderAsync` và đánh dấu chờ hoàn tiền. |
 | NFR-09 | Callback VNPay chỉ được "nhận" một lần bằng `UPDATE Payments ... WHERE Status = 'Pending'`; lần sau trả `02`. Return URL và IPN dùng chung hàm. Lưu dữ liệu phản hồi gốc (`Payment.RawResponse`, mục 10). |
 
-Tiền COD được coi là đã thu khi đơn chuyển *Đã giao* (`PaidAt`, mục 4). Đơn đã thu tiền mà bị hủy/hoàn → `RefundStatus = Pending`, `RefundAmount = Total` để Thuận ghi hoàn tiền (mô phỏng, mục 5.3).
+Tiền COD được coi là đã thu khi đơn chuyển *Đã giao* (`PaidAt`, mục 4). Đơn đã thu tiền mà bị hủy/hoàn → `RefundStatus = Pending`, `RefundAmount = Total` rồi tác vụ nền ghi hoàn tiền và đặt `Done` (mô phỏng, mục 5.3). VNPay báo thành công sau khi đơn đã tự hủy thì vẫn ghi nhận giao dịch và chuyển sang chờ hoàn tiền.
 
 ## 4. Màn hình (wireframe)
 

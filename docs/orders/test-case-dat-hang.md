@@ -1,6 +1,6 @@
 # Test case — Luồng đặt hàng
 
-Căn cứ requirement v1.1. Tự động: `dotnet run --project tests/BookHaven.Orders.Checks` (345 kiểm tra).
+Căn cứ requirement v1.1. Tự động: `dotnet run --project tests/BookHaven.Orders.Checks` (357 kiểm tra).
 Thủ công: chạy `.\start.ps1`, đăng nhập `buyer@bookhaven.local` (cùng mật khẩu Admin nhập lúc khởi động) và `admin@bookhaven.local`.
 
 | ID | Yêu cầu | Bước | Kết quả mong đợi | Tự động |

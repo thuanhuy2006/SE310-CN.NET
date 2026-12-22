@@ -1,7 +1,7 @@
 # Test case — Tìm kiếm, lọc, đánh giá, nội dung & dashboard
 
 Căn cứ requirement v1.1 (BR-13, mục 12). Tự động: `dotnet run --project tests/BookHaven.Storefront.Checks`
-(108 kiểm tra). Thủ công: chạy `.\start.ps1`, đăng nhập `buyer@bookhaven.local` và
+(112 kiểm tra). Thủ công: chạy `.\start.ps1`, đăng nhập `buyer@bookhaven.local` và
 `admin@bookhaven.local` (cùng mật khẩu Admin nhập lúc khởi động).
 
 | ID | Yêu cầu | Bước | Kết quả mong đợi | Tự động |

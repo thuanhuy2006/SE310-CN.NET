@@ -1,6 +1,6 @@
 # Backlog — BookHaven
 
-30 yêu cầu chức năng theo mục 6 requirement v1.1 (29 Must, 1 Should) và trạng thái tại `develop` commit `86e29c5` (18/12/2026), cộng bản sửa lỗi ở PR #30.
+30 yêu cầu chức năng theo mục 6 requirement v1.1 (29 Must, 1 Should) và trạng thái tại `develop` commit `86e29c5` (18/12/2026), cộng bản sửa lỗi ở PR #30 và #32.
 
 Bảng theo dõi trên GitHub Projects: [BookHaven Backlog](https://github.com/users/taint3110/projects/2), cùng nội dung, thêm việc còn lại của nhóm. Bảng đang để riêng tư, cần được mời mới xem được.
 
@@ -73,4 +73,4 @@ Bảng theo dõi trên GitHub Projects: [BookHaven Backlog](https://github.com/u
 | SQL Server, dữ liệu mẫu | Thắng, Hiệp | #24, #25 |
 | VNPay sandbox, Gmail, hướng dẫn demo trên máy | Hiệp | #27, #28 |
 | Unit test xUnit | Tài | #29 |
-| Test trọn luồng, sửa lỗi tìm thấy | Tài | #30 |
+| Test trọn luồng, sửa lỗi tìm thấy | Tài | #30, #32 |

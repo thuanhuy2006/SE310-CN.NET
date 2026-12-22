@@ -20,7 +20,7 @@ Tài liệu mô tả ngắn gọn các màn hình, quy tắc nghiệp vụ và t
 | TC-EB-01 | Seller tải tệp `.exe` đổi tên thành `.pdf`, tệp rỗng, hoặc tệp > 20 MB | Hệ thống từ chối (kiểm tra đuôi, dung lượng và chữ ký `%PDF-`), không lưu đĩa |
 | TC-EB-02 | Seller tải PDF lần đầu nhưng bỏ trống ảnh giấy tờ quyền phân phối | Hệ thống báo lỗi, yêu cầu ảnh giấy tờ (`JPG`/`PNG`/`WEBP` ≤ 5 MB) |
 | TC-EB-03 | Seller tải PDF + giấy tờ hợp lệ lên sách `Đã duyệt` | Lưu tệp ngoài `wwwroot` (`App_Data/ebooks`), tên GUID; sách tự chuyển về `Chờ duyệt` và báo Admin |
-| TC-EB-04 | Seller thay PDF mới (không đổi ảnh giấy tờ) | Cập nhật PDF mới, xóa PDF cũ trên đĩa, giữ nguyên ảnh giấy tờ cũ |
+| TC-EB-04 | Seller thay PDF mới (không đổi ảnh giấy tờ) | Cập nhật PDF mới, giữ PDF đã duyệt cho người mua tới khi bản mới được duyệt, giữ nguyên ảnh giấy tờ cũ |
 | TC-EB-05 | Người mua thêm SKU ebook chưa có `EbookFile` vào giỏ hoặc đặt hàng | Bị chặn ở cả trang chi tiết, `CartService` và `CheckoutService` |
 | TC-EB-06 | Người mua chọn ebook thanh toán qua COD | Bị chặn (`BR-16`), chỉ cho thanh toán online qua VNPay |
 | TC-EB-07 | Thanh toán VNPay thành công cho đơn ebook | Đơn chuyển `Đã giao`, tạo 1 `EbookLicense` (`DownloadCount = 0`), ebook hiện ngay trong `/Buyer/Library` |

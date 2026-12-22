@@ -1,5 +1,6 @@
 """Rà soát như người dùng thật: thao tác ít gặp, dữ liệu xấu, hai cửa sổ cùng lúc, và mở mọi trang theo từng vai trò. Cách chạy: xem README.md cùng thư mục."""
 import contextlib
+import html
 import os
 import re
 import sys
@@ -123,7 +124,7 @@ def main():
                 page.wait_for_load_state()
                 check(("/Account/Login" not in page.url) == inside, f"Đăng nhập bằng mật khẩu {'mới' if inside else 'cũ'}: {page.url}")
 
-        @case("RS-02", "NFR-06, NFR-10", "Mở các trang có sẵn của thư viện đăng nhập mà nhóm không dùng", "Trả 404, không hiện trang tiếng Anh, không xóa được tài khoản")
+        @case("RS-02", "NFR-06, NFR-12", "Mở các trang có sẵn của thư viện đăng nhập mà nhóm không dùng", "Trả 404, không hiện trang tiếng Anh, không xóa được tài khoản")
         def _(shots):
             for path in ("Manage/DeletePersonalData", "Manage/TwoFactorAuthentication", "Manage/Email", "ForgotPassword", "ResendEmailConfirmation", "ExternalLogin"):
                 code = buyer.goto(f"{BASE}/Identity/Account/{path}").status
@@ -156,11 +157,10 @@ def main():
             name = form.evaluate("f => [...f.elements].map(e => e.name).filter(n => /sku/i.test(n))[0]")
             for quantity in ("2147483647", "0", "-3", "abc", "99999999999999"):
                 answer = buyer.request.post(f"{BASE}/Buyer/Cart/Add", form={"__RequestVerificationToken": token, name: str(sku), "quantity": quantity})
-                check(answer.status < 500, f"Số lượng {quantity}: mã {answer.status}")
+                check(answer.ok and "alert-danger" in answer.text(), f"Số lượng {quantity}: mã {answer.status}, không báo lỗi")
+                check(quantity[-1].isdigit() and len(quantity) < 11 or "Số lượng không hợp lệ" in html.unescape(answer.text()), f"Số lượng {quantity}: thông báo khác")
             left = query("select coalesce(sum(i.Quantity),0) from CartItems i join AspNetUsers u on u.Id = i.BuyerId where u.Email = ?", BUYER)[0][0]
             check(left == 0, f"Giỏ có {left} cuốn")
-            buyer.goto(BASE + sodo)
-            check("không hợp lệ" in main_text(buyer) or buyer.goto(f"{BASE}/Buyer/Cart").ok and "không hợp lệ" in main_text(buyer), "Không báo lỗi")
 
         @case("RS-05", "BUY-08, BR-05", "Hai cửa sổ cùng bấm Đặt hàng cho một giỏ", "Chỉ tạo một đơn tổng, kho trừ một lần")
         def _(shots):
@@ -397,7 +397,7 @@ def main():
                                                       ("người mua", OTHER, ["/", "/Buyer/Orders", "/Buyer/Library", "/Buyer/Returns", "/Identity/Account/Manage"]),
                                                       ("người bán", SELLER_2, ["/Seller", "/Seller/Products", "/Seller/Orders", "/Seller/Returns", "/Seller/Finance"]),
                                                       ("quản trị", ADMIN, ["/Admin", "/Admin/Orders", "/Admin/Disputes", "/Admin/Jobs", "/Admin/Content/Featured"]))):
-            @case(f"RS-{17 + number}", "NFR-10, NFR-11", f"Bấm mọi liên kết với vai {name}",
+            @case(f"RS-{17 + number}", "NFR-11, NFR-12", f"Bấm mọi liên kết với vai {name}",
                   "Không trang lỗi, không ảnh hỏng, không lỗi console, không chữ tiếng Anh, không tràn ngang ở 360px")
             def _(shots):
                 count, problems = crawl(login(browser, email), start)
