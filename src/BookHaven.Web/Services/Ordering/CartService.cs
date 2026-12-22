@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using BookHaven.Web.Data;
 using BookHaven.Web.Models.Catalog;
 using BookHaven.Web.Models.Ordering;
+using BookHaven.Web.Services.Storefront;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using BookHaven.Web.Models.Accounts;
@@ -57,13 +58,12 @@ public class CartService(ApplicationDbContext db, TimeProvider clock)
                 IsPublished = x.Sku.Product.IsPublished
                     && x.Sku.Product.ModerationStatus == ModerationStatus.Approved
                     && (x.Sku.Format != BookFormat.Ebook || db.EbookFiles.Any(f => f.SkuId == x.SkuId)),   // ADM-02 + SEL-11: bị gỡ/chưa duyệt hoặc ebook chưa có tệp → không mua được
-                x.Sku.Product.SellerId,
-                SellerName = db.Shops.Where(s => s.OwnerId == x.Sku.Product.SellerId && s.Status == ShopStatus.Approved).Select(s => s.Name).FirstOrDefault()
-                    ?? db.Users.Where(u => u.Id == x.Sku.Product.SellerId).Select(u => u.UserName).FirstOrDefault()
+                x.Sku.Product.SellerId
             })
             .ToListAsync(ct);
+        var names = await SellerDisplay.LoadNamesAsync(db, rows.Select(x => x.SellerId), ct);
         var shops = rows.GroupBy(x => x.SellerId)
-            .Select(g => new CartShop(g.Key, g.First().SellerName ?? "Người bán",
+            .Select(g => new CartShop(g.Key, names[g.Key],
                 g.Select(x => new CartLine(x.Id, x.SkuId, x.Title, x.SkuName, x.Format, x.Price, x.Quantity, x.Stock, x.IsPublished, x.IsSelected, x.ProductId)).ToList()))
             .ToList();
         return new CartView(shops);

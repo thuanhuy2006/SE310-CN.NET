@@ -121,13 +121,11 @@ public class StorefrontCatalogService(ApplicationDbContext db, IReviewService re
             products = products.Where(p => categoryIds.Contains(p.CategoryId));
         }
 
+        var (format, minPrice, maxPrice) = (query.Format, query.MinPrice, query.MaxPrice);
         if (query.Format is not null || query.MinPrice is not null || query.MaxPrice is not null)
         {
             // Một SKU duy nhất phải thỏa cả định dạng lẫn 2 chặn giá: lọc "Ebook, dưới 50.000đ"
             // không được ra sách có ebook 80.000đ chỉ vì bản giấy giá 45.000đ.
-            var format = query.Format;
-            var minPrice = query.MinPrice;
-            var maxPrice = query.MaxPrice;
             products = products.Where(p => p.Skus.Any(s => (format == null || s.Format == format)
                 && (minPrice == null || s.Price >= minPrice) && (maxPrice == null || s.Price <= maxPrice)));
         }
@@ -136,8 +134,11 @@ public class StorefrontCatalogService(ApplicationDbContext db, IReviewService re
 
         products = query.Sort switch
         {
-            StorefrontSort.PriceAsc => products.OrderBy(p => p.Skus.Min(s => s.Price)),
-            StorefrontSort.PriceDesc => products.OrderByDescending(p => p.Skus.Min(s => s.Price)),
+            // Sắp theo giá của phiên bản khớp bộ lọc, cùng giá hiện trên thẻ: đang lọc "Ebook" thì không sắp theo giá bản giấy.
+            StorefrontSort.PriceAsc => products.OrderBy(p => p.Skus.Where(s => (format == null || s.Format == format)
+                && (minPrice == null || s.Price >= minPrice) && (maxPrice == null || s.Price <= maxPrice)).Min(s => s.Price)),
+            StorefrontSort.PriceDesc => products.OrderByDescending(p => p.Skus.Where(s => (format == null || s.Format == format)
+                && (minPrice == null || s.Price >= minPrice) && (maxPrice == null || s.Price <= maxPrice)).Min(s => s.Price)),
             StorefrontSort.Newest => products.OrderByDescending(p => p.CreatedAt).ThenByDescending(p => p.Id),
             // UI-03: bán chạy = tổng số lượng trong các đơn còn hiệu lực (bỏ đơn chờ thanh toán, đã hủy, đã hoàn tiền).
             StorefrontSort.BestSelling => products
@@ -150,7 +151,8 @@ public class StorefrontCatalogService(ApplicationDbContext db, IReviewService re
         };
 
         var pageItems = await products.Skip((page - 1) * PageSize).Take(PageSize).ToListAsync(ct);
-        var cards = await BuildCardsAsync(pageItems, ct);
+        var cards = await BuildCardsAsync(pageItems, s => (format == null || s.Format == format)
+            && (minPrice == null || s.Price >= minPrice) && (maxPrice == null || s.Price <= maxPrice), ct);
         return new PagedResult<ProductCard>(cards, page, PageSize, totalCount);
     }
 
@@ -159,13 +161,13 @@ public class StorefrontCatalogService(ApplicationDbContext db, IReviewService re
         if (productIds.Count == 0) return [];
         var items = await db.Products.AsNoTracking().Include(p => p.Skus)
             .WhereVisible().Where(p => productIds.Contains(p.Id)).ToListAsync(ct);
-        var cards = await BuildCardsAsync(items, ct);
+        var cards = await BuildCardsAsync(items, _ => true, ct);
         var byId = cards.ToDictionary(c => c.ProductId);
         // Giữ nguyên thứ tự productIds truyền vào (ví dụ FeaturedSortOrder), bỏ qua id không còn tồn tại/chưa publish.
         return productIds.Where(byId.ContainsKey).Select(id => byId[id]).ToList();
     }
 
-    private async Task<List<ProductCard>> BuildCardsAsync(List<Product> pageItems, CancellationToken ct)
+    private async Task<List<ProductCard>> BuildCardsAsync(List<Product> pageItems, Func<Sku, bool> priced, CancellationToken ct)
     {
         if (pageItems.Count == 0) return [];
 
@@ -180,7 +182,7 @@ public class StorefrontCatalogService(ApplicationDbContext db, IReviewService re
             return new ProductCard(
                 p.Id, p.Title, p.SellerId, sellerNames.GetValueOrDefault(p.SellerId, "Người bán"),
                 p.CategoryId, categoryNames.TryGetValue(p.CategoryId, out var name) ? name : "",
-                p.Skus.Count == 0 ? 0 : p.Skus.Min(s => s.Price),
+                p.Skus.Where(priced).Select(s => s.Price).DefaultIfEmpty().Min(),
                 p.Skus.Any(s => s.Format == BookFormat.Physical),
                 p.Skus.Any(s => s.Format == BookFormat.Ebook),
                 p.Skus.Any(s => s.Stock is null || s.Stock > 0),

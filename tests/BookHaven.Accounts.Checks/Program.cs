@@ -199,6 +199,14 @@ async Task<(string Buyer, string Seller)> PlacedMessages(string code, params boo
 var ebookPlaced = await PlacedMessages("BH261129000002", true);
 Check(ebookPlaced.Buyer.Contains("Tủ sách") && !ebookPlaced.Buyer.Contains("48 giờ"), "Đơn chỉ có ebook: báo ebook đã sẵn sàng, không hẹn 48 giờ");
 Check(!ebookPlaced.Seller.Contains("48 giờ"), "Đơn ebook: không nhắc người bán xác nhận");
+var cancelledGroup = new OrderGroup
+{
+    Code = "BH261129000009", BuyerId = "buyer-ebook", PaymentMethod = PaymentMethod.VnPay, RecipientName = "x", Phone = "0901234567", Address = "x", GrandTotal = 60_000, CreatedAt = now,
+    Orders = [new Order { Code = "BH261129000009-0", SellerId = "seller-1", IsEbookOnly = true, Status = OrderStatus.Cancelled, Total = 60_000, CreatedAt = now }]
+};
+db.OrderGroups.Add(cancelledGroup); await db.SaveChangesAsync();
+await notifier.OrderPlacedAsync(cancelledGroup.Id);
+Check(!await db.Notifications.AnyAsync(n => n.Type == NotificationType.OrderPlaced && n.RefId == cancelledGroup.Id), "Tiền về sau khi đơn đã hủy: không báo đặt hàng thành công");
 var mixedPlaced = await PlacedMessages("BH261129000003", true, false);
 Check(mixedPlaced.Buyer.Contains("Tủ sách") && mixedPlaced.Buyer.Contains("48 giờ"), "Đơn có cả ebook và sách giấy: báo cả hai");
 outbox.Sent.RemoveRange(sentBeforeEbook, outbox.Sent.Count - sentBeforeEbook);   // các ca sau đếm email từ đây

@@ -135,6 +135,10 @@ await using (var connection = new SqliteConnection("Data Source=:memory:"))
     Check(ebookByPrice.Items.Count == 0, "BUY-04: format and price must match on the same SKU");
     var paperByPrice = await catalog.SearchAsync(new StorefrontSearchQuery { Format = BookFormat.Physical, MinPrice = 90_000, MaxPrice = 110_000 });
     Check(paperByPrice.Items.Count == 1 && paperByPrice.Items[0].ProductId == pSoDo, "BUY-04: format + price range on one SKU");
+    // Lọc sách giấy thì sắp theo giá bản giấy và thẻ hiện đúng giá đó, không lấy giá ebook rẻ hơn.
+    var paperAsc = (await catalog.SearchAsync(new StorefrontSearchQuery { Format = BookFormat.Physical, Sort = StorefrontSort.PriceAsc })).Items;
+    Check(paperAsc.Single(c => c.ProductId == pSoDo).MinPrice == 100_000, "BUY-04: card shows the price of the filtered format");
+    Check(paperAsc.Select(c => c.MinPrice).SequenceEqual(paperAsc.Select(c => c.MinPrice).Order()), "BUY-04: price sort follows the filtered format");
 
     var outOfStockCard = (await catalog.SearchAsync(new StorefrontSearchQuery { Q = "de men" })).Items.Single();
     Check(!outOfStockCard.AnyInStock, "Out-of-stock (physical-only, stock 0) product correctly flagged");
