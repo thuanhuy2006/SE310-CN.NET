@@ -55,7 +55,7 @@
         <div class="card mb-3">
             <div class="card-header fw-semibold">Bên người bán — @Model.SellerName</div>
             <div class="card-body">
-                <p class="mb-1"><strong>Phản hồi:</strong> @(req.SellerResponseNote ?? "Chưa có.")</p>
+                <p class="mb-1"><strong>Phản hồi:</strong> @(req.SellerResponseNote ?? "Người bán chưa phản hồi.")</p>
                 @if (req.SellerRespondedAt is DateTime sellerAt)
                 {
                     <p class="small text-muted mb-0">Từ chối lúc: @OrderFormat.Time(sellerAt)</p>
@@ -85,7 +85,7 @@
     </div>
 
     <div class="col-lg-4">
-        @if (req.Status == ReturnRequestStatus.SellerRejected)
+        @if (Model.AwaitsAdmin)
         {
             <div class="card">
                 <div class="card-header fw-semibold">Quyết định phân xử</div>

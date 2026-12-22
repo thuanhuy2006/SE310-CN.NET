@@ -1,6 +1,7 @@
 using BookHaven.Web.Data;
 using BookHaven.Web.Models.Accounts;
 using BookHaven.Web.Models.Ordering;
+using BookHaven.Web.Services.Finance.Orders;
 using BookHaven.Web.Services.Integration;
 using BookHaven.Web.Services.Ordering;
 using BookHaven.Web.Services.Storefront;
@@ -16,8 +17,10 @@ namespace BookHaven.Web.Services.Accounts;
 /// Người bán: thông báo web khi có đơn mới, người mua hủy đơn hoặc yêu cầu trả hàng.
 /// </summary>
 public class NotificationService(ApplicationDbContext db, NotificationCenter center, IOptions<EmailOptions> emailOptions,
-    ILogger<NotificationService> logger) : INotificationService
+    IOptions<OrderingOptions> ordering, ILogger<NotificationService> logger) : INotificationService
 {
+    private string ConfirmationTimeout => OrderAutomationService.FormatDuration(ordering.Value.ConfirmationTimeout);
+
     public async Task OrderPlacedAsync(int orderGroupId, CancellationToken ct = default)
     {
         var group = await db.OrderGroups.AsNoTracking()
@@ -52,7 +55,7 @@ public class NotificationService(ApplicationDbContext db, NotificationCenter cen
         {
             var count = order.Items.Sum(i => i.Quantity);
             requests.Add(new(order.SellerId, NotificationType.SellerNewOrder, order.Id, $"Đơn mới · {order.Code}",
-                $"Bạn có đơn mới {order.Code}: {count} sản phẩm, {OrderFormat.Vnd(order.Total)}. {(order.IsEbookOnly ? "Đơn ebook đã giao tự động, bạn không cần xác nhận." : "Hãy xác nhận trong 48 giờ.")}",
+                $"Bạn có đơn mới {order.Code}: {count} sản phẩm, {OrderFormat.Vnd(order.Total)}. {(order.IsEbookOnly ? "Đơn ebook đã giao tự động, bạn không cần xác nhận." : $"Hãy xác nhận trong {ConfirmationTimeout}.")}",
                 $"/Seller/Orders/Details/{order.Id}"));
         }
         await center.NotifyAsync(requests, ct);
@@ -94,12 +97,12 @@ public class NotificationService(ApplicationDbContext db, NotificationCenter cen
     }
 
     /// <summary>BR-16: đơn ebook được giao ngay khi thanh toán, chỉ đơn sách giấy mới chờ người bán xác nhận.</summary>
-    private static string NextStep(OrderGroup group)
+    private string NextStep(OrderGroup group)
     {
         const string ebook = "Ebook đã có trong Tủ sách của bạn.";
         if (group.Orders.All(o => o.IsEbookOnly)) return ebook;
-        const string paper = "Người bán sẽ xác nhận đơn sách giấy trong 48 giờ.";
-        return group.Orders.Any(o => o.IsEbookOnly) ? $"{ebook} {paper}" : "Người bán sẽ xác nhận đơn trong 48 giờ.";
+        var paper = $"Người bán sẽ xác nhận đơn sách giấy trong {ConfirmationTimeout}.";
+        return group.Orders.Any(o => o.IsEbookOnly) ? $"{ebook} {paper}" : $"Người bán sẽ xác nhận đơn trong {ConfirmationTimeout}.";
     }
 
     internal static string BuyerMessage(Order order) => order.Status switch

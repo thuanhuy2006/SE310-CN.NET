@@ -12,6 +12,8 @@ namespace BookHaven.Web.Services.Ordering;
 /// <summary>Kết quả xử lý callback. RspCode/Message theo bảng mã IPN của VNPay.</summary>
 public record VnPayCallbackResult(string RspCode, string Message, int? OrderGroupId = null, bool PaymentSucceeded = false)
 {
+    /// <summary>Tiền đã về nhưng mọi đơn con đều đã hủy trước đó (quá hạn thanh toán): người mua sẽ được hoàn tiền.</summary>
+    public bool PaidAfterCancel { get; init; }
     public static VnPayCallbackResult InvalidSignature => new("97", "Invalid signature");
     public static VnPayCallbackResult NotFound => new("01", "Order not found");
     public static VnPayCallbackResult InvalidAmount => new("04", "Invalid amount");
@@ -41,6 +43,20 @@ public class PaymentService(ApplicationDbContext db, VnPayClient vnPay, OrderSer
     public async Task<VnPayCallbackResult> ProcessVnPayCallbackAsync(IEnumerable<KeyValuePair<string, string>> parameters, CancellationToken ct = default)
     {
         var data = parameters.ToDictionary(x => x.Key, x => x.Value);
+        for (var attempt = 1; ; attempt++)
+        {
+            try { return await ProcessOnceAsync(data, ct); }
+            catch (DbUpdateConcurrencyException) when (attempt < 3)
+            {
+                // Job tự hủy hoặc người mua vừa đổi trạng thái đơn: đọc lại rồi xử lý theo trạng thái mới.
+                logger.LogInformation("VNPay callback retry {Attempt} for {TxnRef}", attempt, data.GetValueOrDefault("vnp_TxnRef"));
+                db.ChangeTracker.Clear();
+            }
+        }
+    }
+
+    private async Task<VnPayCallbackResult> ProcessOnceAsync(Dictionary<string, string> data, CancellationToken ct)
+    {
         if (!vnPay.VerifySignature(data))
         {
             logger.LogWarning("VNPay callback with invalid signature for {TxnRef}", data.GetValueOrDefault("vnp_TxnRef"));
@@ -52,10 +68,14 @@ public class PaymentService(ApplicationDbContext db, VnPayClient vnPay, OrderSer
         if (payment is null) return VnPayCallbackResult.NotFound;
         if (!long.TryParse(data.GetValueOrDefault("vnp_Amount"), out var amount) || amount != payment.Amount * 100)
             return VnPayCallbackResult.InvalidAmount;
-        if (payment.Status != PaymentStatus.Pending)
-            return new("02", "Order already confirmed", payment.OrderGroupId, payment.Status == PaymentStatus.Succeeded);
 
         var success = data.GetValueOrDefault("vnp_ResponseCode") == "00" && data.GetValueOrDefault("vnp_TransactionStatus") == "00";
+        // Job quá hạn đóng giao dịch thành Failed khi cổng chưa trả lời (chưa có mã phản hồi). Nếu sau đó tiền vẫn về
+        // thì phải ghi nhận để hoàn tiền, không được bỏ qua.
+        var closedByTimeout = payment.Status == PaymentStatus.Failed && payment.ResponseCode is null;
+        if (payment.Status != PaymentStatus.Pending && !(success && closedByTimeout))
+            return AlreadyProcessed(payment.Group, payment.Status);
+
         var now = clock.GetUtcNow().UtcDateTime;
         var newStatus = success ? PaymentStatus.Succeeded : PaymentStatus.Failed;
         var responseCode = Truncate(data.GetValueOrDefault("vnp_ResponseCode"), 10);
@@ -67,7 +87,9 @@ public class PaymentService(ApplicationDbContext db, VnPayClient vnPay, OrderSer
         var licenseOrders = new List<int>();
 
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        var claimed = await db.Payments.Where(x => x.Id == payment.Id && x.Status == PaymentStatus.Pending)
+        var claimed = await db.Payments
+            .Where(x => x.Id == payment.Id && (x.Status == PaymentStatus.Pending
+                || (success && x.Status == PaymentStatus.Failed && x.ResponseCode == null)))
             .ExecuteUpdateAsync(s => s
                 .SetProperty(x => x.Status, newStatus)
                 .SetProperty(x => x.ResponseCode, responseCode)
@@ -76,7 +98,13 @@ public class PaymentService(ApplicationDbContext db, VnPayClient vnPay, OrderSer
                 .SetProperty(x => x.RawResponse, raw)
                 .SetProperty(x => x.ProcessedAt, now), ct);
         if (claimed == 0)
-            return new("02", "Order already confirmed", payment.OrderGroupId, false);
+        {
+            // IPN và Return URL đến cùng lúc: yêu cầu kia đã ghi nhận, đọc lại để báo đúng kết quả cho người mua.
+            await transaction.RollbackAsync(ct);
+            db.ChangeTracker.Clear();
+            var current = await db.Payments.AsNoTracking().Include(x => x.Group).ThenInclude(x => x.Orders).SingleAsync(x => x.Id == payment.Id, ct);
+            return AlreadyProcessed(current.Group, current.Status);
+        }
         // Đồng bộ entity đang được theo dõi với dòng vừa cập nhật để các thao tác sau trong cùng DbContext thấy đúng.
         payment.Status = newStatus;
         payment.ResponseCode = responseCode;
@@ -131,8 +159,16 @@ public class PaymentService(ApplicationDbContext db, VnPayClient vnPay, OrderSer
             await SafeAsync(() => notifications.OrderStatusChangedAsync(orderId, ct), "gửi thông báo hủy đơn");
         if (success)
             await SafeAsync(() => notifications.OrderPlacedAsync(payment.OrderGroupId, ct), "gửi thông báo");
-        return new("00", "Confirm Success", payment.OrderGroupId, success);
+        return new("00", "Confirm Success", payment.OrderGroupId, success) { PaidAfterCancel = success && AllCancelled(payment.Group) };
     }
+
+    private static VnPayCallbackResult AlreadyProcessed(OrderGroup group, PaymentStatus status)
+    {
+        var succeeded = status == PaymentStatus.Succeeded;
+        return new("02", "Order already confirmed", group.Id, succeeded) { PaidAfterCancel = succeeded && AllCancelled(group) };
+    }
+
+    private static bool AllCancelled(OrderGroup group) => group.Orders.Count > 0 && group.Orders.All(x => x.Status == OrderStatus.Cancelled);
 
     private static string? Truncate(string? value, int length) => value is null || value.Length <= length ? value : value[..length];
 

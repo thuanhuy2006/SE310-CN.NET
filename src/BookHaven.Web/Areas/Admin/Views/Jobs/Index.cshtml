@@ -25,7 +25,7 @@
 @if (TempData["Error"] is string error) { <div class="alert alert-danger" role="alert">@error</div> }
 
 <div class="row g-3 mb-4">
-    <div class="col-md-4">
+    <div class="col-md-6 col-xl-3">
         <div class="card h-100">
             <div class="card-body d-flex flex-column">
                 <div class="small text-muted">Quá hạn thanh toán online</div>
@@ -45,7 +45,7 @@
         </div>
     </div>
 
-    <div class="col-md-4">
+    <div class="col-md-6 col-xl-3">
         <div class="card h-100">
             <div class="card-body d-flex flex-column">
                 <div class="small text-muted">Seller không xác nhận</div>
@@ -65,7 +65,7 @@
         </div>
     </div>
 
-    <div class="col-md-4">
+    <div class="col-md-6 col-xl-3">
         <div class="card h-100">
             <div class="card-body d-flex flex-column">
                 <div class="small text-muted">Hết hạn đổi trả</div>
@@ -80,6 +80,26 @@
                 <form asp-action="RunJob" method="post">
                     <input type="hidden" name="job" value="completion" />
                     <button type="submit" class="btn btn-outline-success btn-sm w-100">Chạy job này</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6 col-xl-3">
+        <div class="card h-100">
+            <div class="card-body d-flex flex-column">
+                <div class="small text-muted">Đơn đã thu tiền rồi bị hủy</div>
+                <h2 class="h5 mt-1">Ghi nhận hoàn tiền</h2>
+                <p class="small text-muted flex-grow-1">
+                    Chuyển đơn <em>Chờ hoàn tiền</em> sang <em>Đã hoàn tiền</em> và ghi vào sổ ví (mô phỏng, không gọi cổng thanh toán).
+                </p>
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span>Đơn đủ điều kiện hiện tại:</span>
+                    <span class="badge @(p.PendingRefunds > 0 ? "text-bg-warning" : "text-bg-secondary") fs-6">@p.PendingRefunds</span>
+                </div>
+                <form asp-action="RunJob" method="post">
+                    <input type="hidden" name="job" value="refund" />
+                    <button type="submit" class="btn btn-outline-primary btn-sm w-100">Chạy job này</button>
                 </form>
             </div>
         </div>
@@ -106,6 +126,8 @@
                 <dd class="col-sm-8">@last.UnconfirmedOrdersCancelled đơn</dd>
                 <dt class="col-sm-4">Tự hoàn tất &amp; ghi có ví</dt>
                 <dd class="col-sm-8">@last.DeliveredOrdersCompleted đơn</dd>
+                <dt class="col-sm-4">Ghi nhận hoàn tiền</dt>
+                <dd class="col-sm-8">@last.RefundsProcessed đơn</dd>
                 <dt class="col-sm-4">Lỗi</dt>
                 <dd class="col-sm-8">@last.ErrorCount</dd>
             </dl>

@@ -1,4 +1,5 @@
 @model CheckoutViewModel
+@inject Microsoft.Extensions.Options.IOptions<BookHaven.Web.Services.Ordering.OrderingOptions> Ordering
 @{
     ViewData["Title"] = "Thanh toán";
     var cart = Model.Quote.Cart;
@@ -26,7 +27,7 @@
                 <div class="form-check">
                     <input class="form-check-input" type="radio" asp-for="Form.PaymentMethod" value="@PaymentMethod.VnPay" id="pm-vnpay" />
                     <label class="form-check-label" for="pm-vnpay">VNPay (thẻ ATM, QR, thẻ quốc tế)</label>
-                    <div class="form-text">Thanh toán thất bại hoặc quá 15 phút chưa thanh toán thì đơn tự hủy.</div>
+                    <div class="form-text">Thanh toán thất bại hoặc quá @BookHaven.Web.Services.Finance.Orders.OrderAutomationService.FormatDuration(Ordering.Value.PaymentTimeout) chưa thanh toán thì đơn tự hủy.</div>
                 </div>
             </div></fieldset>
         </div>

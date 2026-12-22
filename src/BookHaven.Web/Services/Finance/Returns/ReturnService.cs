@@ -25,7 +25,7 @@ public interface IReturnService
         int? expectedVersion = null, CancellationToken ct = default);
 
     /// <summary>
-    /// ADM-05: Admin phân xử tranh chấp khi seller đã từ chối.
+    /// ADM-05: Admin phân xử tranh chấp khi seller đã từ chối hoặc quá hạn phản hồi (OrderingOptions.ReturnResponseTimeout).
     /// BuyerWins → hoàn tiền (BR-04/BR-17). SellerWins → đơn Hoàn tất và ghi có ví (BR-08).
     /// </summary>
     Task<ReturnRequest> AdminResolveAsync(int returnRequestId, string adminId, DisputeDecision decision, string note,
@@ -259,10 +259,10 @@ public class ReturnService(
 
             if (expectedVersion is int v && request.Version != v)
                 throw new ValidationException("Yêu cầu tranh chấp vừa thay đổi. Vui lòng tải lại trang và thử lại.");
-            if (request.Status != ReturnRequestStatus.SellerRejected)
-                throw new ValidationException("Chỉ phân xử được yêu cầu mà người bán đã từ chối và đang chờ Admin.");
-
             var now = clock.GetUtcNow().UtcDateTime;
+            if (!AwaitsAdmin(request, now - orderingOptions.Value.ReturnResponseTimeout))
+                throw new ValidationException("Chỉ phân xử được yêu cầu mà người bán đã từ chối hoặc đã quá hạn phản hồi.");
+
             request.AdminId = adminId;
             request.AdminDecision = decision;
             request.AdminDecisionNote = note;
@@ -301,6 +301,11 @@ public class ReturnService(
 
         return request;
     }
+
+    /// <summary>Yêu cầu đang chờ Admin: người bán đã từ chối, hoặc không phản hồi từ trước mốc <paramref name="overdueBefore"/>.</summary>
+    public static bool AwaitsAdmin(ReturnRequest request, DateTime overdueBefore) =>
+        request.Status == ReturnRequestStatus.SellerRejected
+        || (request.Status == ReturnRequestStatus.PendingSeller && request.CreatedAt <= overdueBefore);
 
     public bool CanViewEvidence(ReturnRequest request, string userId, bool isAdmin) =>
         isAdmin

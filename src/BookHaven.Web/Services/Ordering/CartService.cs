@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using BookHaven.Web.Data;
 using BookHaven.Web.Models.Catalog;
 using BookHaven.Web.Models.Ordering;
+using BookHaven.Web.Services.Catalog;
 using BookHaven.Web.Services.Storefront;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -119,14 +120,24 @@ public class CartService(ApplicationDbContext db, TimeProvider clock)
         if (sku.Product.SellerId == buyerId) throw new ValidationException("Không thể mua sản phẩm của chính shop mình.");
         if (sku.Format == BookFormat.Ebook && !await db.EbookFiles.AsNoTracking().AnyAsync(f => f.SkuId == sku.Id, ct))
             throw new ValidationException("Ebook này chưa có tệp phát hành nên tạm thời chưa thể mua.");
+        if (await FindOwnedEbookAsync(buyerId, [sku.Id], ct) is not null)
+            throw new ValidationException("Bạn đã có ebook này trong Tủ sách, không cần mua lại.");
         return sku;
     }
+
+    /// <summary>Tên ebook đầu tiên trong danh sách mà người mua đang có quyền đọc và còn lượt tải. Hết lượt tải thì được mua thêm.</summary>
+    internal Task<string?> FindOwnedEbookAsync(string buyerId, IReadOnlyCollection<int> skuIds, CancellationToken ct) =>
+        (from license in db.EbookLicenses.AsNoTracking()
+         join sku in db.Skus on license.SkuId equals sku.Id
+         where license.BuyerId == buyerId && skuIds.Contains(license.SkuId)
+             && !license.IsRevoked && license.DownloadCount < EbookLicenseService.MaxDownloads
+         select sku.Product.Title).FirstOrDefaultAsync(ct);
 
     private static void Validate(Sku sku, int newQuantity, int requested)
     {
         if (requested <= 0) throw new ValidationException("Số lượng phải lớn hơn 0.");
         if (sku.Format == BookFormat.Ebook && newQuantity > 1) throw new ValidationException("Mỗi ebook chỉ mua 1 bản.");
-        if (newQuantity > MaxQuantityPerLine) throw new ValidationException($"Tối đa {MaxQuantityPerLine} cuốn cho mỗi sản phẩm.");
+        if (requested > MaxQuantityPerLine || newQuantity > MaxQuantityPerLine) throw new ValidationException($"Tối đa {MaxQuantityPerLine} cuốn cho mỗi sản phẩm.");
         if (sku.Stock is int stock && newQuantity > stock)
             throw new ValidationException(stock == 0 ? "Sản phẩm đã hết hàng." : $"Chỉ còn {stock} cuốn trong kho.");
     }

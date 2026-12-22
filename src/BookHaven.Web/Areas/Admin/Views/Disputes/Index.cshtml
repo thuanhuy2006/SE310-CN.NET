@@ -7,7 +7,7 @@
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <div>
         <h1 class="h3 mb-1">Xử lý tranh chấp đổi trả</h1>
-        <p class="text-muted mb-0">Các yêu cầu người bán đã từ chối, chờ Admin phân xử. Đang chờ: <strong>@Model.PendingCount</strong>.</p>
+        <p class="text-muted mb-0">Các yêu cầu người bán đã từ chối hoặc quá hạn phản hồi, chờ Admin phân xử. Đang chờ: <strong>@Model.PendingCount</strong>.</p>
     </div>
     <div class="btn-group btn-group-sm" role="group">
         <a class="btn @Tab(DisputeListFilter.All)" asp-action="Index" asp-route-filter="@DisputeListFilter.All">Tất cả</a>
@@ -59,6 +59,7 @@
                         <td class="text-end">@OrderFormat.Vnd(r.RefundAmount)</td>
                         <td>
                             <span class="badge @ReturnFormat.StatusBadge(r.Status)">@ReturnFormat.StatusLabel(r.Status)</span>
+                            @if (r.Status == ReturnRequestStatus.PendingSeller) { <div class="small mt-1">Quá hạn phản hồi</div> }
                             @if (r.AdminDecision is DisputeDecision decision)
                             {
                                 <div class="small mt-1">@ReturnFormat.DecisionLabel(decision)</div>
@@ -66,9 +67,9 @@
                         </td>
                         <td>@OrderFormat.Time(r.UpdatedAt)</td>
                         <td class="text-end">
-                            <a class="btn btn-sm @(r.Status == ReturnRequestStatus.SellerRejected ? "btn-primary" : "btn-outline-primary")"
+                            <a class="btn btn-sm @(Model.AwaitsAdmin(r) ? "btn-primary" : "btn-outline-primary")"
                                asp-action="Details" asp-route-id="@r.Id">
-                                @(r.Status == ReturnRequestStatus.SellerRejected ? "Phân xử" : "Xem")
+                                @(Model.AwaitsAdmin(r) ? "Phân xử" : "Xem")
                             </a>
                         </td>
                     </tr>

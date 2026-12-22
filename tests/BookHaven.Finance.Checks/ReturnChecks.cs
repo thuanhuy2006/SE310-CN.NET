@@ -384,6 +384,26 @@ public static class ReturnChecks
                 Check(walletAfter.AvailableBalance == 90_000, "Repeated SellerWins does not credit the wallet twice");
             }
 
+            // 16. Người bán không phản hồi quá hạn (48 giờ): Admin được phân xử, đơn không bị treo
+            await using (var db = new ApplicationDbContext(dbOptions))
+            {
+                var svc = MakeService(db);
+                var silent = await db.Orders.Include(x => x.Items).SingleAsync(x => x.Id == shippingOrderId);
+                silent.Status = OrderStatus.Delivered;
+                silent.DeliveredAt = clock.Now;
+                await db.SaveChangesAsync();
+                var request = await svc.CreateRequestAsync(shippingOrderId, "r-buyer1", ReturnReasonCategory.Damaged, "Người bán im lặng", [ValidJpeg()]);
+                clock.Now = clock.Now.AddHours(47);
+                await Reject<ValidationException>(() => svc.AdminResolveAsync(request.Id, "r-admin1", DisputeDecision.BuyerWins, "Chưa quá hạn"),
+                    "Admin cannot resolve before the seller response deadline");
+                clock.Now = clock.Now.AddHours(1);
+                var resolved = await svc.AdminResolveAsync(request.Id, "r-admin1", DisputeDecision.BuyerWins, "Người bán không phản hồi");
+                Check(resolved.Status == ReturnRequestStatus.ApprovedRefund && resolved.SellerRespondedAt is null,
+                    "Admin resolves an overdue request the seller never answered");
+                Check((await db.Orders.AsNoTracking().SingleAsync(x => x.Id == shippingOrderId)).Status == OrderStatus.Refunded,
+                    "Overdue dispute refunds the order");
+            }
+
             Console.WriteLine($"PASS: {checks} return/dispute checks.");
             return checks;
         }

@@ -137,7 +137,7 @@ Reload();
 var outbox = new CapturingOutbox();
 var emailOptions = Options.Create(new EmailOptions { AppBaseUrl = "http://test.local" });
 var center = new NotificationCenter(db, outbox, emailOptions, TimeProvider.System, NullLogger<NotificationCenter>.Instance);
-var notifier = new NotificationService(db, center, emailOptions, NullLogger<NotificationService>.Instance);
+var notifier = new NotificationService(db, center, emailOptions, Options.Create(new OrderingOptions()), NullLogger<NotificationService>.Instance);
 
 var buyerN = NewUser("buyer-n"); buyerN.FullName = "Trần Thị B";
 var sellerOne = NewUser("seller-1"); var sellerTwo = NewUser("seller-2"); var adminOne = NewUser("admin-1");
