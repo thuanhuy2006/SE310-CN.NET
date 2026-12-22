@@ -51,7 +51,7 @@ erDiagram
 - Tiền dùng `long` (đồng) vì VND không có đơn vị lẻ.
 - Địa chỉ snapshot ở `OrderGroup` (một đơn tổng giao về một địa chỉ); giá và mức phí snapshot ở `Order`/`OrderItem` (mục 9).
 - `FeeVersion`: mỗi lần Admin lưu cấu hình phí tạo một dòng mới, có hiệu lực ngay; dòng cũ giữ làm lịch sử để đơn cũ tra được mức phí đã áp. Mục 9 đặt "% hoa hồng" trên Category; tách bảng riêng để không sửa entity Category của Thắng.
-- `Product`/`Sku` hiện là **bản giả** (`Models/Catalog/CatalogPlaceholder.cs`) cho tới khi SEL-02 của Thắng merge.
+- `Product`/`Sku` nằm ở `Models/Catalog/CatalogPlaceholder.cs`. Tên file còn giữ từ lúc module sách chưa merge, nội dung hiện là entity thật (SEL-02).
 
 ## 2. Vòng đời đơn con (OrderStateMachine — mục 7 v1.1)
 
@@ -146,7 +146,7 @@ Ràng buộc: số lượng 1–99, ≤ tồn kho; ebook tối đa 1; không mua
 │           → đơn tự hủy)         │ │ [        Đặt hàng          ]   │
 └─────────────────────────────────┘ └────────────────────────────────┘
 ```
-Địa chỉ nhập tay; khi có sổ địa chỉ (BUY-09, Hiệp) sẽ điền sẵn địa chỉ mặc định. COD → trang Đơn mua. VNPay → cổng VNPay (hoặc trang giả lập ở Development) → Return URL; thất bại → đơn hủy, trả kho.
+Form điền sẵn địa chỉ mặc định trong sổ địa chỉ (BUY-09); bấm **Chọn từ sổ địa chỉ** để đổi, hoặc sửa trực tiếp. COD → trang Đơn mua. VNPay → cổng VNPay (hoặc trang giả lập ở Development) → Return URL; thất bại → đơn hủy, trả kho.
 
 ### BUY-10 Đơn mua — `/Buyer/Orders`, `/Buyer/Orders/Details/{id}`
 Tab lọc theo 8 trạng thái; mỗi thẻ là một đơn tổng gồm các đơn con (đơn ebook có nhãn "Ebook"). Chi tiết: sản phẩm, tổng tiền, lịch sử trạng thái, địa chỉ, giao dịch; nút **Hủy đơn** khi *Chờ xác nhận*; hạn yêu cầu đổi trả khi *Đã giao*. Nút yêu cầu đổi trả thuộc BUY-11 của Thuận.
@@ -181,10 +181,10 @@ Chưa cấu hình ở Development → trang giả lập `/Buyer/Payment/Simulato
 |---|---|---|
 | `OrderStateMachine`, `OrderService.TransitionAsync/CancelAsync` | Quý → Thuận, Tài | Không gán `Order.Status` trực tiếp. Thuận: SEL-04 (gọi `IShippingService` sinh mã vận đơn rồi `TransitionAsync(id, Shipping, Seller, ...)`; *Đã giao*), BUY-11/SEL-05/ADM-05 (*Trả hàng* → *Hoàn tất*/*Đã hoàn tiền*), job tự hủy/tự hoàn tất đọc `OrderingOptions`. Tài: BUY-12 chỉ cho đánh giá khi đơn *Đã giao*/*Hoàn tất*. |
 | `IFeeService.GetScheduleAsync(at)`, `FeeCalculator` | Quý → Thuận | Thu nhập seller đã snapshot ở `Order.SellerIncome`. |
-| `IOrderStatisticsService` | Quý → Tài | GMV (đơn hoàn tất), tổng số đơn con, doanh thu sàn, take rate cho ADM-11; "số seller" do Tài đếm từ Shop của Hiệp. |
+| `IOrderStatisticsService` | Quý → Tài | GMV (đơn hoàn tất), tổng số đơn con, doanh thu sàn, take rate cho ADM-11; "số seller" do `DashboardService` đếm theo shop đã duyệt. |
 | `Order.RefundStatus/RefundAmount` | Quý → Thuận | Thuận ghi hoàn tiền vào ledger rồi đặt `Done`. |
-| `INotificationService` | Hiệp → Quý | Đang dùng `FakeNotificationService`. `OrderPlacedAsync` = email xác nhận đặt hàng; `OrderStatusChangedAsync` = thông báo trên web (BUY-13). |
-| `IShippingService.QuoteFee` | Thuận → Quý | Đang dùng `FakeShippingService` (phí cố định 30.000₫/đơn sách giấy, 0₫ cho ebook). |
-| `IEbookLicenseService` | Thắng → Quý | Đang dùng bản giả; Quý gọi `GrantForOrderAsync` khi đơn ebook thanh toán xong, `RevokeForOrderAsync` khi đơn ebook đã trả tiền bị hủy/hoàn tiền. |
+| `INotificationService` | Hiệp → Quý | `Services/Accounts/NotificationService.cs`. `OrderPlacedAsync` = thông báo web và email xác nhận đặt hàng; `OrderStatusChangedAsync` = thông báo trên web (BUY-13). |
+| `IShippingService.QuoteFee` | Thuận → Quý | `Services/Finance/ShippingService.cs`: phí cố định 30.000₫/đơn sách giấy, 0₫ cho ebook. |
+| `IEbookLicenseService` | Thuận → Quý | `Services/Catalog/EbookLicenseService.cs`. Quý gọi `GrantForOrderAsync` khi đơn ebook thanh toán xong, `RevokeForOrderAsync` khi đơn ebook đã trả tiền bị hủy/hoàn tiền. |
 
-Khi người sở hữu merge bản thật: xóa lớp `Fake*` trong `Services/Integration/ModuleContracts.cs` và đổi đăng ký trong `OrderingServiceCollectionExtensions.cs`.
+Ba interface trên đều đã có bản thật. Các lớp `Fake*` trong `Services/Integration/ModuleContracts.cs` chỉ được đăng ký bằng `TryAdd`, nên app không dùng tới khi module thật đã đăng ký.

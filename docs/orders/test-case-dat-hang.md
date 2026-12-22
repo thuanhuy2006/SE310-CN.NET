@@ -1,6 +1,6 @@
 # Test case — Luồng đặt hàng
 
-Căn cứ requirement v1.1. Tự động: `dotnet run --project tests/BookHaven.Orders.Checks` (344 kiểm tra).
+Căn cứ requirement v1.1. Tự động: `dotnet run --project tests/BookHaven.Orders.Checks` (345 kiểm tra).
 Thủ công: chạy `.\start.ps1`, đăng nhập `buyer@bookhaven.local` (cùng mật khẩu Admin nhập lúc khởi động) và `admin@bookhaven.local`.
 
 | ID | Yêu cầu | Bước | Kết quả mong đợi | Tự động |
@@ -22,11 +22,11 @@ Thủ công: chạy `.\start.ps1`, đăng nhập `buyer@bookhaven.local` (cùng 
 | TC-15 | ADM-06, BR-10 | Lưu cấu hình phí mới | Áp dụng ngay cho đơn mới; đơn cũ giữ %, số tiền và cấu hình cũ; lịch sử có 2 dòng | ✔ |
 | TC-16 | ADM-06 | Nhập hoa hồng 6.5, phí 2.5, thể loại 7.25 | Lưu đúng (không bị hiểu thành 65/25), form điền sẵn mức mới | thủ công |
 | TC-17 | ADM-06 | Hoa hồng 60% / phí 11% / 3 chữ số thập phân / thể loại không tồn tại | Bị từ chối | ✔ |
-| TC-18 | BR-01 | Người mua hủy đơn *Chờ xác nhận* | *Đã hủy*, kho trả lại, đơn COD chưa thu tiền nên không hoàn tiền | ✔ |
-| TC-19 | BR-01 | Người mua hủy đơn *Đang giao* / *Chờ thanh toán* | Bị từ chối, giao diện không hiện nút hủy | ✔ |
+| TC-18 | BUY-10, BR-01 | Người mua hủy đơn *Chờ xác nhận* | *Đã hủy*, kho trả lại, đơn COD chưa thu tiền nên không hoàn tiền | ✔ |
+| TC-19 | BUY-10, BR-01 | Người mua hủy đơn *Đang giao* / *Chờ thanh toán* | Bị từ chối, giao diện không hiện nút hủy | ✔ |
 | TC-20 | SEL-04 | Seller hủy đơn *Chờ xác nhận* (hết hàng) không nhập lý do / có lý do | Không lý do → từ chối; có lý do → *Đã hủy*, kho trả lại | ✔ |
 | TC-21 | ADM-04 | Admin thử xác nhận hoặc hủy đơn thay seller | Bị từ chối; Admin chỉ cập nhật *Đã giao* và phân xử đổi trả | ✔ |
-| TC-22 | Bảo mật | Người mua/bán khác thao tác đơn không phải của mình | "Không tìm thấy đơn hàng" | ✔ |
+| TC-22 | BUY-10, NFR-06 | Người mua/bán khác thao tác đơn không phải của mình | "Không tìm thấy đơn hàng" | ✔ |
 | TC-23 | Đồng thời | Thao tác với `version` cũ | "Đơn hàng vừa thay đổi" | ✔ |
 | TC-24 | Mục 7, SEL-04 | Chờ xác nhận → Đang giao (seller xác nhận) → Đã giao (Admin) → Hoàn tất (System) | Lịch sử 4 mục; COD ghi nhận đã thu khi *Đã giao*; người mua không tự hoàn tất được | ✔ |
 | TC-25 | Mục 7, BR-04 | Đã giao → Trả hàng (người mua) → Đã hoàn tiền (seller) | Kho cộng lại, *Chờ hoàn tiền* = tổng đơn; seller không tự tạo yêu cầu trả hàng | ✔ |
@@ -36,6 +36,6 @@ Thủ công: chạy `.\start.ps1`, đăng nhập `buyer@bookhaven.local` (cùng 
 | TC-29 | NFR-06, NFR-09 | IPN sai chữ ký / sai số tiền / mã lạ | 97 / 04 / 01, không đổi dữ liệu | ✔ + curl |
 | TC-30 | NFR-09, mục 10 | Gửi lại cùng callback thành công | Lần 2 trả 02; lưu mã giao dịch và dữ liệu phản hồi gốc (không lưu chữ ký) | ✔ |
 | TC-31 | Mục 7 | 8 × 8 trạng thái × 4 vai trò | Chỉ đúng 14 tổ hợp (10 bước chuyển) trong bảng mục 7 được phép | ✔ |
-| TC-32 | Mục 12 | Số liệu dashboard | GMV = tổng đơn hoàn tất; số đơn = tổng đơn con; doanh thu sàn = hoa hồng + phí; take rate = doanh thu / GMV | ✔ |
+| TC-32 | ADM-11, mục 12 | Số liệu dashboard | GMV = tổng đơn hoàn tất; số đơn = tổng đơn con; doanh thu sàn = hoa hồng + phí; take rate = doanh thu / GMV | ✔ |
 | TC-33 | ADM-04 | Lọc theo email shop + trạng thái + COD | Chỉ ra đơn khớp | thủ công |
 | TC-34 | ADM-10 | Chưa đăng nhập mở `/Admin/Orders` | Chuyển tới trang đăng nhập | curl |

@@ -1,145 +1,128 @@
 # SRS — Storefront, tìm kiếm, đánh giá, nội dung & dashboard
 
-Phụ trách: **Nguyễn Thành Tài (21521397)**
+Phụ trách: **Nguyễn Thành Tài (21521397)**, Hiệp làm lại trang chủ và mở rộng tìm kiếm (PR #18)
 Yêu cầu: BUY-02, BUY-03, BUY-04, BUY-06, BUY-12, ADM-09 (Must) · ADM-11 (Should) · BR-13 · NFR-01, 02, 11
-Nhánh: `feature/storefront-search-review-dashboard`
+Nhánh: `feature/storefront-search-review-dashboard` (PR #11), `feature/UI-03-trang-chu-tim-sach` (PR #18)
 Căn cứ: *BookHaven — Requirements & BA (MVP)* **v1.1** (mục 12 dashboard, BR-13) và file phân công nhóm.
 
 ## 1. Phạm vi và các điểm tích hợp
 
-Module này là lớp hiển thị/khám phá cho người mua (trang chủ, tìm kiếm, lọc, trang shop),
-lớp phản hồi sau mua (đánh giá) và lớp quản trị nội dung + số liệu tổng quan. Không bao gồm:
-trang chi tiết sản phẩm đầy đủ (BUY-05, Thắng), hồ sơ shop thật (SEL-01, Hiệp), sổ địa chỉ
-(BUY-09, Hiệp).
+Module này gồm trang khám phá sách cho người mua (trang chủ, tìm kiếm, lọc, trang shop), đánh giá sau khi mua, quản trị nội dung và số liệu tổng quan. Trang chi tiết sách (BUY-05) thuộc [SRS quản lý sách](../catalog/SRS-quan-ly-kiem-duyet-sach.md).
 
-Phụ thuộc vào 2 "bản giả" của module khác, giống cách Quý/Thuận đã làm trước đây:
+| Dùng lại | Để làm gì |
+|---|---|
+| `ProductVisibility.WhereVisible` | Người mua chỉ thấy sách seller đang bật bán **và** Admin đã duyệt (ADM-02, BR-15) |
+| `SellerDisplay.LoadNamesAsync` | Tên shop lấy từ `Shop.Name` khi shop đã duyệt. Chưa có shop đã duyệt thì dùng phần trước `@` của email |
+| `IOrderStatisticsService` (Quý) | GMV, số đơn, doanh thu sàn cho ADM-11 |
+| `OrderFormat`, `OrderStateMachine`, `Order.DeliveredAt` | Định dạng tiền, nhãn; điều kiện đánh giá BR-13 |
 
-- `Models/Catalog/CatalogPlaceholder.cs` (`Product`/`Sku`, Thắng sẽ thay bằng SEL-02 thật).
-  Module này **thêm 4 cột** vào `Product`: `NormalizedTitle`, `IsFeatured`,
-  `FeaturedSortOrder`, `CreatedAt` — Thắng cần mang 4 cột này sang entity `Product` thật khi
-  SEL-02 merge.
-- Chưa có entity `Shop` (SEL-01, Hiệp chưa merge) — trang shop (BUY-06) hiển thị tên seller
-  bằng phần trước `@` trong email (`SellerDisplay.ResolveName`), thay bằng `Shop.Name` khi
-  SEL-01 merge (một điểm sửa duy nhất).
-
-Tái dùng (không viết lại): `Services/Ordering/OrderStatisticsService.cs` (Quý, GMV/số đơn/
-doanh thu sàn cho ADM-11), `Services/Ordering/OrderFormat.cs` (định dạng tiền/nhãn),
-`OrderStateMachine`/`Order.DeliveredAt` (điều kiện đánh giá BR-13).
-
-Giao diện: dự án đã có theme "Foliom Spatial Glass" (PR #10, Views/Shared/_FoliomLayout.cshtml)
-áp dụng cho trang chủ và trang Identity. Mọi trang mới của module này (trang chủ, tìm kiếm,
-shop, đánh giá) dùng chung layout này để toàn site nhất quán một giao diện; trang quản trị
-dùng `_AdminLayout.cshtml` có sẵn, không đổi.
+Mọi trang dùng chung layout `Views/Shared/_FoliomLayout.cshtml`. Trang quản trị có thêm menu bên trái (`_AdminLayout.cshtml` nằm trong layout này).
 
 ## 2. Dữ liệu
 
 ```mermaid
 erDiagram
-    AspNetUsers ||--o{ Review : "BuyerId"
-    AspNetUsers ||--o{ Review : "SellerId (denormalized)"
-    Order ||--o| Review : "OrderId (1 lần/sản phẩm/đơn)"
-    Product ||--o{ Review : "ProductId"
-    Review {
-        int OrderId
+    AspNetUsers ||--o{ Reviews : "BuyerId"
+    Orders ||--o{ Reviews : "OrderId"
+    Reviews {
+        int OrderId FK
         int ProductId
-        string BuyerId
-        string SellerId
-        int Rating "1-5"
+        string BuyerId FK
+        string SellerId "lưu kèm để tính điểm shop"
+        int Rating "1 đến 5"
         string Comment
         datetime CreatedAt
     }
-    Banner {
-        string Title
-        string ImagePath
-        string LinkUrl
-        int DisplayOrder
-        bool IsActive
-    }
-    StaticPage {
+    StaticPages {
         string Slug UK
         string Title
         string Content
         datetime UpdatedAt
     }
-    Product {
+    Products {
         string NormalizedTitle "tìm không dấu"
+        string NormalizedAuthor "tìm không dấu"
+        string NormalizedPublisher "lọc không dấu"
+        string Isbn
         bool IsFeatured
         int FeaturedSortOrder
         datetime CreatedAt
     }
 ```
 
-- Unique index `(OrderId, ProductId)` trên `Review` — chốt chặn BR-13 ở tầng DB, không chỉ
-  ở service (xem `ApplicationDbContext.Storefront.cs`).
-- `NormalizedTitle` là cột lưu sẵn (không phải computed column phụ thuộc provider) để tìm
-  không dấu chạy được trên cả SQLite (demo) và SQL Server (môi trường chung) mà không cần
-  collation `Vietnamese_CI_AI` — xem `Services/Storefront/VietnameseSearch.cs`.
+- Unique index `(OrderId, ProductId)` trên `Reviews` chặn đánh giá trùng ở tầng database (BR-13), không chỉ ở service.
+- Các cột `Normalized*` được tính sẵn khi lưu sách, nên tìm không dấu chạy giống nhau trên SQLite và SQL Server, không cần collation `Vietnamese_CI_AI`. Xem `Services/Storefront/VietnameseSearch.cs`.
+- Sơ đồ đầy đủ: [ERD tổng](../erd-tong.md).
 
-## 3. BUY-03/04 — Tìm kiếm & lọc
+## 3. BUY-02 — Trang chủ (`/`)
 
-- Tìm không dấu: chuẩn hóa từ khóa người dùng nhập (bỏ dấu, hạ chữ thường, gộp khoảng trắng)
-  rồi so khớp `NormalizedTitle.Contains(...)` — dịch sang `LIKE '%...%'`, không collation.
-- Lọc thể loại: chọn thể loại cha sẽ gồm cả sản phẩm của thể loại con (cây tối đa 2 cấp của
-  Thắng — ADM-03).
-- Lọc định dạng/giá: sản phẩm khớp nếu có **ít nhất 1 SKU** vừa đúng định dạng vừa nằm trong
-  khoảng giá (không phải "có SKU ≥ min" và riêng "có SKU ≤ max" — 2 SKU khác nhau không được
-  tính là khớp giả).
-- Phân trang cố định 12 sản phẩm/trang (không nhận `pageSize` từ client) — NFR-01/02.
-- Đánh giá trung bình hiển thị trên thẻ sản phẩm được gộp **1 truy vấn cho cả trang** (không
-  phải 1 truy vấn/thẻ) để tránh N+1.
+| Khối | Nội dung |
+|---|---|
+| Sách nổi bật | Tối đa 6 sách Admin chọn, theo số thứ tự. Mỗi sách có bìa, tác giả, mô tả, shop, đánh giá, nút thêm vào giỏ và xem chi tiết. Không có sách nổi bật thì ẩn cả khối |
+| Danh mục sách | Nút lọc theo thể loại cấp 1 và cấp 2, sắp xếp *Mới nhất / Bán chạy / Giá thấp → cao*, 8 sách đầu và link xem tất cả |
+| Giỏ hàng | Người mua thấy tối đa 4 món và tạm tính. Khách thấy nút Đăng nhập. Tài khoản không có vai trò người mua thì không hiện |
 
-## 4. BUY-12 / BR-13 — Đánh giá
+Banner có trong bản đầu đã **bỏ ở PR #18** (migration `RemoveBannersAddNormalizedPublisher` xóa bảng `Banners`), thay bằng khối sách nổi bật.
 
-Không có trang chi tiết sản phẩm (BUY-05 chưa merge) nên điểm vào duy nhất để viết đánh giá
-là trang "Đánh giá của tôi" (`Areas/Buyer/Controllers/ReviewsController`), đọc trực tiếp từ
-dữ liệu đơn hàng (không sửa code của Quý).
+## 4. BUY-03/04 — Tìm kiếm & lọc (`/Buyer/Catalog`)
 
-Điều kiện hợp lệ (BR-13 "chỉ người đã nhận hàng mới đánh giá, 1 lần/sản phẩm/đơn"):
+**Ô tìm kiếm** khớp một trong ba:
 
-1. Đơn thuộc về người mua đang đăng nhập (`Order.Group.BuyerId == buyerId`).
-2. `Order.DeliveredAt` đã có giá trị — mốc này được set đúng 1 lần ở bước chuyển
-   `→ Đã giao` và **không bị xóa** bởi các bước chuyển sau (Hoàn tất/Trả hàng/Hoàn tiền), nên
-   một đơn đã từng giao vẫn được đánh giá dù sau đó có đổi trả.
-3. Sản phẩm nằm trong danh sách `OrderItem` của đơn đó.
-4. Chưa có `Review` nào cho đúng cặp `(OrderId, ProductId)` — kiểm tra ở service, và unique
-   index là chốt chặn cuối khi có race.
+- Tên sách, không dấu ("so do" ra "Số đỏ").
+- Tác giả, không dấu.
+- ISBN đủ 10 hoặc 13 ký tự, gõ kèm dấu gạch được.
 
-## 5. ADM-09 — Nội dung
+**Bộ lọc** (kết hợp được với nhau):
 
-- Banner: upload ảnh thật (không phải dán URL) vào `wwwroot/uploads/banners/`, vì
-  `Program.cs` đã sẵn `UseStaticFiles()` phục vụ thư mục này. Kiểm tra: đuôi tệp cho phép
-  (jpg/jpeg/png/webp), MIME, **magic bytes** (cùng mức an toàn với
-  `Services/Finance/Returns/ReturnEvidenceStore.cs` của Thuận), dung lượng tối đa 2 MB, tên
-  tệp luôn là GUID mới sinh (không bao giờ dùng tên tệp client gửi lên — chặn path traversal).
-  Khác với ảnh bằng chứng đổi trả, banner là ảnh quảng cáo công khai nên lưu **trong**
-  wwwroot, không cần kiểm tra quyền mỗi lần mở.
-- Sách nổi bật: 2 cờ trên `Product` (`IsFeatured`, `FeaturedSortOrder`), không tạo bảng phụ
-  (YAGNI — không cần lịch sử/nhiều cấu hình song song).
-- Trang chính sách tĩnh: nội dung do Admin biên tập (`StaticPage`), hiển thị công khai tại
-  `/Home/Policy?slug=...`, render bằng `white-space: pre-wrap` và **không** `Html.Raw` để
-  tránh XSS lưu trữ từ nội dung Admin nhập.
+| Bộ lọc | Quy tắc |
+|---|---|
+| Thể loại | Chọn thể loại cha thì gồm cả sách của thể loại con |
+| Định dạng | Sách có ít nhất 1 SKU thuộc định dạng đó |
+| Giá từ / đến | Sách có ít nhất **1 SKU** nằm trong cả hai mức giá |
+| Tác giả, nhà xuất bản | Khớp một phần, không dấu |
+| Đánh giá tối thiểu | Điểm trung bình từ mức chọn trở lên (1–5). Sách chưa có đánh giá bị loại |
 
-## 6. ADM-11 (Should) — Dashboard
+Định dạng và giá được xét riêng: lọc "Ebook" kèm khoảng giá vẫn ra sách có ebook ngoài khoảng giá nếu bản giấy nằm trong khoảng đó.
 
-4 chỉ số: GMV, số đơn, doanh thu sàn (3 số này tái dùng nguyên `IOrderStatisticsService` của
-Quý — không tính lại công thức) và số seller (đếm số user duy nhất có role "Seller", truy vấn
-trực tiếp bảng Identity thay vì `UserManager.GetUsersInRoleAsync` để không tải nguyên bản ghi
-user chỉ để đếm).
+**Sắp xếp:** Liên quan nhất (mặc định, tên trùng khớp hoàn toàn lên đầu), Bán chạy, Mới nhất, Giá thấp → cao, Giá cao → thấp. Giá sắp theo SKU rẻ nhất. Bán chạy tính tổng số lượng trong đơn còn hiệu lực, bỏ đơn chờ thanh toán, đã hủy, đã hoàn tiền.
 
-## 7. NFR
+**Phân trang:** cố định 12 sách/trang. Bộ lọc đang dùng hiện thành nút, bấm để bỏ từng cái.
 
-- NFR-01/02 (tốc độ trang & tìm kiếm): `AsNoTracking()` cho mọi truy vấn chỉ đọc, luôn phân
-  trang, gộp truy vấn đánh giá trung bình theo lô.
-- NFR-11 (responsive 360px): lưới Bootstrap `row-cols-1 row-cols-sm-2 ...` nhất quán ở mọi
-  trang mới; đã kiểm tra thủ công ở độ rộng 360px (xem test case thủ công).
+## 5. BUY-06 — Trang shop (`/Buyer/Shop?sellerId=...`)
 
-## 8. Wireframe màn hình người mua (mô tả, phối hợp cả nhóm)
+Hiện tên shop, số sách đang bán, điểm đánh giá trung bình và lưới sách của riêng shop đó, dùng chung bộ lọc với trang tìm kiếm. Trả 404 khi `sellerId` không phải tài khoản seller hoặc shop chưa có sách nào đang hiển thị.
 
-- **Trang chủ**: banner carousel trên cùng → 2 thẻ truy cập nhanh → danh mục nhanh → lưới
-  "Sách nổi bật" (4 cột desktop, 1 cột mobile).
-- **Tìm kiếm/Lọc**: ô tìm kiếm trong thanh điều hướng + form lọc (thể loại/định dạng/giá/sắp
-  xếp) phía trên lưới kết quả; mỗi thẻ sản phẩm có nút "Thêm" theo từng SKU.
-- **Trang shop**: tiêu đề tên shop + số sản phẩm + đánh giá trung bình, bên dưới dùng lại
-  đúng form lọc + lưới sản phẩm của trang tìm kiếm (lọc theo 1 seller).
-- **Đánh giá của tôi**: 2 khối — "Chờ đánh giá" (danh sách có nút "Viết đánh giá") và "Đã
-  đánh giá" (danh sách đọc, sao + nhận xét).
+## 6. BUY-12 / BR-13 — Đánh giá (`/Buyer/Reviews`)
+
+Người mua viết đánh giá ở **Tài khoản của tôi → Đánh giá của tôi**. Trang này liệt kê sách chờ đánh giá và các đánh giá đã gửi. Đánh giá hiện công khai ở trang chi tiết sách, tên người mua được che bớt ("Nguyễn Văn An" thành "Nguyễn V. A.").
+
+Điều kiện, kiểm tra ở `ReviewService.SubmitAsync`:
+
+1. Đơn thuộc về người đang đăng nhập.
+2. `Order.DeliveredAt` đã có giá trị. Mốc này không bị xóa khi đơn sang Hoàn tất, Trả hàng hay Đã hoàn tiền, nên đơn từng được giao vẫn đánh giá được.
+3. Sách nằm trong đơn đó.
+4. Chưa đánh giá sách này cho đơn này.
+
+Dữ liệu: 1–5 sao (bắt buộc), nhận xét tối đa 2.000 ký tự (không bắt buộc). Gửi xong không sửa hay xóa được.
+
+- Chỉ đánh giá được trong 30 ngày kể từ khi nhận hàng (`ReviewService.ReviewWindowDays`). Quá hạn thì sản phẩm không còn trong danh sách chờ đánh giá, gửi thẳng cũng bị từ chối.
+
+## 7. ADM-09 — Nội dung (`/Admin/Content`)
+
+- **Sách nổi bật** (`/Admin/Content/Featured`): đặt, bỏ và đổi thứ tự. Lưu bằng `Product.IsFeatured` và `FeaturedSortOrder`. Sách bị ẩn hoặc bị gỡ tự biến mất khỏi trang chủ.
+- **Trang chính sách** (`/Admin/Content/Pages`): Admin sửa nội dung, xem công khai tại `/Home/Policy?slug=...`. Có sẵn 3 trang: `quy-che-hoat-dong`, `chinh-sach-doi-tra`, `bao-mat`. Nội dung hiển thị dạng văn bản, không dùng `Html.Raw`, nên thẻ HTML không chạy được.
+
+## 8. ADM-11 (Should) — Dashboard (`/Admin`)
+
+| Chỉ số | Cách tính |
+|---|---|
+| Tổng giá trị đơn (GMV) | Tổng tiền các đơn Hoàn tất |
+| Số đơn | Tổng số đơn con, mọi trạng thái |
+| Doanh thu sàn | Hoa hồng + phí thanh toán của đơn Hoàn tất |
+| Số seller | Số shop đã được duyệt |
+
+
+## 9. NFR
+
+- NFR-01/02: truy vấn chỉ đọc dùng `AsNoTracking()`, luôn phân trang, điểm đánh giá lấy bằng 1 truy vấn cho cả trang. Số đo: [demo-tren-may.md, mục 9](../demo-tren-may.md#9-số-đo-phi-chức-năng-p4-07-ngày-18122026).
+- NFR-11: lưới Bootstrap dồn về 1 cột ở 360px.

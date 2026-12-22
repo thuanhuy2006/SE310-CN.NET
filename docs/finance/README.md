@@ -30,7 +30,7 @@ Migration SQL Server duy nhất của cụm: `AddFinance`. SQLite dev tự tạo
 
 ## 3. Khung mở rộng DI song song
 
-`FinanceServiceCollectionExtensions.AddFinance()` (gọi trong `Program.cs`) đăng ký lõi nền và gọi 3 file tách biệt để các nhánh tính năng không xung đột:
+`FinanceServiceCollectionExtensions.AddFulfillmentModule()` (gọi trong `Program.cs`) đăng ký lõi nền và gọi 3 file tách biệt để các nhánh tính năng không xung đột:
 - `FinanceOrdersRegistration.cs` (`AddFinanceOrders`) — SEL-04 & BackgroundService
 - `FinanceReturnsRegistration.cs` (`AddFinanceReturns`) — BUY-11, SEL-05, ADM-05
 - `FinanceWalletRegistration.cs` (`AddFinanceWallet`) — SEL-06, ADM-07
